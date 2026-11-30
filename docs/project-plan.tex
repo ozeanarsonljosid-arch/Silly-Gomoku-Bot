@@ -1,0 +1,690 @@
+\documentclass[UTF8,fontset=none,10pt,a4paper]{ctexart}
+
+% ---------- Fonts ----------
+\usepackage{fontspec}
+\setmainfont{Segoe UI}
+\setsansfont{Segoe UI}
+\setmonofont{Consolas}
+\setCJKmainfont[AutoFakeBold=1.6]{Microsoft YaHei}
+\setCJKsansfont[AutoFakeBold=1.6]{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+\newfontfamily\displayfont{Georgia}
+
+% ---------- Layout ----------
+\usepackage[a4paper,top=21mm,bottom=18mm,left=18mm,right=18mm,headheight=18pt,headsep=4mm,footskip=10mm]{geometry}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,shapes.geometric,backgrounds,arrows.meta}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{ragged2e}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Colors ----------
+\definecolor{ink}{HTML}{17231E}
+\definecolor{inklight}{HTML}{35443D}
+\definecolor{muted}{HTML}{617069}
+\definecolor{green}{HTML}{1F5C45}
+\definecolor{green2}{HTML}{2F7A5B}
+\definecolor{green3}{HTML}{DCE9E1}
+\definecolor{sand}{HTML}{F3EFE5}
+\definecolor{paper}{HTML}{FBFAF6}
+\definecolor{line}{HTML}{D9D2C2}
+\definecolor{amber}{HTML}{B97B35}
+\definecolor{amber2}{HTML}{F0DFC8}
+\definecolor{blue}{HTML}{3C6273}
+\definecolor{blue2}{HTML}{DCE7EC}
+\definecolor{red}{HTML}{9C4A3E}
+\definecolor{red2}{HTML}{F1DDD8}
+\definecolor{dark}{HTML}{10231D}
+\definecolor{cream}{HTML}{F4EFE3}
+\definecolor{mint}{HTML}{9CC6AC}
+
+% ---------- Base ----------
+\pagecolor{paper}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.2pt}
+\linespread{1.16}
+\setlength{\tabcolsep}{1.7mm}
+\renewcommand{\arraystretch}{1.28}
+\setlist[itemize]{leftmargin=4.2mm,itemsep=1.2pt,topsep=1.2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=5mm,itemsep=1.2pt,topsep=1.2pt,parsep=0pt}
+\AtBeginDocument{\fontsize{9.15}{13.9}\selectfont}
+\raggedbottom
+
+% ---------- Header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .4pt\hfill}}
+\fancyhead[L]{\sffamily\fontsize{6.7}{8}\selectfont\color{green}\textbf{GOMOKU DP \textperiodcentered\ PROJECT PLAN}}
+\fancyhead[R]{\sffamily\fontsize{6.7}{8}\selectfont\color{muted}V0.1 / 2026-11-30}
+\fancyfoot[L]{\sffamily\fontsize{6.4}{8}\selectfont\color{muted}DRAFT FOR DISCUSSION}
+\fancyfoot[R]{\sffamily\fontsize{6.4}{8}\selectfont\color{muted}\thepage\,/\,\pageref{LastPage}}
+
+% ---------- Macros ----------
+\newcommand{\sectionhead}[3]{%
+  \vspace*{1.2mm}%
+  {\sffamily\fontsize{7.1}{8.4}\selectfont\color{green2}\textbf{#1}\quad{\color{amber}/}\quad #2}\par
+  \vspace{1.6mm}%
+  {\sffamily\bfseries\fontsize{19.5}{23.5}\selectfont\color{ink}#3}\par
+  \vspace{2.1mm}%
+  {\color{line}\rule{\linewidth}{0.45pt}}\par
+  \vspace{2.4mm}%
+}
+\newcommand{\lede}[1]{{\fontsize{9.7}{14.8}\selectfont\color{inklight}#1\par}\vspace{2.6mm}}
+\newcommand{\hthree}[1]{\vspace{1.4mm}{\sffamily\bfseries\fontsize{9.4}{12.2}\selectfont\color{ink}#1}\par\vspace{1.3mm}}
+\newcommand{\tinyp}[1]{{\fontsize{7.1}{10.5}\selectfont\color{muted}#1\par}}
+\newcommand{\boxlabel}[2]{{\sffamily\bfseries\fontsize{6.5}{8}\selectfont\color{#1}\MakeUppercase{#2}}\par\vspace{1.1mm}}
+
+\newtcolorbox{greenbox}[1][]{enhanced,arc=1.3mm,colback=green3,colframe=green3,boxrule=0pt,
+  borderline west={2.2pt}{0pt}{green},left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+  fontupper=\fontsize{8.15}{12.5}\selectfont,#1}
+\newtcolorbox{sandbox}[1][]{enhanced,arc=1.3mm,colback=sand,colframe=sand,boxrule=0pt,
+  borderline west={2.2pt}{0pt}{amber},left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+  fontupper=\fontsize{8.15}{12.5}\selectfont,#1}
+\newtcolorbox{redbox}[1][]{enhanced,arc=1.3mm,colback=red2,colframe=red2,boxrule=0pt,
+  borderline west={2.2pt}{0pt}{red},left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+  fontupper=\fontsize{8.15}{12.5}\selectfont,#1}
+
+\newtcolorbox{cardbox}[1][]{enhanced,arc=1.4mm,colback=white,colframe=line,boxrule=.4pt,
+  left=3mm,right=3mm,top=2.4mm,bottom=2.4mm,fontupper=\fontsize{7.55}{11.2}\selectfont,#1}
+
+\newcommand{\statbox}[3]{%
+  \begin{tcolorbox}[enhanced,arc=1.5mm,colback=white,colframe=line,boxrule=.4pt,
+    left=3mm,right=3mm,top=2.2mm,bottom=2.2mm,height=23mm]
+    {\displayfont\fontsize{19}{21}\selectfont\color{#1}#2}\par
+    \vspace{0.4mm}{\fontsize{6.9}{9.8}\selectfont\color{muted}#3}
+  \end{tcolorbox}%
+}
+
+\newcommand{\role}[4]{%
+  \begin{minipage}[t]{0.195\linewidth}\raggedright
+    {\sffamily\bfseries\fontsize{8.2}{10}\selectfont\color{ink}#1}\par
+    {\fontsize{6.2}{7.6}\selectfont\color{muted}#2}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.555\linewidth}\raggedright
+    {\fontsize{7.5}{11}\selectfont\color{inklight}#3}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.205\linewidth}\raggedright
+    {\fontsize{6.7}{9.4}\selectfont\color{muted}#4}
+  \end{minipage}\par\vspace{2.1mm}{\color{line}\hrule height .3pt}\vspace{1.5mm}
+}
+
+\newcommand{\codebox}[1]{%
+  \begin{tcolorbox}[enhanced,arc=1.2mm,colback=dark,colframe=dark,boxrule=0pt,
+    left=3mm,right=3mm,top=2.3mm,bottom=2.3mm]
+    {\ttfamily\fontsize{6.55}{8.8}\selectfont\color{green3}#1}
+  \end{tcolorbox}%
+}
+
+% ---------- Document ----------
+\begin{document}
+\hypersetup{pdftitle={Gomoku DP — 项目计划 v0.1},pdfauthor={Ozean, Boris},pdfsubject={五子棋 AI 与精确残局动态规划}}
+
+% ================= COVER =================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[dark] (current page.south west) rectangle (current page.north east);
+  \shade[inner color=green!38!dark,outer color=dark] ($(current page.north east)+(-4.2,-3.4)$) circle (7.8cm);
+  \shade[inner color=amber!14!dark,outer color=dark] ($(current page.south west)+(3.2,2.8)$) circle (5.6cm);
+  \begin{scope}[shift={($(current page.north east)+(-10.0cm,-7.1cm)$)},opacity=.75]
+    \draw[mint!28,step=1cm] (0,0) grid (7.4,7.4);
+    \foreach \x/\y in {3.7/3.7,4.7/3.7,2.7/4.7,3.7/4.7,4.7/4.7,2.7/3.7}{
+      \fill[dark!92] (\x,\y) circle (.28);
+      \draw[mint!55,line width=.5pt] (\x,\y) circle (.28);
+    }
+    \fill[cream!92] (4.7,3.7) circle (.28);
+    \fill[cream!92] (2.7,4.7) circle (.28);
+    \draw[amber,line width=1.2pt] (2.7,4.7) circle (.38);
+  \end{scope}
+  \node[draw=amber!70,circle,minimum size=2.9cm,rotate=-8,align=center,
+    font=\sffamily\fontsize{5.9}{7.6}\selectfont,text=amber!90]
+    at ($(current page.south east)+(-3.4,6.35)$) {DRAFT\\FOR\\DISCUSSION};
+\end{tikzpicture}
+
+\color{cream}
+\vspace*{9mm}
+{\sffamily\fontsize{6.8}{8.5}\selectfont\color{mint!90}OPERATIONS RESEARCH \textperiodcentered\ COURSE PROJECT}\hfill
+{\sffamily\fontsize{6.8}{8.5}\selectfont\color{amber!85}DRAFT V0.1}\par
+\vspace{1.8mm}{\color{cream!22}\rule{\linewidth}{0.4pt}}\par
+
+\vspace{36mm}
+{\sffamily\fontsize{7.2}{9}\selectfont\color{amber!90}BACKEND-FIRST \textperiodcentered\ DP WITH EVIDENCE}\par
+\vspace{4mm}
+{\displayfont\bfseries\fontsize{52}{54}\selectfont\color{cream}Gomoku \textcolor{mint}{DP}}\par
+\vspace{3mm}
+{\sffamily\bfseries\fontsize{18.5}{25}\selectfont\color{cream}五子棋 AI：近似搜索与精确残局动态规划}\par
+\vspace{5mm}
+{\fontsize{9.8}{15.5}\selectfont\color{cream!70}
+一个以后端算法为核心的课程项目。全盘用有限深度搜索，残局用可证明最优的 WDL 动态规划；\par
+前端只负责呈现，后端负责正确性。\par}
+
+\vfill
+{\color{cream!22}\rule{\linewidth}{0.4pt}}\par
+\vspace{3.5mm}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{3.6cm}@{}}
+{\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}PROJECT TEAM}\par
+{\fontsize{8.1}{12}\selectfont\color{cream}Ozean（后端 / DP）\quad Boris（搜索 / 引擎）\quad 组员待补充}
+&
+{\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}VERSION}\par
+{\fontsize{8.1}{12}\selectfont\color{cream}v0.1 · Discussion draft}
+&
+{\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}DATE / REPO}\par
+{\fontsize{8.1}{12}\selectfont\color{cream}2026-11-30 · OR/gomoku-dp}
+\end{tabularx}
+\vspace{3mm}
+{\fontsize{6.3}{8.8}\selectfont\color{mint!60}本计划为讨论稿。带“待确认”的日期、分工和技术选型需团队确认后冻结。}
+\end{titlepage}
+\pagenumbering{arabic}
+\setcounter{page}{2}
+
+% ================= 02 EXECUTIVE SUMMARY =================
+\sectionhead{01}{EXECUTIVE SUMMARY}{先把“DP 在哪里”说清楚}
+\lede{五子棋全盘精确 DP 不可行：15×15 的状态上界约 $3^{225}$。项目采用双层策略：\textbf{全盘用有限深度 Minimax + Alpha-Beta}（finite-horizon approximate DP）；\textbf{残局在空位 $\le 12$ 时用记忆化 WDL 反向归纳}，给出可证明最优解。再用固定实验比较两者，分析近似误差与 horizon effect。}
+
+\begin{greenbox}
+\boxlabel{green}{Project thesis}
+\textbf{不声称全盘全局最优。}用残局精确 DP 提供正确性锚点，用全盘近似搜索提供可玩性，用对比实验回答“近似到底差在哪”。
+\end{greenbox}
+
+\vspace{1.2mm}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm]
+\begin{cardbox}
+{\sffamily\bfseries\fontsize{8.2}{10.5}\selectfont 可玩的 Web 应用}\par\vspace{.8mm}
+15×15 人机对战、难度选择、走子记录、AI 思考信息、精确解标识、胜负线与响应式棋盘。
+\end{cardbox}
+\begin{cardbox}
+{\sffamily\bfseries\fontsize{8.2}{10.5}\selectfont 可验证的后端}\par\vspace{.8mm}
+Server-authoritative 状态、规则引擎、Negamax / Alpha-Beta、置换表、残局 WDL 求解器、OpenAPI。
+\end{cardbox}
+\begin{cardbox}
+{\sffamily\bfseries\fontsize{8.2}{10.5}\selectfont 可解释的实验}\par\vspace{.8mm}
+深度 vs 棋力、节点数 vs 时间、精确 vs 近似分歧、horizon effect 案例研究。
+\end{cardbox}
+\end{tcbraster}
+
+\vspace{2.4mm}
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{Project scope：In}
+\begin{itemize}
+  \item 15×15 自由五子棋，先不做禁手
+  \item 全盘候选点生成 + 棋型评估 + Alpha-Beta
+  \item 剩余空位 $\le 12$ 的精确 WDL 残局求解
+  \item 本地 Web demo、固定测试集、实验图表
+  \item 12–15 分钟 pre + 备份 demo 视频
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{Project scope：Out}
+\begin{itemize}
+  \item 全盘精确 DP / 完整五子棋表库
+  \item 职业 Renju 禁手与复杂开局的完整规则
+  \item AlphaZero / 强化学习 / 神经网络
+  \item 移动端 App、公网多人在线、账号系统
+  \item 以“AI 棋力”作为唯一评分目标
+\end{itemize}
+\end{minipage}
+
+\vspace{1.4mm}
+\begin{sandbox}
+\boxlabel{amber}{Success criteria · 可验收}
+规则与残局测试全绿；随机对局无非法着法；全盘 depth 4 单步 $\le 2$ 秒；残局 $\le 12$ 空位 $\le 5$ 秒；至少 20 个“精确 vs 近似”分歧局面被分析；最终 pre 控制在 12–15 分钟。
+\end{sandbox}
+
+\vspace{1mm}
+\begin{tcbraster}[raster columns=4,raster equal height,raster column skip=2.4mm]
+\statbox{green}{15\,$\times$\,15}{自由五子棋\\MVP 棋盘}
+\statbox{green}{12}{精确 DP 空位上限\\可调整，需 benchmark}
+\statbox{green}{4}{目标搜索深度\\时间预算 2s / move}
+\statbox{amber}{6\,周}{含 1 周 buffer\\按实际截止日平移}
+\end{tcbraster}
+
+\vspace{4mm}
+\begin{sandbox}
+\boxlabel{amber}{One-sentence pitch}
+如果老师只记住一句话：\textbf{把“正确的 DP”放在残局，把“可玩的搜索”放在全盘，再用实验把两者接起来。}
+\end{sandbox}
+
+\clearpage
+
+% ================= 03 PROBLEM & APPROACH =================
+\sectionhead{02}{PROBLEM \& APPROACH}{全盘精确 DP 不现实，但残局可以}
+\lede{五子棋的落子不可逆，状态图是 DAG，精确 DP 的递推天然成立。问题不在“有没有环”，而在“状态有多少”。}
+
+\begin{tcbraster}[raster columns=2,raster equal height,raster column skip=4mm]
+\begin{tcolorbox}[enhanced,arc=1.5mm,colback=white,colframe=line,boxrule=.4pt,
+  borderline north={1.3pt}{0pt}{red},left=4mm,right=4mm,top=2.5mm,bottom=2.3mm,height=24mm]
+{\displayfont\fontsize{22}{24}\selectfont\color{red}$3^{225}$}\par
+{\fontsize{7.4}{10.8}\selectfont\color{muted}\textbf{全盘状态上界}约 $10^{107}$。即使只存 1 bit / state，也远远超出任何课程项目的算力与存储。}
+\end{tcolorbox}
+\begin{tcolorbox}[enhanced,arc=1.5mm,colback=white,colframe=line,boxrule=.4pt,
+  borderline north={1.3pt}{0pt}{green},left=4mm,right=4mm,top=2.5mm,bottom=2.3mm,height=24mm]
+{\displayfont\fontsize{22}{24}\selectfont\color{green}$3^{12}$}\par
+{\fontsize{7.4}{10.8}\selectfont\color{muted}\textbf{$\le 12$ 空位}约 $5.3\times10^5$ 种填法，乘走子方约 $10^6$ 状态。可穷举、可缓存、可证明。}
+\end{tcolorbox}
+\end{tcbraster}
+
+\vspace{2.2mm}
+\begin{minipage}[t]{0.49\linewidth}
+\hthree{全盘：有限深度近似 DP}
+{\fontsize{7.7}{11.4}\selectfont 叶子不是真实胜负，而是棋型评估 $h(s)$。搜索只展开到深度 $d$。\par}
+\vspace{1mm}
+\begin{tcolorbox}[enhanced,arc=1.2mm,colback=white,colframe=line,boxrule=.4pt,left=3mm,right=3mm,top=2mm,bottom=2mm]
+{\fontsize{8.1}{12.3}\selectfont
+$V_0(s)=h(s)$\par
+$V_d(s)=\max_{a}\left[-V_{d-1}(s')\right]$}
+\end{tcolorbox}
+\tinyp{结果只对“截断树 + 估值函数”最优，不是全局最优；没有误差上界。Alpha-Beta 只加速，不改变这个事实。}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\hthree{残局：精确 WDL 动态规划}
+{\fontsize{7.7}{11.4}\selectfont 空位 $\le 12$ 时，终局结果只有胜/负/和。对每个状态做记忆化反向归纳。\par}
+\vspace{1mm}
+\begin{tcolorbox}[enhanced,arc=1.2mm,colback=white,colframe=line,boxrule=.4pt,left=3mm,right=3mm,top=2mm,bottom=2mm]
+{\fontsize{7.6}{11.5}\selectfont
+$\mathrm{WDL}(s)=\mathrm{terminal}(s)\ ?\ +1/0/-1$\par
+$\qquad\qquad :\ \max_{a}\left[-\mathrm{WDL}(s')\right]$}
+\end{tcolorbox}
+\tinyp{无环，所以递归 + memo 就是精确解；不需要价值迭代，也不需要近似。输出 WDL、最佳着法和搜索状态数。}
+\end{minipage}
+
+\vspace{1.2mm}
+\begin{redbox}
+\boxlabel{red}{Concept boundary · 这不是贪心}
+\textbf{根节点}做 minimax backup，不是选当前评估最高；\textbf{Alpha-Beta} 只剪掉可证明不可能更优的分支；\textbf{候选点裁剪}是唯一可能影响完备性的贪心式启发式。报告和 pre 必须明确区分这三件事。
+\end{redbox}
+
+\hthree{为什么选五子棋，而不是国际象棋}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm]
+\begin{cardbox}[colback=sand,colframe=sand]
+\textbf{状态图无环}\par 落子不回退，没有重复局面或 50 回合循环；精确 DP 的递推是良定义的。
+\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]
+\textbf{规则与展示简单}\par 胜负判断、棋型、候选点都能可视化；观众 30 秒就能看懂 demo。
+\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]
+\textbf{近似 vs 精确可对照}\par 残局能算出真值，正好用来检验全盘启发式搜索错在哪。
+\end{cardbox}
+\end{tcbraster}
+
+\vspace{1.8mm}
+{\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{3.0cm} >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}\textbf{维度} & \textbf{全盘 AI} & \textbf{残局精确 DP}\\
+\midrule
+方法 & Negamax + Alpha-Beta + 迭代加深 + TT & 记忆化反向归纳 / WDL\\
+叶子 & 启发式评估 $h(s)$ & 真实终局 $+1/0/-1$\\
+保证 & 截断树内最优；无全局最优保证 & 子游戏内可证明最优\\
+用途 & 可玩性、棋力、工程优化 & 正确性锚点、误差分析\\
+\bottomrule
+\end{tabularx}}
+
+\clearpage
+
+% ================= 04 TECHNICAL PLAN =================
+\sectionhead{03}{TECHNICAL PLAN}{Server-authoritative：后端拥有规则与正确性}
+\lede{前端不计算规则，只渲染状态和发送意图。这样后端有真实的工程内容可学，前端也能按契约并行开发。}
+
+\begin{minipage}[t]{0.365\linewidth}
+\begin{tcolorbox}[enhanced,arc=1.7mm,colback=white,colframe=line,boxrule=.45pt,
+  borderline north={1.5pt}{0pt}{green2},left=3mm,right=3mm,top=2.5mm,bottom=2.3mm]
+{\sffamily\fontsize{6.3}{7.6}\selectfont\color{muted}FRONTEND · BROWSER}\par\vspace{.8mm}
+{\sffamily\bfseries\fontsize{8.3}{10.5}\selectfont React + TypeScript + Vite}\par\vspace{1mm}
+{\fontsize{7.1}{10.4}\selectfont\color{inklight}Canvas/SVG 棋盘、交互、走子记录、分析面板、响应式与可访问性。}\par\vspace{1.4mm}
+{\fontsize{6.9}{9.6}\selectfont\color{inklight}\textbf{API Client} 类型化请求、错误处理、loading\par
+\textbf{Render Layer} 只读状态，不发规则判断}
+\end{tcolorbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.095\linewidth}\centering
+\vspace{6mm}{\color{green2}\fontsize{15}{15}\selectfont$\leftrightarrow$}\par
+{\fontsize{5.9}{7.2}\selectfont\color{muted}REST / JSON\par OpenAPI\par contract}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.505\linewidth}
+\begin{tcolorbox}[enhanced,arc=1.7mm,colback=white,colframe=line,boxrule=.45pt,
+  borderline north={1.5pt}{0pt}{amber},left=3mm,right=3mm,top=2.5mm,bottom=2.3mm]
+{\sffamily\fontsize{6.3}{7.6}\selectfont\color{muted}BACKEND · FASTAPI / PYTHON 3.11}\par\vspace{.8mm}
+{\sffamily\bfseries\fontsize{8.3}{10.5}\selectfont Game service + AI service}\par\vspace{1mm}
+{\fontsize{7.1}{10.4}\selectfont\color{inklight}状态权威、规则校验、AI 调度、残局求解、实验数据输出。}\par\vspace{1.3mm}
+{\fontsize{6.8}{9.4}\selectfont
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+\cellcolor{sand}\textbf{game} 棋盘/规则/序列化 & \cellcolor{sand}\textbf{search} Negamax/AB/TT\\
+\cellcolor{sand}\textbf{eval} 棋型/候选点 & \cellcolor{sand}\textbf{endgame} WDL/memo\\
+\end{tabularx}}\par\vspace{1.2mm}
+{\fontsize{6.4}{8.6}\selectfont\color{muted}\textbf{Runtime:} ProcessPoolExecutor（CPU 搜索不阻塞 API）\par
+\textbf{Storage:} in-memory session + optional SQLite}
+\end{tcolorbox}
+\end{minipage}
+
+\vspace{2.2mm}
+\hthree{模块与接口边界}
+{\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{1.8cm} >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}p{4.7cm} >{\RaggedRight\arraybackslash}p{3.0cm}@{}}
+\toprule
+\rowcolor{white}\textbf{模块} & \textbf{职责} & \textbf{关键输出} & \textbf{Owner（建议）}\\
+\midrule
+game & 棋盘状态、落子、胜负检测、序列化、撤销 & state JSON、status、winning line & Ozean\\
+search & Negamax、Alpha-Beta、迭代加深、置换表、时间控制 & best move、score、depth、nodes & Boris + Ozean review\\
+eval & 四方向棋型、候选点生成、走法排序 & score、ordered moves & Boris\\
+endgame & $\le 12$ 空位 WDL 精确解、状态编码、memo & WDL、best move、states/time & Ozean\\
+api & 会话、AI 调度、错误码、OpenAPI、测试 & REST endpoints、schema & Ozean\\
+frontend & 棋盘、交互、分析面板、E2E & 可玩 UI、组件测试 & AI 助手（组员验收）\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{1.6mm}
+\begin{minipage}[t]{0.46\linewidth}
+\hthree{API contract · MVP}
+\codebox{POST /api/games\par
+POST /api/games/\{id\}/moves\par
+POST /api/games/\{id\}/ai-move\par
+POST /api/games/\{id\}/undo\par
+POST /api/endgames/solve\par\vspace{1.4mm}
+\{ state, status, last\_move,\par
+\ \ winning\_line, ai: \{ depth,\par
+\ \ nodes, time\_ms, score \} \}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.51\linewidth}
+\hthree{技术选型理由}
+\begin{itemize}
+\item \textbf{Python + FastAPI：}后端逻辑可读、测试友好、OpenAPI 自动生成；适合边写边学。
+\item \textbf{React + TS：}棋盘与侧栏可组件化，类型契约清楚；Vite 启动快。
+\item \textbf{ProcessPool：}纯 Python 搜索是 CPU 密集；放进程池，API 不被单步思考阻塞。
+\item \textbf{性能兜底：}bitboard 式 int、候选点裁剪、TT、时间上限；仍不够再考虑 C++ 热路径。
+\end{itemize}
+\end{minipage}
+
+\vspace{1mm}
+\begin{sandbox}
+\boxlabel{amber}{Contract-first · 防止前后端互相等}
+第 1 周先冻结 state schema 和 4 个 endpoint；前端用 mock fixtures 开工，后端用同一份 fixture 写 contract test。任何字段变更先改 schema，再改两端。
+\end{sandbox}
+
+\clearpage
+
+% ================= 05 PLAN & MILESTONES =================
+\sectionhead{04}{PLAN \& MILESTONES}{6 周：每周一个可演示的垂直切片}
+\lede{时间按 2026-12-01 启动的 6 周模板排；如果课程截止日不同，整体平移，但保留最后 1 周 buffer。}
+
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\fontsize{6.8}{8}\selectfont]
+  \def\gw{2.15}
+  \def\xzero{4.35}
+  \def\rh{0.8}
+  % vertical grid
+  \foreach \i in {0,...,6} {
+    \draw[line!70,line width=.3pt] (\xzero+\i*\gw,0.18) -- (\xzero+\i*\gw,-6.32);
+  }
+  % week header
+  \node[anchor=east,text=muted,font=\bfseries\fontsize{6.2}{7}\selectfont] at (\xzero-0.18,0.48) {WORKSTREAM};
+  \foreach \i/\w/\d in {0/W1/12\,01,1/W2/12\,08,2/W3/12\,15,3/W4/12\,22,4/W5/12\,29,5/W6/01\,05} {
+    \node[anchor=west,text=muted,font=\bfseries\fontsize{6.1}{7}\selectfont] at (\xzero+\i*\gw+0.12,0.48) {\w};
+    \node[anchor=west,text=muted,font=\fontsize{5.6}{6.6}\selectfont] at (\xzero+\i*\gw+0.12,0.2) {\d};
+  }
+  % rows
+  \foreach \i/\lab in {0/规则 / 状态 / 测试,1/API skeleton + 前端 mock,2/Search MVP（Negamax + AB）,3/评估 / 候选点 / 棋型,4/迭代加深 + 置换表,5/精确残局 DP + 集成,6/前端打磨 + 联调,7/实验 / 报告 / pre} {
+    \node[anchor=east,text=ink,font=\fontsize{6.4}{7.6}\selectfont] at (\xzero-0.14,-0.2-\i*\rh) {\lab};
+    \draw[line!35,line width=.25pt] (\xzero,-0.6-\i*\rh) -- (\xzero+6*\gw,-0.6-\i*\rh);
+  }
+  % bars: start, span, color, row
+  \fill[green2,rounded corners=1.2pt] (\xzero+0.06,-0.36) rectangle (\xzero+\gw-0.06,-0.04);
+  \fill[blue,rounded corners=1.2pt] (\xzero+0.06,-1.16) rectangle (\xzero+2*\gw-0.06,-0.84);
+  \fill[amber,rounded corners=1.2pt] (\xzero+\gw+0.06,-1.96) rectangle (\xzero+2*\gw-0.06,-1.64);
+  \fill[amber,rounded corners=1.2pt] (\xzero+\gw+0.06,-2.76) rectangle (\xzero+3*\gw-0.06,-2.44);
+  \fill[green2,rounded corners=1.2pt] (\xzero+2*\gw+0.06,-3.56) rectangle (\xzero+3*\gw-0.06,-3.24);
+  \fill[green2,rounded corners=1.2pt] (\xzero+2*\gw+0.06,-4.36) rectangle (\xzero+4*\gw-0.06,-4.04);
+  \fill[blue,rounded corners=1.2pt] (\xzero+3*\gw+0.06,-5.16) rectangle (\xzero+5*\gw-0.06,-4.84);
+  \fill[gray,rounded corners=1.2pt] (\xzero+4*\gw+0.06,-5.96) rectangle (\xzero+6*\gw-0.06,-5.64);
+  % row baselines
+  \draw[line!60,line width=.3pt] (\xzero,0.02) -- (\xzero+6*\gw,0.02);
+  \draw[line!60,line width=.3pt] (\xzero,-6.36) -- (\xzero+6*\gw,-6.36);
+\end{tikzpicture}
+
+\vspace{1.3mm}
+{\fontsize{5.9}{7.4}\selectfont\color{muted}\textcolor{green2}{\rule{2.2mm}{2.2mm}}\ 核心 DP / 后端\quad
+\textcolor{amber}{\rule{2.2mm}{2.2mm}}\ 搜索 / 评估\quad
+\textcolor{blue}{\rule{2.2mm}{2.2mm}}\ 前端 / API\quad
+\textcolor{gray}{\rule{2.2mm}{2.2mm}}\ 实验 / 文档}
+
+\hthree{Milestones \& gates}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=2.7mm,raster row skip=2.2mm]
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M1}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W1}\par\vspace{.7mm}
+\textbf{可下棋的骨架}\par 规则测试全绿；API health；前端棋盘可落子（mock 状态）。
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M2}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W2}\par\vspace{.7mm}
+\textbf{第一次人机对战}\par depth 3 AI 通过 API 返回合法着法；前端能显示思考信息。
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M3}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W3}\par\vspace{.7mm}
+\textbf{可展示的棋力}\par depth 4 + 候选点 + 棋型；记录 nodes/s 与 TT 命中率。
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M4}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W4}\par\vspace{.7mm}
+\textbf{精确解接入}\par $\le 12$ 空位返回 WDL/最佳着法；UI 显示“精确解”标识。
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M5}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W5}\par\vspace{.7mm}
+\textbf{实验闭环}\par 固定测试集、depth 曲线、exact vs approx 分歧案例；报告初稿。
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M6}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W6}\par\vspace{.7mm}
+\textbf{最终交付}\par PDF、slides、demo、备份视频；至少 2 次计时排练。
+\end{cardbox}
+\end{tcbraster}
+
+\vspace{1.4mm}
+\begin{redbox}
+\boxlabel{red}{Scope gates · 不按时就降级，不扩 scope}
+W4 结束若 12 空位精确解 $>5$ 秒：降到 10 空位并写清限制。若 Python 搜索 depth 4 $>2$ 秒：先砍候选点数量/加时间上限，再考虑 C++ 热路径；不上 Renju、不上 ML、不做公网部署。
+\end{redbox}
+
+\vspace{1mm}
+\hthree{每周节奏}
+\begin{tcbraster}[raster columns=4,raster equal height,raster column skip=2.3mm]
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周一 · 30 min}\par 定本周唯一目标；更新 issue 与 owner；确认依赖。\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周三 · 15 min}\par 只同步阻塞点；能合并的先合并；不扩大范围。\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周五 · demo}\par 必须能现场跑；不能跑就不算完成；记录失败与下一步。\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周末 · buffer}\par 补测试/文档/实验，不接新功能；保护进度。\end{cardbox}
+\end{tcbraster}
+
+\clearpage
+
+% ================= 06 ROLES & LEARNING =================
+\sectionhead{05}{ROLES \& LEARNING}{你负责后端正确性，Boris 负责搜索棋力，我负责前端呈现}
+\lede{这个分工的前提是：后端不是“把任务转包给 Boris”，而是你亲手写状态、API、精确 DP、测试和实验，并能解释 Boris 的搜索模块。}
+
+\role{Ozean}{You · Backend / DP}{State \& rules、FastAPI、session、exact endgame solver、contract tests、benchmark harness、实验分析、报告中的 DP 章节。}{API + exact DP +\\tests + experiments}
+\role{Boris}{Search / Engine}{Negamax、Alpha-Beta、候选点/排序、棋型评估、TT/Zobrist、性能 profiler；与 Ozean 互 review。}{search + eval +\\performance}
+\role{AI 助手}{Frontend implementation}{React/TS 棋盘、交互、分析面板、响应式、E2E；严格按 OpenAPI 与 fixtures 实现，不写规则逻辑。}{UI + client +\\E2E}
+\role{全组}{Review / Story}{验收 demo、决定取舍、准备 slides、Q\&A 分工、最终排练。建议 Q\&A：DP 问题 Ozean，搜索问题 Boris。}{report + pre +\\acceptance}
+
+\vspace{0.6mm}
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{你的后端学习契约}
+\begin{itemize}
+\item \textbf{能解释才合并：}每个你 merge 的模块，能画出数据流并说出边界条件。
+\item \textbf{先测试再优化：}规则、WDL、API 都先有 failing test，再写实现。
+\item \textbf{每次优化都有数字：}nodes/s、time/move、memory、TT hit rate，不能只说“感觉快了”。
+\item \textbf{不把 Boris 的搜索当黑盒：}至少 pair-review 一次 Negamax/Alpha-Beta，能独立改一个 bug。
+\item \textbf{拥有 DP 叙事：}报告与 pre 的“精确 vs 近似”部分由你主讲。
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{每周学什么 · 以产出为导向}
+{\footnotesize
+\renewcommand{\arraystretch}{1.23}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{0.8cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}周 & 主题 / 产出\\
+\midrule
+W1 & 状态建模、规则测试、FastAPI 基础\\
+W2 & Minimax / Negamax、复杂度、profile\\
+W3 & Alpha-Beta、走法排序、TT / Zobrist\\
+W4 & WDL 反向归纳、bitmask、memo\\
+W5 & 实验设计、误差分析、图表\\
+W6 & 技术写作、pre、Q\&A\\
+\bottomrule
+\end{tabularx}}
+\end{minipage}
+
+\vspace{1.2mm}
+\begin{greenbox}
+\boxlabel{green}{Frontend handoff · 我交付什么，你们提供什么}
+\textbf{我交付：}15×15 棋盘、落子/悬停/最后一手/胜利线、状态栏、走子记录、难度、AI 思考信息、精确解标识、分析面板、响应式与 E2E。\par
+\textbf{你们提供：}OpenAPI schema、state fixtures、错误码、AI info 字段。\par
+\textbf{验收：}Chrome/Edge；1280 / 768 / 390 三档；无 console error；关键流程 E2E 通过。
+\end{greenbox}
+
+\hthree{为什么这个分工成立}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm]
+\begin{cardbox}[colback=sand,colframe=sand]\textbf{学习面在后端}\par 状态、规则、搜索调度、精确 DP、测试与性能都在后端；你不是只做 CRUD。\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]\textbf{前端可并行}\par 契约先行 + mock fixtures，前端不必等后端完成；每周都能联调。\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]\textbf{责任可验收}\par 每个模块有 owner、测试和 demo；不靠“谁写得快”来分工。\end{cardbox}
+\end{tcbraster}
+
+\clearpage
+
+% ================= 07 QUALITY & RISKS =================
+\sectionhead{06}{QUALITY \& EVIDENCE}{正确性靠测试，价值靠实验}
+\lede{课程项目最容易被问倒的不是“能不能下”，而是“你怎么知道它是对的、你的 DP 到底贡献了什么”。}
+
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{测试矩阵}
+{\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.3cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}层 & 最小测试\\
+\midrule
+规则 & 四方向五连、长连、满盘和棋、非法落子、undo 后状态一致\\
+搜索 & 固定深度下 Alpha-Beta = Minimax；终局分数；小棋盘回归局面\\
+精确 DP & $\le 6$ 空位与暴力枚举交叉验证；编码/对称性；WDL 与最佳着法\\
+API & contract test、非法 move、超时、并发 session、错误码\\
+前端 & 新建/落子/AI/undo/胜负 E2E；三档视口；console error = 0\\
+\bottomrule
+\end{tabularx}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\hthree{实验设计}
+\begin{itemize}
+\item \textbf{深度 vs 棋力：}depth 2/3/4，固定时间预算，循环对阵，记录胜率与节点数。
+\item \textbf{精确 vs 近似：}抽取 50 个 $\le 12$ 空位残局，比较 chosen move 与 WDL，统计分歧率。
+\item \textbf{Horizon effect：}找 depth 2 与 depth 4 选择不同的局面，分类为“战术补救/战略误导”。
+\item \textbf{性能：}time/move、nodes/s、TT hit rate、内存；同一台参考机，固定随机种子。
+\end{itemize}
+\end{minipage}
+
+\vspace{1.2mm}
+\begin{sandbox}
+\boxlabel{amber}{Evidence package · 答辩时拿得出手}
+一张 exact vs approximate 的分歧表 + 一个具体局面截图 + 一条 depth vs strength 曲线 + 一张复杂度/状态数对比图。不要只放“AI 赢了”的录屏。
+\end{sandbox}
+
+\hthree{风险登记}
+{\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{5.2cm} >{\centering\arraybackslash}p{1.1cm} >{\centering\arraybackslash}p{1.1cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}\textbf{风险} & \textbf{概率} & \textbf{影响} & \textbf{缓解}\\
+\midrule
+Scope creep（Renju / ML / 公网） & \textcolor{amber}{\textbf{中}} & \textcolor{red}{\textbf{高}} & MVP 冻结；新想法进 parking lot，W6 前不接\\
+Python 搜索太慢 & \textcolor{red}{\textbf{高}} & \textcolor{amber}{\textbf{中}} & bitboard int、候选点裁剪、TT、时间上限；profiler 驱动\\
+精确解状态爆炸 & \textcolor{amber}{\textbf{中}} & \textcolor{amber}{\textbf{中}} & 先 10 空位，再 12；benchmark 决定上限，写清限制\\
+前后端契约漂移 & \textcolor{amber}{\textbf{中}} & \textcolor{red}{\textbf{高}} & OpenAPI + fixtures + contract test；每周联调\\
+Rubric 不认近似 DP & \textcolor{amber}{\textbf{中}} & \textcolor{red}{\textbf{高}} & 尽早问 TA；exact endgame 作为核心，full-board 作为扩展\\
+现场 demo 失败 & \textcolor{amber}{\textbf{中}} & \textcolor{amber}{\textbf{中}} & 预录视频 + 本地备份 + 固定启动脚本；不依赖公网\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{1.2mm}
+\begin{greenbox}
+\boxlabel{green}{Definition of Done · 每个 PR}
+代码 + 测试 + 文档/注释 + benchmark（若涉及性能）+ 契约更新 + 至少 1 人 review。没有测试的优化不算完成；不能现场跑的 demo 不算完成。
+\end{greenbox}
+
+\clearpage
+
+% ================= 08 DELIVERABLES & DECISIONS =================
+\sectionhead{07}{DELIVERABLES \& DECISIONS}{最终交付与需要现在拍板的事}
+\lede{先冻结范围、技术栈和截止日；其他都可以迭代。下面这些问题不解决，计划只能停留在 v0.1。}
+
+\begin{minipage}[t]{0.53\linewidth}
+\hthree{最终交付物}
+{\footnotesize
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\linewidth}{@{}>{\displayfont\fontsize{12}{14}\selectfont\color{amber}}p{0.85cm} >{\RaggedRight\arraybackslash}X@{}}
+01 & {\bfseries\fontsize{8.1}{10}\selectfont 可运行的 Web 应用}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}后端 + 前端，本地一条命令启动；人机对战、难度、分析、精确解标识。}\\[3mm]
+02 & {\bfseries\fontsize{8.1}{10}\selectfont 代码仓库与测试}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}规则/搜索/残局/API/E2E 测试；benchmark 脚本；README 与启动脚本。}\\[3mm]
+03 & {\bfseries\fontsize{8.1}{10}\selectfont 精确残局求解器}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}$\le 12$ 空位 WDL、最佳着法、状态数/耗时；与近似 AI 的对比。}\\[3mm]
+04 & {\bfseries\fontsize{8.1}{10}\selectfont 实验与报告}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}depth vs strength、exact vs approx、horizon effect 案例；图表与局限性。}\\[3mm]
+05 & {\bfseries\fontsize{8.1}{10}\selectfont 12–15 分钟 pre}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}slides + 现场 demo + 备份视频；Q\&A 分工与 backup slides。}\\
+\end{tabularx}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.43\linewidth}
+\hthree{Pre 结构（12 分钟版）}
+{\footnotesize
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.0cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}时间 & 内容\\
+\midrule
+0:00 & 问题：五子棋 AI，但 DP 在哪？\\
+0:45 & 全盘精确 DP 为什么不可行\\
+2:15 & 有限深度近似 DP 的递推与边界\\
+4:15 & 搜索工程：AB / 迭代加深 / TT / 棋型\\
+6:00 & 残局精确 WDL：状态、递推、结果\\
+8:45 & 实验：精确 vs 近似、horizon effect\\
+10:45 & Demo + 局限性 + 结论\\
+\bottomrule
+\end{tabularx}}
+\vspace{1mm}
+\tinyp{Demo 控制在 60–90 秒；现场跑不通就切视频。}
+\end{minipage}
+
+\vspace{0.5mm}
+{\color{line}\rule{\linewidth}{0.45pt}}
+
+\hthree{Open questions · 需要你们回答}
+\begin{minipage}[t]{0.49\linewidth}
+\begin{enumerate}[label=\textcolor{amber}{\bfseries Q\arabic*.},leftmargin=7mm,itemsep=2.2pt]
+\item \textbf{课程截止日与 rubric？}要求“精确 DP”还是接受“近似 DP（approximate DP）”？这决定 exact endgame 是主菜还是配菜。
+\item \textbf{团队名单与每周投入？}Boris 之外还有谁？谁负责实验/报告/展示？每周能投入几小时？
+\item \textbf{技术栈确认？}Python 3.11 + FastAPI + React/TS 是否接受？还是必须用课程指定语言/框架？
+\item \textbf{规则范围？}15×15 自由五子棋，还是需要 Renju 禁手/指定开局？
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\begin{enumerate}[label=\textcolor{amber}{\bfseries Q\arabic*.},start=5,leftmargin=7mm,itemsep=2.2pt]
+\item \textbf{演示环境？}只在本地跑，还是要公网 URL / Docker？老师会现场点吗？
+\item \textbf{Pre 时长与语言？}12 分钟、15 分钟还是 20 分钟？中文还是英文？
+\item \textbf{GitHub remote / CI？}需要配置 origin、Actions、PR 模板吗？
+\item \textbf{AI 辅助前端是否符合课程规范？}如果要求全部手写，需要调整分工与时间。
+\end{enumerate}
+\end{minipage}
+
+\vspace{1mm}
+\begin{redbox}
+\boxlabel{red}{Next 3 decisions · 建议 12/02 前拍板}
+\textbf{1）}确认 rubric 是否接受近似 DP；\textbf{2）}确认技术栈与团队名单；\textbf{3）}确认截止日/pre 时长。三项确认后，把本计划升到 v1.0 并冻结 W1 范围。
+\end{redbox}
+
+\vspace{0.8mm}
+{\fontsize{6.35}{8.8}\selectfont\color{muted}
+\textbf{References.} Russell \& Norvig, \textit{Artificial Intelligence: A Modern Approach}, ch. 5 (adversarial search). Cormen et al., \textit{CLRS}, ch. 15 (dynamic programming). Allis, \textit{Searching for Solutions in Games and Artificial Intelligence} (1994). Chess Programming Wiki: Alpha-Beta, Transposition Table, Zobrist Hashing.\par\vspace{1mm}
+\textbf{Document control.} v0.1 · 2026-11-30 · Ozean / Boris · 讨论稿。源文件：\texttt{OR/gomoku-dp/docs/project-plan.tex}；PDF 由 XeLaTeX 生成。}
+
+\end{document}
+

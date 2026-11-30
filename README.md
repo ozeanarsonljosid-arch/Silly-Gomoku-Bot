@@ -29,6 +29,11 @@ gomoku-dp/
 4. 剩余空位 ≤ 12 时切换到精确 WDL 求解器。
 5. 固定测试集与基准局面，记录节点数、耗时、胜率和分歧案例。
 
+## 文档
+
+- [项目计划 v0.1（PDF）](docs/Gomoku-DP-Project-Plan-v0.1.pdf)
+- [项目计划 LaTeX 源文件](docs/project-plan.tex)
+
 ## 开发
 
 技术栈待定（JavaScript / TypeScript 或 Python）。确定后在此补充启动方式。
@@ -41,4 +46,4 @@ gomoku-dp/
 
 ## 状态
 
-项目初始化阶段。
+项目初始化阶段；项目计划 v0.1 已生成，等待团队确认 8 个开放问题。
