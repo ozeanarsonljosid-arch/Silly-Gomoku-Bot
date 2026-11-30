@@ -31,8 +31,10 @@ gomoku-dp/
 
 ## 文档
 
-- [项目计划 v0.1（PDF）](docs/Gomoku-DP-Project-Plan-v0.1.pdf)
-- [项目计划 LaTeX 源文件](docs/project-plan.tex)
+- [项目计划 v0.1 · 中文版（PDF）](docs/Gomoku-DP-项目计划-v0.1-中文版.pdf)
+- [项目计划 v0.1 · 中英混排（PDF）](docs/Gomoku-DP-Project-Plan-v0.1.pdf)
+- [中文版 LaTeX 源文件](docs/project-plan-zh.tex)
+- [中英混排 LaTeX 源文件](docs/project-plan.tex)
 
 ## 开发
 
