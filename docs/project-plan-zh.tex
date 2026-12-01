@@ -66,7 +66,7 @@
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .4pt\hfill}}
 \fancyhead[L]{\sffamily\fontsize{6.7}{8}\selectfont\color{green}\textbf{五子棋 DP \textperiodcentered\ 项目计划}}
-\fancyhead[R]{\sffamily\fontsize{6.7}{8}\selectfont\color{muted}V0.1 / 2026-11-30}
+\fancyhead[R]{\sffamily\fontsize{6.7}{8}\selectfont\color{muted}V0.2 / 2026-12-01}
 \fancyfoot[L]{\sffamily\fontsize{6.4}{8}\selectfont\color{muted}讨论稿 · 非最终承诺}
 \fancyfoot[R]{\sffamily\fontsize{6.4}{8}\selectfont\color{muted}\thepage\,/\,\pageref{LastPage}}
 
@@ -128,7 +128,7 @@
 
 % ---------- Document ----------
 \begin{document}
-\hypersetup{pdftitle={五子棋 DP — 项目计划 v0.1（中文版）},pdfauthor={Ozean, Boris},pdfsubject={五子棋 AI 与精确残局动态规划}}
+\hypersetup{pdftitle={五子棋 DP — 项目计划 v0.2（中文版）},pdfauthor={Ozean, Boris},pdfsubject={五子棋 AI 与精确残局动态规划}}
 
 % ================= COVER =================
 \begin{titlepage}
@@ -155,7 +155,7 @@
 \color{cream}
 \vspace*{9mm}
 {\sffamily\fontsize{6.8}{8.5}\selectfont\color{mint!90}运筹学 \textperiodcentered\ 课程项目}\hfill
-{\sffamily\fontsize{6.8}{8.5}\selectfont\color{amber!85}讨论稿 V0.1}\par
+{\sffamily\fontsize{6.8}{8.5}\selectfont\color{amber!85}讨论稿 V0.2}\par
 \vspace{1.8mm}{\color{cream!22}\rule{\linewidth}{0.4pt}}\par
 
 \vspace{36mm}
@@ -174,16 +174,16 @@
 \vspace{3.5mm}
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{3.6cm}@{}}
 {\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}项目组}\par
-{\fontsize{8.1}{12}\selectfont\color{cream}Ozean（后端 / DP）\quad Boris（搜索 / 引擎）\quad 组员待补充}
+{\fontsize{8.1}{12}\selectfont\color{cream}Ozean \quad Boris \quad 组员待补充}
 &
 {\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}版本}\par
-{\fontsize{8.1}{12}\selectfont\color{cream}v0.1 · 讨论稿}
+{\fontsize{8.1}{12}\selectfont\color{cream}v0.2 · 讨论稿}
 &
 {\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}日期 / 仓库}\par
-{\fontsize{8.1}{12}\selectfont\color{cream}2026-11-30 · OR/gomoku-dp}
+{\fontsize{8.1}{12}\selectfont\color{cream}2026-12-01 · OR/gomoku-dp}
 \end{tabularx}
 \vspace{3mm}
-{\fontsize{6.3}{8.8}\selectfont\color{mint!60}本计划为讨论稿。带“待确认”的日期、分工和技术选型需团队确认后冻结。}
+{\fontsize{6.3}{8.8}\selectfont\color{mint!60}本计划为讨论稿。带“待确认”的日期、范围和技术选型需团队确认后冻结。}
 \end{titlepage}
 \pagenumbering{arabic}
 \setcounter{page}{2}
@@ -371,16 +371,16 @@ $\qquad\qquad :\ \max_{a}\left[-\mathrm{WDL}(s')\right]$}
 \hthree{模块与接口边界}
 {\footnotesize
 \renewcommand{\arraystretch}{1.22}
-\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{1.8cm} >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}p{4.7cm} >{\RaggedRight\arraybackslash}p{3.0cm}@{}}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{1.9cm} >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}p{5.4cm}@{}}
 \toprule
-\rowcolor{white}\textbf{模块} & \textbf{职责} & \textbf{关键输出} & \textbf{负责人（建议）}\\
+\rowcolor{white}\textbf{模块} & \textbf{职责} & \textbf{关键输出}\\
 \midrule
-game & 棋盘状态、落子、胜负检测、序列化、撤销 & 棋盘状态 JSON、对局状态、胜利连线 & Ozean\\
-search & Negamax、Alpha-Beta、迭代加深、置换表、时间控制 & 最佳着法、评分、深度、节点数 & Boris + Ozean 评审\\
-eval & 四方向棋型、候选点生成、走法排序 & 评分、排序后的着法 & Boris\\
-endgame & $\le 12$ 空位 WDL 精确解、状态编码、记忆化 & WDL、最佳着法、状态数/耗时 & Ozean\\
-api & 会话、AI 调度、错误码、OpenAPI、测试 & REST 接口、数据结构 & Ozean\\
-frontend & 棋盘、交互、分析面板、端到端测试 & 可玩界面、组件测试 & AI 助手（组员验收）\\
+game & 棋盘状态、落子、胜负检测、序列化、撤销 & 棋盘状态 JSON、对局状态、胜利连线\\
+search & Negamax、Alpha-Beta、迭代加深、置换表、时间控制 & 最佳着法、评分、深度、节点数\\
+eval & 四方向棋型、候选点生成、走法排序 & 评分、排序后的着法\\
+endgame & $\le 12$ 空位 WDL 精确解、状态编码、记忆化 & WDL、最佳着法、状态数/耗时\\
+api & 会话、AI 调度、错误码、OpenAPI、测试 & REST 接口、数据结构\\
+frontend & 棋盘、交互、分析面板、端到端测试 & 可玩界面、组件测试\\
 \bottomrule
 \end{tabularx}}
 
@@ -494,7 +494,7 @@ POST /api/endgames/solve\par\vspace{1.4mm}
 \vspace{1mm}
 \hthree{每周节奏}
 \begin{tcbraster}[raster columns=4,raster equal height,raster column skip=2.3mm]
-\begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周一 · 30 分钟}\par 定本周唯一目标；更新任务单与负责人；确认依赖。\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周一 · 30 分钟}\par 定本周唯一目标；更新任务单与依赖；确认本周目标。\end{cardbox}
 \begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周三 · 15 分钟}\par 只同步阻塞点；能合并的先合并；不扩大范围。\end{cardbox}
 \begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周五 · 演示}\par 必须能现场跑；不能跑就不算完成；记录失败与下一步。\end{cardbox}
 \begin{cardbox}[colback=sand,colframe=sand]{\bfseries 周末 · 缓冲}\par 补测试/文档/实验，不接新功能；保护进度。\end{cardbox}
@@ -502,64 +502,9 @@ POST /api/endgames/solve\par\vspace{1.4mm}
 
 \clearpage
 
-% ================= 06 ROLES & LEARNING =================
-\sectionhead{05}{分工与学习}{你负责后端正确性，Boris 负责搜索棋力，我负责前端呈现}
-\lede{这个分工的前提是：后端不是“把任务转包给 Boris”，而是你亲手写状态、API、精确 DP、测试和实验，并能解释 Boris 的搜索模块。}
-
-\role{Ozean}{你 · 后端 / DP}{状态与规则、FastAPI、会话、精确残局求解器、契约测试、基准测试工具、实验分析、报告中的 DP 章节。}{API + 精确 DP +\\测试 + 实验}
-\role{Boris}{搜索 / 引擎}{Negamax、Alpha-Beta、候选点/排序、棋型评估、置换表/Zobrist、性能分析；与 Ozean 互相评审。}{搜索 + 评估 +\\性能}
-\role{AI 助手}{前端实现}{React/TS 棋盘、交互、分析面板、响应式、端到端测试；严格按 OpenAPI 与测试样例实现，不写规则逻辑。}{界面 + 客户端 +\\端到端}
-\role{全组}{评审 / 叙事}{验收演示、决定取舍、准备幻灯片、问答分工、最终排练。建议问答：DP 问题 Ozean，搜索问题 Boris。}{报告 + 汇报 +\\验收}
-
-\vspace{0.6mm}
-\begin{minipage}[t]{0.48\linewidth}
-\hthree{你的后端学习契约}
-\begin{itemize}
-\item \textbf{能解释才合并：}每个你合并的模块，能画出数据流并说出边界条件。
-\item \textbf{先测试再优化：}规则、WDL、API 都先有失败测试，再写实现。
-\item \textbf{每次优化都有数字：}每秒节点数、单步耗时、内存、置换表命中率，不能只说“感觉快了”。
-\item \textbf{不把 Boris 的搜索当黑盒：}至少结对评审一次 Negamax/Alpha-Beta，能独立改一个缺陷。
-\item \textbf{拥有 DP 叙事：}报告与汇报的“精确与近似”部分由你主讲。
-\end{itemize}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.48\linewidth}
-\hthree{每周学什么 · 以产出为导向}
-{\footnotesize
-\renewcommand{\arraystretch}{1.23}
-\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{0.8cm} >{\RaggedRight\arraybackslash}X@{}}
-\toprule
-\rowcolor{white}周 & 主题 / 产出\\
-\midrule
-W1 & 状态建模、规则测试、FastAPI 基础\\
-W2 & Minimax / Negamax、复杂度、性能分析\\
-W3 & Alpha-Beta、走法排序、TT / Zobrist\\
-W4 & WDL 反向归纳、位掩码、记忆化\\
-W5 & 实验设计、误差分析、图表\\
-W6 & 技术写作、汇报、问答\\
-\bottomrule
-\end{tabularx}}
-\end{minipage}
-
-\vspace{1.2mm}
-\begin{greenbox}
-\boxlabel{green}{前端交接 · 我交付什么，你们提供什么}
-\textbf{我交付：}15×15 棋盘、落子/悬停/最后一手/胜利线、状态栏、走子记录、难度、AI 思考信息、精确解标识、分析面板、响应式与端到端测试。\par
-\textbf{你们提供：}OpenAPI 结构、状态测试样例、错误码、AI 信息字段。\par
-\textbf{验收：}Chrome/Edge；1280 / 768 / 390 三档；无控制台错误；关键流程端到端测试通过。
-\end{greenbox}
-
-\hthree{为什么这个分工成立}
-\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm]
-\begin{cardbox}[colback=sand,colframe=sand]\textbf{学习面在后端}\par 状态、规则、搜索调度、精确 DP、测试与性能都在后端；你不是只做 CRUD。\end{cardbox}
-\begin{cardbox}[colback=sand,colframe=sand]\textbf{前端可并行}\par 契约先行 + 模拟测试样例，前端不必等后端完成；每周都能联调。\end{cardbox}
-\begin{cardbox}[colback=sand,colframe=sand]\textbf{责任可验收}\par 每个模块有负责人、测试和演示；不靠“谁写得快”来分工。\end{cardbox}
-\end{tcbraster}
-
-\clearpage
-
-% ================= 07 QUALITY & RISKS =================
-\sectionhead{06}{质量与证据}{正确性靠测试，价值靠实验}
-\lede{课程项目最容易被问倒的不是“能不能下”，而是“你怎么知道它是对的、你的 DP 到底贡献了什么”。}
+% ================= 06 QUALITY & RISKS =================
+\sectionhead{05}{质量与证据}{正确性靠测试，价值靠实验}
+\lede{课程项目最容易被问倒的不是“能不能下”，而是“你怎么知道它是对的、这个 DP 到底贡献了什么”。}
 
 \begin{minipage}[t]{0.48\linewidth}
 \hthree{测试矩阵}
@@ -617,9 +562,9 @@ Python 搜索太慢 & \textcolor{red}{\textbf{高}} & \textcolor{amber}{\textbf{
 
 \clearpage
 
-% ================= 08 DELIVERABLES & DECISIONS =================
-\sectionhead{07}{交付与决策}{最终交付与需要现在拍板的事}
-\lede{先冻结范围、技术栈和截止日；其他都可以迭代。下面这些问题不解决，计划只能停留在 v0.1。}
+% ================= 07 DELIVERABLES & DECISIONS =================
+\sectionhead{06}{交付与决策}{最终交付与需要现在拍板的事}
+\lede{先冻结范围、技术栈和截止日；其他都可以迭代。下面这些问题不解决，计划只能停留在 v0.2。}
 
 \begin{minipage}[t]{0.53\linewidth}
 \hthree{最终交付物}
@@ -630,7 +575,7 @@ Python 搜索太慢 & \textcolor{red}{\textbf{高}} & \textcolor{amber}{\textbf{
 02 & {\bfseries\fontsize{8.1}{10}\selectfont 代码仓库与测试}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}规则/搜索/残局/API/端到端测试；基准测试脚本；README 与启动脚本。}\\[3mm]
 03 & {\bfseries\fontsize{8.1}{10}\selectfont 精确残局求解器}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}$\le 12$ 空位 WDL、最佳着法、状态数/耗时；与近似 AI 的对比。}\\[3mm]
 04 & {\bfseries\fontsize{8.1}{10}\selectfont 实验与报告}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}深度与棋力、精确解与近似解、视野效应案例；图表与局限性。}\\[3mm]
-05 & {\bfseries\fontsize{8.1}{10}\selectfont 12–15 分钟汇报}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}幻灯片 + 现场演示 + 备份视频；问答分工与备用幻灯片。}\\
+05 & {\bfseries\fontsize{8.1}{10}\selectfont 12–15 分钟汇报}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}幻灯片 + 现场演示 + 备份视频；问答准备与备用幻灯片。}\\
 \end{tabularx}}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.43\linewidth}
@@ -661,7 +606,7 @@ Python 搜索太慢 & \textcolor{red}{\textbf{高}} & \textcolor{amber}{\textbf{
 \begin{minipage}[t]{0.49\linewidth}
 \begin{enumerate}[label=\textcolor{amber}{\bfseries Q\arabic*.},leftmargin=7mm,itemsep=2.2pt]
 \item \textbf{课程截止日与评分标准？}要求“精确 DP”还是接受“近似 DP”？这决定精确残局是主菜还是配菜。
-\item \textbf{团队名单与每周投入？}Boris 之外还有谁？谁负责实验/报告/展示？每周能投入几小时？
+\item \textbf{课程对第三方库/框架的限制？}是否允许 FastAPI、React、pytest 等依赖？是否需要锁定版本？
 \item \textbf{技术栈确认？}Python 3.11 + FastAPI + React/TS 是否接受？还是必须用课程指定语言/框架？
 \item \textbf{规则范围？}15×15 自由五子棋，还是需要 Renju 禁手/指定开局？
 \end{enumerate}
@@ -671,20 +616,22 @@ Python 搜索太慢 & \textcolor{red}{\textbf{高}} & \textcolor{amber}{\textbf{
 \item \textbf{演示环境？}只在本地跑，还是要公网 URL / Docker？老师会现场点吗？
 \item \textbf{汇报时长与语言？}12 分钟、15 分钟还是 20 分钟？中文还是英文？
 \item \textbf{GitHub 远程仓库 / 持续集成？}需要配置 origin、Actions、PR 模板吗？
-\item \textbf{AI 辅助前端是否符合课程规范？}如果要求全部手写，需要调整分工与时间。
+\item \textbf{AI 辅助开发是否符合课程规范？}如果要求全部手写，需要调整实现方式与时间。
 \end{enumerate}
 \end{minipage}
 
 \vspace{1mm}
 \begin{redbox}
 \boxlabel{red}{接下来要拍板的 3 件事 · 建议 12/02 前拍板}
-\textbf{1）}确认评分标准是否接受近似 DP；\textbf{2）}确认技术栈与团队名单；\textbf{3）}确认截止日/汇报时长。三项确认后，把本计划升到 v1.0 并冻结 W1 范围。
+\textbf{1）}确认评分标准是否接受近似 DP；\textbf{2）}确认技术栈与课程约束；\textbf{3）}确认截止日/汇报时长。三项确认后，把本计划升到 v1.0 并冻结 W1 范围。
 \end{redbox}
 
 \vspace{0.8mm}
 {\fontsize{6.35}{8.8}\selectfont\color{muted}
 \textbf{参考文献。} Russell \& Norvig, \textit{Artificial Intelligence: A Modern Approach}, ch. 5 (adversarial search). Cormen et al., \textit{CLRS}, ch. 15 (dynamic programming). Allis, \textit{Searching for Solutions in Games and Artificial Intelligence} (1994). Chess Programming Wiki: Alpha-Beta, Transposition Table, Zobrist Hashing.\par\vspace{1mm}
-\textbf{文档信息。} v0.1 · 2026-11-30 · Ozean / Boris · 讨论稿。源文件：\texttt{OR/gomoku-dp/docs/project-plan-zh.tex}；PDF 由 XeLaTeX 生成。}
+\textbf{文档信息。} v0.2 · 2026-12-01 · Ozean / Boris · 讨论稿。源文件：\texttt{OR/gomoku-dp/docs/project-plan-zh.tex}；PDF 由 XeLaTeX 生成。}
 
 \end{document}
+
+
 

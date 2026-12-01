@@ -1,0 +1,625 @@
+\documentclass[UTF8,fontset=none,10pt,a4paper]{ctexart}
+
+% ---------- Fonts ----------
+\usepackage{fontspec}
+\setmainfont{Segoe UI}
+\setsansfont{Segoe UI}
+\setmonofont{Consolas}
+\setCJKmainfont[AutoFakeBold=1.6]{Microsoft YaHei}
+\setCJKsansfont[AutoFakeBold=1.6]{Microsoft YaHei}
+\setCJKmonofont{Microsoft YaHei}
+\newfontfamily\displayfont{Georgia}
+
+% ---------- Layout ----------
+\usepackage[a4paper,top=21mm,bottom=18mm,left=18mm,right=18mm,headheight=18pt,headsep=4mm,footskip=10mm]{geometry}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,shapes.geometric,backgrounds,arrows.meta}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{ragged2e}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Colors ----------
+\definecolor{ink}{HTML}{17231E}
+\definecolor{inklight}{HTML}{35443D}
+\definecolor{muted}{HTML}{617069}
+\definecolor{green}{HTML}{1F5C45}
+\definecolor{green2}{HTML}{2F7A5B}
+\definecolor{green3}{HTML}{DCE9E1}
+\definecolor{sand}{HTML}{F3EFE5}
+\definecolor{paper}{HTML}{FBFAF6}
+\definecolor{line}{HTML}{D9D2C2}
+\definecolor{amber}{HTML}{B97B35}
+\definecolor{amber2}{HTML}{F0DFC8}
+\definecolor{blue}{HTML}{3C6273}
+\definecolor{blue2}{HTML}{DCE7EC}
+\definecolor{red}{HTML}{9C4A3E}
+\definecolor{red2}{HTML}{F1DDD8}
+\definecolor{dark}{HTML}{10231D}
+\definecolor{cream}{HTML}{F4EFE3}
+\definecolor{mint}{HTML}{9CC6AC}
+
+% ---------- Base ----------
+\pagecolor{paper}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.2pt}
+\linespread{1.14}
+\setlength{\tabcolsep}{1.7mm}
+\renewcommand{\arraystretch}{1.28}
+\setlist[itemize]{leftmargin=4.2mm,itemsep=1.2pt,topsep=1.2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=5mm,itemsep=1.2pt,topsep=1.2pt,parsep=0pt}
+\AtBeginDocument{\fontsize{9.15}{13.7}\selectfont}
+\raggedbottom
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\emergencystretch=2em
+
+% ---------- Header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height .4pt\hfill}}
+\fancyhead[L]{\sffamily\fontsize{6.7}{8}\selectfont\color{green}\textbf{GOMOKU DP \textperiodcentered\ PROJECT PLAN}}
+\fancyhead[R]{\sffamily\fontsize{6.7}{8}\selectfont\color{muted}V0.2 / 2026-12-01}
+\fancyfoot[L]{\sffamily\fontsize{6.4}{8}\selectfont\color{muted}DRAFT FOR DISCUSSION}
+\fancyfoot[R]{\sffamily\fontsize{6.4}{8}\selectfont\color{muted}\thepage\,/\,\pageref{LastPage}}
+
+% ---------- Macros ----------
+\newcommand{\sectionhead}[3]{%
+  \vspace*{1.2mm}%
+  {\sffamily\fontsize{7.1}{8.4}\selectfont\color{green2}\textbf{#1}\quad{\color{amber}/}\quad #2}\par
+  \vspace{1.6mm}%
+  {\sffamily\bfseries\fontsize{19.5}{23.5}\selectfont\color{ink}#3}\par
+  \vspace{2.1mm}%
+  {\color{line}\rule{\linewidth}{0.45pt}}\par
+  \vspace{2.4mm}%
+}
+\newcommand{\lede}[1]{{\fontsize{9.7}{14.6}\selectfont\color{inklight}#1\par}\vspace{2.6mm}}
+\newcommand{\hthree}[1]{\vspace{1.4mm}{\sffamily\bfseries\fontsize{9.4}{12.2}\selectfont\color{ink}#1}\par\vspace{1.3mm}}
+\newcommand{\tinyp}[1]{{\fontsize{7.1}{10.5}\selectfont\color{muted}#1\par}}
+\newcommand{\boxlabel}[2]{{\sffamily\bfseries\fontsize{6.5}{8}\selectfont\color{#1}\MakeUppercase{#2}}\par\vspace{1.1mm}}
+
+\newtcolorbox{greenbox}[1][]{enhanced,arc=1.3mm,colback=green3,colframe=green3,boxrule=0pt,
+  borderline west={2.2pt}{0pt}{green},left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+  fontupper=\fontsize{8.15}{12.5}\selectfont,#1}
+\newtcolorbox{sandbox}[1][]{enhanced,arc=1.3mm,colback=sand,colframe=sand,boxrule=0pt,
+  borderline west={2.2pt}{0pt}{amber},left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+  fontupper=\fontsize{8.15}{12.5}\selectfont,#1}
+\newtcolorbox{redbox}[1][]{enhanced,arc=1.3mm,colback=red2,colframe=red2,boxrule=0pt,
+  borderline west={2.2pt}{0pt}{red},left=4mm,right=4mm,top=2.5mm,bottom=2.5mm,
+  fontupper=\fontsize{8.15}{12.5}\selectfont,#1}
+
+\newtcolorbox{cardbox}[1][]{enhanced,arc=1.4mm,colback=white,colframe=line,boxrule=.4pt,
+  left=3mm,right=3mm,top=2.4mm,bottom=2.4mm,fontupper=\fontsize{7.55}{11.2}\selectfont,before upper=\raggedright,#1}
+
+\newcommand{\statbox}[3]{%
+  \begin{tcolorbox}[enhanced,arc=1.5mm,colback=white,colframe=line,boxrule=.4pt,
+    left=3mm,right=3mm,top=2.2mm,bottom=2.2mm,height=23mm]
+    {\displayfont\fontsize{19}{21}\selectfont\color{#1}#2}\par
+    \vspace{0.4mm}{\fontsize{6.9}{9.8}\selectfont\color{muted}#3}
+  \end{tcolorbox}%
+}
+
+\newcommand{\codebox}[1]{%
+  \begin{tcolorbox}[enhanced,arc=1.2mm,colback=dark,colframe=dark,boxrule=0pt,
+    left=3mm,right=3mm,top=2.3mm,bottom=2.3mm]
+    {\ttfamily\fontsize{6.55}{8.8}\selectfont\color{green3}#1}
+  \end{tcolorbox}%
+}
+
+% ---------- Document ----------
+\begin{document}
+\raggedright
+\hypersetup{pdftitle={Gomoku DP --- Project Plan v0.2},pdfauthor={Ozean, Boris},pdfsubject={Gomoku AI, approximate search, exact endgame DP}}
+
+% ================= COVER =================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[dark] (current page.south west) rectangle (current page.north east);
+  \shade[inner color=green!38!dark,outer color=dark] ($(current page.north east)+(-4.2,-3.4)$) circle (7.8cm);
+  \shade[inner color=amber!14!dark,outer color=dark] ($(current page.south west)+(3.2,2.8)$) circle (5.6cm);
+  \begin{scope}[shift={($(current page.north east)+(-10.0cm,-7.1cm)$)},opacity=.75]
+    \draw[mint!28,step=1cm] (0,0) grid (7.4,7.4);
+    \foreach \x/\y in {3.7/3.7,4.7/3.7,2.7/4.7,3.7/4.7,4.7/4.7,2.7/3.7}{
+      \fill[dark!92] (\x,\y) circle (.28);
+      \draw[mint!55,line width=.5pt] (\x,\y) circle (.28);
+    }
+    \fill[cream!92] (4.7,3.7) circle (.28);
+    \fill[cream!92] (2.7,4.7) circle (.28);
+    \draw[amber,line width=1.2pt] (2.7,4.7) circle (.38);
+  \end{scope}
+  \node[draw=amber!70,circle,minimum size=2.9cm,rotate=-8,align=center,
+    font=\sffamily\fontsize{5.9}{7.6}\selectfont,text=amber!90]
+    at ($(current page.south east)+(-3.4,6.35)$) {DRAFT\\FOR\\DISCUSSION};
+\end{tikzpicture}
+
+\color{cream}
+\vspace*{9mm}
+{\sffamily\fontsize{6.8}{8.5}\selectfont\color{mint!90}OPERATIONS RESEARCH \textperiodcentered\ COURSE PROJECT}\hfill
+{\sffamily\fontsize{6.8}{8.5}\selectfont\color{amber!85}DRAFT V0.2}\par
+\vspace{1.8mm}{\color{cream!22}\rule{\linewidth}{0.4pt}}\par
+
+\vspace{36mm}
+{\sffamily\fontsize{7.2}{9}\selectfont\color{amber!90}BACKEND-FIRST \textperiodcentered\ DP WITH EVIDENCE}\par
+\vspace{4mm}
+{\displayfont\bfseries\fontsize{52}{54}\selectfont\color{cream}Gomoku \textcolor{mint}{DP}}\par
+\vspace{3mm}
+{\sffamily\bfseries\fontsize{17}{23}\selectfont\color{cream}Approximate search and exact endgame\\[1mm]dynamic programming}\par
+\vspace{5mm}
+{\fontsize{9.8}{15.5}\selectfont\color{cream!70}
+A course project built around backend algorithms. The full board uses depth-limited search;\par
+endgames use provably optimal WDL dynamic programming. The frontend renders; the backend owns correctness.\par}
+
+\vfill
+{\color{cream!22}\rule{\linewidth}{0.4pt}}\par
+\vspace{3.5mm}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{3.6cm}@{}}
+{\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}PROJECT TEAM}\par
+{\fontsize{8.1}{12}\selectfont\color{cream}Ozean \quad Boris \quad additional members TBD}
+&
+{\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}VERSION}\par
+{\fontsize{8.1}{12}\selectfont\color{cream}v0.2 · Discussion draft}
+&
+{\sffamily\fontsize{6.2}{8}\selectfont\color{mint!80}DATE / REPO}\par
+{\fontsize{8.1}{12}\selectfont\color{cream}2026-12-01 · OR/gomoku-dp}
+\end{tabularx}
+\vspace{3mm}
+{\fontsize{6.3}{8.8}\selectfont\color{mint!60}Discussion draft. Dates, scope, and stack assumptions require team confirmation.}
+\end{titlepage}
+\pagenumbering{arabic}
+\setcounter{page}{2}
+
+% ================= 01 EXECUTIVE SUMMARY =================
+\sectionhead{01}{EXECUTIVE SUMMARY}{Make the DP question explicit}
+\lede{Exact DP over the full 15$\times$15 board is infeasible: the state upper bound is about $3^{225}$. The project uses two layers: a depth-limited Minimax + Alpha-Beta engine for the full board (finite-horizon approximate DP), and an exact endgame solver when at most 12 cells remain (memoized WDL backward induction). A fixed experiment suite compares the two and analyzes approximation error and horizon effects.}
+
+\begin{greenbox}
+\boxlabel{green}{Project thesis}
+\textbf{No global-optimality claim for the full board.} Exact endgames provide the correctness anchor; the heuristic engine provides playability; experiments show where the approximation diverges.
+\end{greenbox}
+
+\vspace{1.2mm}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm]
+\begin{cardbox}
+{\sffamily\bfseries\fontsize{8.2}{10.5}\selectfont A playable web app}\par\vspace{.8mm}
+15$\times$15 human-vs-AI play, difficulty selection, move history, AI thinking info, exact-solver badge, winning line, responsive board.
+\end{cardbox}
+\begin{cardbox}
+{\sffamily\bfseries\fontsize{8.2}{10.5}\selectfont A verifiable backend}\par\vspace{.8mm}
+Server-authoritative state, rules engine, Negamax / Alpha-Beta, transposition table, exact WDL solver, OpenAPI.
+\end{cardbox}
+\begin{cardbox}
+{\sffamily\bfseries\fontsize{8.2}{10.5}\selectfont Explainable experiments}\par\vspace{.8mm}
+Depth vs strength, nodes vs time, exact-vs-approximate disagreements, and horizon-effect case studies.
+\end{cardbox}
+\end{tcbraster}
+
+\vspace{2.4mm}
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{In scope}
+\begin{itemize}
+  \item 15$\times$15 freestyle Gomoku, no Renju restrictions
+  \item Full-board candidate generation + pattern evaluation + Alpha-Beta
+  \item Exact WDL endgame solver for $\le 12$ empty cells
+  \item Local web demo, fixed test set, experiment charts
+  \item 12--15 minute presentation + backup demo video
+\end{itemize}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{Out of scope}
+\begin{itemize}
+  \item Exact DP for the full board / a complete Gomoku tablebase
+  \item Renju forbidden moves and full opening theory
+  \item AlphaZero, reinforcement learning, neural networks
+  \item Mobile app, public multiplayer, accounts
+  \item AI strength as the only grading target
+\end{itemize}
+\end{minipage}
+
+\vspace{1.4mm}
+\begin{sandbox}
+\boxlabel{amber}{Success criteria}
+Rules and endgame tests green; no illegal moves in random games; depth-4 move in $\le 2$ s; exact solver for $\le 12$ empty cells in $\le 5$ s; at least 20 exact-vs-approximate disagreements analyzed; final presentation within 12--15 minutes.
+\end{sandbox}
+
+\vspace{1mm}
+\begin{tcbraster}[raster columns=4,raster equal height,raster column skip=2.4mm]
+\statbox{green}{15\,$\times$\,15}{Freestyle Gomoku\\MVP board}
+\statbox{green}{12}{Exact-DP cell cap\\tunable after benchmarks}
+\statbox{green}{4}{Target search depth\\2 s budget per move}
+\statbox{amber}{6\,wks}{Includes 1 buffer week\\shift with the real deadline}
+\end{tcbraster}
+
+\vspace{4mm}
+\begin{sandbox}
+\boxlabel{amber}{One-sentence pitch}
+If the audience remembers one line: \textbf{put provably correct DP in the endgame, put playable search on the full board, and connect them with experiments.}
+\end{sandbox}
+
+\clearpage
+
+% ================= 02 PROBLEM & APPROACH =================
+\sectionhead{02}{PROBLEM \& APPROACH}{Full-board exact DP is infeasible; endgames are not}
+\lede{Gomoku moves are irreversible, so the state graph is a DAG and an exact DP recurrence is well defined. The problem is not cycles; it is the number of states.}
+
+\begin{tcbraster}[raster columns=2,raster equal height,raster column skip=4mm]
+\begin{tcolorbox}[enhanced,arc=1.5mm,colback=white,colframe=line,boxrule=.4pt,
+  borderline north={1.3pt}{0pt}{red},left=4mm,right=4mm,top=2.5mm,bottom=2.3mm,height=24mm]
+{\displayfont\fontsize{22}{24}\selectfont\color{red}$3^{225}$}\par
+{\fontsize{7.4}{10.8}\selectfont\color{muted}\textbf{Full-board upper bound} of about $10^{107}$ states. Even one bit per state is far beyond a course project's compute and storage.}
+\end{tcolorbox}
+\begin{tcolorbox}[enhanced,arc=1.5mm,colback=white,colframe=line,boxrule=.4pt,
+  borderline north={1.3pt}{0pt}{green},left=4mm,right=4mm,top=2.5mm,bottom=2.3mm,height=24mm]
+{\displayfont\fontsize{22}{24}\selectfont\color{green}$3^{12}$}\par
+{\fontsize{7.4}{10.8}\selectfont\color{muted}\textbf{At most 12 empty cells}: about $5.3\times10^5$ fillings, roughly $10^6$ states with side to move. Enumerable, cacheable, provable.}
+\end{tcolorbox}
+\end{tcbraster}
+
+\vspace{2.2mm}
+\begin{minipage}[t]{0.49\linewidth}
+\hthree{Full board: finite-horizon approximate DP}
+{\fontsize{7.7}{11.3}\selectfont A leaf is not a true game result; it is a pattern score $h(s)$. Search expands only to depth $d$.\par}
+\vspace{1mm}
+\begin{tcolorbox}[enhanced,arc=1.2mm,colback=white,colframe=line,boxrule=.4pt,left=3mm,right=3mm,top=2mm,bottom=2mm]
+{\fontsize{8.1}{12.3}\selectfont
+$V_0(s)=h(s)$\par
+$V_d(s)=\max_{a}\left[-V_{d-1}(s')\right]$}
+\end{tcolorbox}
+\tinyp{Optimal only for the truncated tree and the evaluation function, not globally; no error bound. Alpha-Beta speeds this up but does not change that fact.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\hthree{Endgame: exact WDL dynamic programming}
+{\fontsize{7.7}{11.3}\selectfont With $\le 12$ empty cells, the only outcomes are win/loss/draw. Memoized backward induction solves each state exactly.\par}
+\vspace{1mm}
+\begin{tcolorbox}[enhanced,arc=1.2mm,colback=white,colframe=line,boxrule=.4pt,left=3mm,right=3mm,top=2mm,bottom=2mm]
+{\fontsize{7.6}{11.5}\selectfont
+$\mathrm{WDL}(s)=\mathrm{terminal}(s)\ ?\ +1/0/-1$\par
+$\qquad\qquad :\ \max_{a}\left[-\mathrm{WDL}(s')\right]$}
+\end{tcolorbox}
+\tinyp{The graph is acyclic, so recursion + memoization is exact. No value iteration, no approximation. Outputs WDL, best move, and state count.}
+\end{minipage}
+
+\vspace{1.2mm}
+\begin{redbox}
+\boxlabel{red}{Concept boundary · This is not greedy}
+\textbf{The root} performs a minimax backup, not a highest-evaluation pick; \textbf{Alpha-Beta} only prunes branches that provably cannot improve the bound; \textbf{candidate pruning} is the only greedy-style heuristic that can affect completeness. The report and presentation must separate these three claims.
+\end{redbox}
+
+\hthree{Why Gomoku rather than chess}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=3mm]
+\begin{cardbox}[colback=sand,colframe=sand]
+\textbf{No cycles}\par Stones never move; there are no repetitions or 50-move loops. The exact DP recurrence is well founded.
+\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]
+\textbf{Simple rules, strong visuals}\par Win detection, patterns, and candidate moves are easy to show; the audience understands a demo in 30 seconds.
+\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]
+\textbf{Exact vs approximate}\par Endgames have true values, which makes it possible to show exactly where the heuristic search goes wrong.
+\end{cardbox}
+\end{tcbraster}
+
+\vspace{1.8mm}
+{\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{2.8cm} >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}\textbf{Dimension} & \textbf{Full-board AI} & \textbf{Exact endgame DP}\\
+\midrule
+Method & Negamax + Alpha-Beta + iterative deepening + TT & Memoized backward induction / WDL\\
+Leaves & Heuristic evaluation $h(s)$ & True terminal $+1/0/-1$\\
+Guarantee & Optimal within the truncated tree; no global guarantee & Provably optimal within the subgame\\
+Contribution & Playability, strength, engineering & Correctness anchor, error analysis\\
+\bottomrule
+\end{tabularx}}
+
+\clearpage
+
+% ================= 03 TECHNICAL PLAN =================
+\sectionhead{03}{TECHNICAL PLAN}{Server-authoritative: backend owns correctness}
+\lede{The frontend does not compute rules; it renders state and sends intentions. This gives the backend real engineering substance and lets the frontend proceed against a contract.}
+
+\begin{minipage}[t]{0.365\linewidth}
+\begin{tcolorbox}[enhanced,arc=1.7mm,colback=white,colframe=line,boxrule=.45pt,
+  borderline north={1.5pt}{0pt}{green2},left=3mm,right=3mm,top=2.5mm,bottom=2.3mm]
+{\sffamily\fontsize{6.3}{7.6}\selectfont\color{muted}FRONTEND · BROWSER}\par\vspace{.8mm}
+{\sffamily\bfseries\fontsize{8.3}{10.5}\selectfont React + TypeScript + Vite}\par\vspace{1mm}
+{\fontsize{7.1}{10.3}\selectfont\color{inklight}Canvas/SVG board, interaction, move history, analysis panel, responsive and accessible UI.}\par\vspace{1.4mm}
+{\fontsize{6.9}{9.6}\selectfont\color{inklight}\textbf{API client:} typed requests, errors, loading states\par
+\textbf{Render layer:} read-only state, no rule logic}
+\end{tcolorbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.095\linewidth}\centering
+\vspace{6mm}{\color{green2}\fontsize{15}{15}\selectfont$\leftrightarrow$}\par
+{\fontsize{5.9}{7.2}\selectfont\color{muted}REST / JSON\par OpenAPI\par contract}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.505\linewidth}
+\begin{tcolorbox}[enhanced,arc=1.7mm,colback=white,colframe=line,boxrule=.45pt,
+  borderline north={1.5pt}{0pt}{amber},left=3mm,right=3mm,top=2.5mm,bottom=2.3mm]
+{\sffamily\fontsize{6.3}{7.6}\selectfont\color{muted}BACKEND · FASTAPI / PYTHON 3.11}\par\vspace{.8mm}
+{\sffamily\bfseries\fontsize{8.3}{10.5}\selectfont Game service + AI service}\par\vspace{1mm}
+{\fontsize{7.1}{10.3}\selectfont\color{inklight}Authoritative state, rule validation, AI scheduling, endgame solving, experiment output.}\par\vspace{1.3mm}
+{\fontsize{6.8}{9.4}\selectfont
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+\cellcolor{sand}\textbf{game} board / rules / serialization & \cellcolor{sand}\textbf{search} Negamax / AB / TT\\
+\cellcolor{sand}\textbf{eval} patterns / candidates & \cellcolor{sand}\textbf{endgame} WDL / memo\\
+\end{tabularx}}\par\vspace{1.2mm}
+{\fontsize{6.4}{8.6}\selectfont\color{muted}\textbf{Runtime:} ProcessPoolExecutor (CPU search does not block the API)\par
+\textbf{Storage:} in-memory session + optional SQLite}
+\end{tcolorbox}
+\end{minipage}
+
+\vspace{2.2mm}
+\hthree{Modules and boundaries}
+{\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{1.9cm} >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}p{5.4cm}@{}}
+\toprule
+\rowcolor{white}\textbf{Module} & \textbf{Purpose} & \textbf{Key output}\\
+\midrule
+game & Board state, moves, win detection, serialization, undo & State JSON, status, winning line\\
+search & Negamax, Alpha-Beta, iterative deepening, TT, time control & Best move, score, depth, nodes\\
+eval & Four-direction patterns, candidate generation, move ordering & Score, ordered moves\\
+endgame & Exact WDL for $\le 12$ empty cells, state encoding, memoization & WDL, best move, states/time\\
+api & Sessions, AI scheduling, error codes, OpenAPI, tests & REST endpoints, schema\\
+frontend & Board, interaction, analysis panel, end-to-end tests & Playable UI, component tests\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{1.6mm}
+\begin{minipage}[t]{0.46\linewidth}
+\hthree{API contract · MVP}
+\codebox{POST /api/games\par
+POST /api/games/\{id\}/moves\par
+POST /api/games/\{id\}/ai-move\par
+POST /api/games/\{id\}/undo\par
+POST /api/endgames/solve\par\vspace{1.4mm}
+\{ state, status, last\_move,\par
+\ \ winning\_line, ai: \{ depth,\par
+\ \ nodes, time\_ms, score \} \}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.51\linewidth}
+\hthree{Why this stack}
+\begin{itemize}
+\item \textbf{Python + FastAPI:} readable backend logic, easy testing, generated OpenAPI; good for learning by building.
+\item \textbf{React + TypeScript:} componentized board and panels, clear type contract, fast Vite startup.
+\item \textbf{Process pool:} pure Python search is CPU-bound; running it off the API process keeps requests responsive.
+\item \textbf{Performance fallback:} bitboard integers, candidate pruning, TT, time caps; move a hot loop to C++ only if profiling demands it.
+\end{itemize}
+\end{minipage}
+
+\vspace{1mm}
+\begin{sandbox}
+\boxlabel{amber}{Contract-first}
+Freeze the state schema and the four endpoints in week 1. The frontend starts from mock fixtures; the backend writes contract tests against the same fixtures. Change the schema first, then both sides.
+\end{sandbox}
+
+\clearpage
+
+% ================= 04 PLAN & MILESTONES =================
+\sectionhead{04}{PLAN \& MILESTONES}{Six weeks, one demoable vertical slice per week}
+\lede{The template starts on 2026-12-01. If the course deadline differs, shift the whole schedule and keep the final buffer week.}
+
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\fontsize{6.6}{7.8}\selectfont]
+  \def\gw{2.15}
+  \def\xzero{4.35}
+  \def\rh{0.8}
+  \foreach \i in {0,...,6} {
+    \draw[line!70,line width=.3pt] (\xzero+\i*\gw,0.18) -- (\xzero+\i*\gw,-6.32);
+  }
+  \node[anchor=east,text=muted,font=\bfseries\fontsize{6.1}{7}\selectfont] at (\xzero-0.18,0.48) {WORKSTREAM};
+  \foreach \i/\w/\d in {0/W1/12.01,1/W2/12.08,2/W3/12.15,3/W4/12.22,4/W5/12.29,5/W6/01.05} {
+    \node[anchor=west,text=muted,font=\bfseries\fontsize{6.0}{7}\selectfont] at (\xzero+\i*\gw+0.12,0.48) {\w};
+    \node[anchor=west,text=muted,font=\fontsize{5.5}{6.5}\selectfont] at (\xzero+\i*\gw+0.12,0.2) {\d};
+  }
+  \foreach \i/\lab in {0/Rules / state / tests,1/API + frontend mock,2/Search MVP (Negamax + AB),3/Eval / candidates,4/Iter. deepening + TT,5/Exact endgame + integration,6/Frontend polish + QA,7/Experiments / report / pre} {
+    \node[anchor=east,text=ink,font=\fontsize{6.1}{7.3}\selectfont] at (\xzero-0.14,-0.2-\i*\rh) {\lab};
+    \draw[line!35,line width=.25pt] (\xzero,-0.6-\i*\rh) -- (\xzero+6*\gw,-0.6-\i*\rh);
+  }
+  \fill[green2,rounded corners=1.2pt] (\xzero+0.06,-0.36) rectangle (\xzero+\gw-0.06,-0.04);
+  \fill[blue,rounded corners=1.2pt] (\xzero+0.06,-1.16) rectangle (\xzero+2*\gw-0.06,-0.84);
+  \fill[amber,rounded corners=1.2pt] (\xzero+\gw+0.06,-1.96) rectangle (\xzero+2*\gw-0.06,-1.64);
+  \fill[amber,rounded corners=1.2pt] (\xzero+\gw+0.06,-2.76) rectangle (\xzero+3*\gw-0.06,-2.44);
+  \fill[green2,rounded corners=1.2pt] (\xzero+2*\gw+0.06,-3.56) rectangle (\xzero+3*\gw-0.06,-3.24);
+  \fill[green2,rounded corners=1.2pt] (\xzero+2*\gw+0.06,-4.36) rectangle (\xzero+4*\gw-0.06,-4.04);
+  \fill[blue,rounded corners=1.2pt] (\xzero+3*\gw+0.06,-5.16) rectangle (\xzero+5*\gw-0.06,-4.84);
+  \fill[gray,rounded corners=1.2pt] (\xzero+4*\gw+0.06,-5.96) rectangle (\xzero+6*\gw-0.06,-5.64);
+  \draw[line!60,line width=.3pt] (\xzero,0.02) -- (\xzero+6*\gw,0.02);
+  \draw[line!60,line width=.3pt] (\xzero,-6.36) -- (\xzero+6*\gw,-6.36);
+\end{tikzpicture}
+
+\vspace{1.3mm}
+{\fontsize{5.9}{7.4}\selectfont\color{muted}\textcolor{green2}{\rule{2.2mm}{2.2mm}}\ Core DP / backend\quad
+\textcolor{amber}{\rule{2.2mm}{2.2mm}}\ Search / evaluation\quad
+\textcolor{blue}{\rule{2.2mm}{2.2mm}}\ Frontend / API\quad
+\textcolor{gray}{\rule{2.2mm}{2.2mm}}\ Experiments / docs}
+
+\hthree{Milestones and gates}
+\begin{tcbraster}[raster columns=3,raster equal height,raster column skip=2.7mm,raster row skip=2.2mm]
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M1}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W1}\par\vspace{.7mm}
+\textbf{A playable skeleton}\par Rules tests green; API health check; board accepts moves against mock state.
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M2}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W2}\par\vspace{.7mm}
+\textbf{First human-vs-AI game}\par Depth-3 AI returns legal moves through the API; the UI shows thinking info.
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M3}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W3}\par\vspace{.7mm}
+\textbf{Demoable strength}\par Depth 4 + candidates + patterns; nodes/s and TT hit rate recorded.
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M4}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W4}\par\vspace{.7mm}
+\textbf{Exact solver integrated}\par $\le 12$ empty cells return WDL/best move; the UI shows the exact-solver badge.
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M5}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W5}\par\vspace{.7mm}
+\textbf{Experiment loop closed}\par Fixed test set, depth curve, exact-vs-approx disagreements; report draft.
+\end{cardbox}
+\begin{cardbox}[borderline north={1.1pt}{0pt}{green2}]
+{\displayfont\fontsize{14}{15}\selectfont\color{green}M6}\quad{\sffamily\fontsize{5.8}{7}\selectfont\color{amber}END OF W6}\par\vspace{.7mm}
+\textbf{Final delivery}\par PDF, slides, demo, backup video; at least two timed rehearsals.
+\end{cardbox}
+\end{tcbraster}
+
+\vspace{1.4mm}
+\begin{redbox}
+\boxlabel{red}{Scope gates · degrade, do not expand}
+If the 12-cell exact solver exceeds 5 s by the end of week 4, reduce the cap to 10 and document the limit. If Python depth 4 exceeds 2 s, cut candidates or tighten the time cap first; only then consider a C++ hot path. No Renju, no ML, no public deployment.
+\end{redbox}
+
+\vspace{1mm}
+\hthree{Weekly cadence}
+\begin{tcbraster}[raster columns=4,raster equal height,raster column skip=2.3mm]
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries Monday · 30 min}\par Set one goal; update issues and dependencies.\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries Wednesday · 15 min}\par Sync blockers only; merge what can merge; no scope changes.\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries Friday · demo}\par Must run live; otherwise it is not done; record failures and next step.\end{cardbox}
+\begin{cardbox}[colback=sand,colframe=sand]{\bfseries Weekend · buffer}\par Tests, docs, experiments; no new features; protect the schedule.\end{cardbox}
+\end{tcbraster}
+
+\clearpage
+
+% ================= 05 QUALITY & EVIDENCE =================
+\sectionhead{05}{QUALITY \& EVIDENCE}{Correctness through tests, value through experiments}
+\lede{The question that sinks course projects is not ``can it play?'' but ``how do you know it is correct, and what did the DP actually contribute?''}
+
+\begin{minipage}[t]{0.48\linewidth}
+\hthree{Test matrix}
+{\footnotesize
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.4cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}Layer & Minimum test\\
+\midrule
+Rules & Five-in-a-row in four directions, overline, full-board draw, illegal move, state consistent after undo\\
+Search & Alpha-Beta = Minimax at fixed depth; terminal scores; small-board regression positions\\
+Exact DP & Cross-check $\le 6$ empty cells against brute force; encoding/symmetry; WDL and best move\\
+API & Contract tests, illegal move, timeout, concurrent sessions, error codes\\
+Frontend & New game/move/AI/undo/win end-to-end; three viewports; zero console errors\\
+\bottomrule
+\end{tabularx}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\hthree{Experiment design}
+\begin{itemize}
+\item \textbf{Depth vs strength:} depths 2/3/4, fixed time budget, round-robin games, win rate and node counts.
+\item \textbf{Exact vs approximate:} sample 50 endgames with $\le 12$ empty cells; compare the chosen move with WDL; count disagreements.
+\item \textbf{Horizon effect:} find positions where depth 2 and depth 4 choose differently; classify as tactical repair or strategic misdirection.
+\item \textbf{Performance:} time per move, nodes/s, TT hit rate, memory; same reference machine and fixed seeds.
+\end{itemize}
+\end{minipage}
+
+\vspace{1.2mm}
+\begin{sandbox}
+\boxlabel{amber}{Evidence package}
+One exact-vs-approximate disagreement table, one annotated position screenshot, one depth-vs-strength curve, and one complexity/state-count visual. Do not rely on a clip of ``the AI winning''.
+\end{sandbox}
+
+\hthree{Risk register}
+{\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{4.8cm} >{\centering\arraybackslash}p{1.2cm} >{\centering\arraybackslash}p{1.2cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}\textbf{Risk} & \textbf{Prob.} & \textbf{Impact} & \textbf{Mitigation}\\
+\midrule
+Scope creep (Renju / ML / public deploy) & \textcolor{amber}{\textbf{Med}} & \textcolor{red}{\textbf{High}} & Freeze the MVP; park new ideas; do not start them before W6\\
+Python search too slow & \textcolor{red}{\textbf{High}} & \textcolor{amber}{\textbf{Med}} & Bitboard integers, candidate pruning, TT, time caps; profile first\\
+Exact-solver state explosion & \textcolor{amber}{\textbf{Med}} & \textcolor{amber}{\textbf{Med}} & Start at 10 cells, then 12; benchmark the cap; document limits\\
+Contract drift & \textcolor{amber}{\textbf{Med}} & \textcolor{red}{\textbf{High}} & OpenAPI + fixtures + contract tests; integrate weekly\\
+Rubric rejects approximate DP & \textcolor{amber}{\textbf{Med}} & \textcolor{red}{\textbf{High}} & Ask the TA early; exact endgame is the core, full-board is the extension\\
+Live demo failure & \textcolor{amber}{\textbf{Med}} & \textcolor{amber}{\textbf{Med}} & Pre-recorded video + local backup + fixed launch script; no network dependency\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{1.2mm}
+\begin{greenbox}
+\boxlabel{green}{Definition of done · every PR}
+Code + tests + docs/comments + benchmark (if performance-related) + contract update + at least one review. An optimization without tests is not done; a demo that cannot run live is not done.
+\end{greenbox}
+
+\clearpage
+
+% ================= 06 DELIVERABLES & DECISIONS =================
+\sectionhead{06}{DELIVERABLES \& DECISIONS}{Final deliverables and decisions to lock now}
+\lede{Lock scope, stack, and deadline first; everything else can iterate. Without answers to the questions below, the plan stays at v0.2.}
+
+\begin{minipage}[t]{0.53\linewidth}
+\hthree{Final deliverables}
+{\footnotesize
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\linewidth}{@{}>{\displayfont\fontsize{12}{14}\selectfont\color{amber}}p{0.85cm} >{\RaggedRight\arraybackslash}X@{}}
+01 & {\bfseries\fontsize{8.1}{10}\selectfont A runnable web app}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}Backend + frontend, one local command; human-vs-AI, difficulty, analysis, exact-solver badge.}\\[3mm]
+02 & {\bfseries\fontsize{8.1}{10}\selectfont Repository and tests}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}Rules/search/endgame/API/end-to-end tests; benchmark scripts; README and launch script.}\\[3mm]
+03 & {\bfseries\fontsize{8.1}{10}\selectfont Exact endgame solver}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}WDL for $\le 12$ empty cells, best move, state count/time; comparison with the heuristic AI.}\\[3mm]
+04 & {\bfseries\fontsize{8.1}{10}\selectfont Experiments and report}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}Depth vs strength, exact vs approximate, horizon-effect cases; charts and limitations.}\\[3mm]
+05 & {\bfseries\fontsize{8.1}{10}\selectfont 12--15 minute presentation}\par{\fontsize{6.9}{9.8}\selectfont\color{muted}Slides + live demo + backup video; prepared Q\&A and backup slides.}\\
+\end{tabularx}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.43\linewidth}
+\hthree{Presentation structure (12 min)}
+{\footnotesize
+\renewcommand{\arraystretch}{1.24}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{1.0cm} >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\rowcolor{white}Time & Content\\
+\midrule
+0:00 & The question: a Gomoku AI, but where is the DP?\\
+0:45 & Why exact full-board DP is infeasible\\
+2:15 & The finite-horizon recurrence and its boundary\\
+4:15 & Search engineering: AB / iterative deepening / TT / patterns\\
+6:00 & Exact endgame WDL: state, recurrence, results\\
+8:45 & Experiments: exact vs approximate, horizon effect\\
+10:45 & Demo + limitations + conclusion\\
+\bottomrule
+\end{tabularx}}
+\vspace{1mm}
+\tinyp{Keep the demo to 60--90 seconds; if it fails live, switch to video.}
+\end{minipage}
+
+\vspace{0.5mm}
+{\color{line}\rule{\linewidth}{0.45pt}}
+
+\hthree{Open questions}
+\begin{minipage}[t]{0.49\linewidth}
+\begin{enumerate}[label=\textcolor{amber}{\bfseries Q\arabic*.},leftmargin=7mm,itemsep=2.2pt,before=\raggedright]
+\item \textbf{Deadline and rubric?} Does the course require exact DP, or accept approximate DP plus an exact endgame component? This decides whether the exact solver is the main dish or the side.
+\item \textbf{Restrictions on third-party libraries?} Are FastAPI, React, pytest, and similar dependencies allowed? Do versions need to be pinned?
+\item \textbf{Stack confirmation?} Is Python 3.11 + FastAPI + React/TS acceptable, or is a course-mandated language/framework required?
+\item \textbf{Rule scope?} 15$\times$15 freestyle Gomoku, or Renju restrictions / a prescribed opening?
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\begin{enumerate}[label=\textcolor{amber}{\bfseries Q\arabic*.},start=5,leftmargin=7mm,itemsep=2.2pt,before=\raggedright]
+\item \textbf{Demo environment?} Local only, or a public URL / Docker? Will the audience click it live?
+\item \textbf{Presentation length and language?} 12, 15, or 20 minutes? Chinese or English?
+\item \textbf{GitHub remote / CI?} Do we need origin, Actions, and a PR template?
+\item \textbf{AI-assisted development policy?} If the course requires fully hand-written code, the implementation approach and timeline must change.
+\end{enumerate}
+\end{minipage}
+
+\vspace{1mm}
+\begin{redbox}
+\boxlabel{red}{Next three decisions · lock by 12/02}
+\textbf{1)} Confirm whether the rubric accepts approximate DP; \textbf{2)} confirm the stack and course constraints; \textbf{3)} confirm the deadline and presentation length. Once these are settled, upgrade to v1.0 and freeze the W1 scope.
+\end{redbox}
+
+\vspace{0.8mm}
+{\fontsize{6.35}{8.8}\selectfont\color{muted}
+\textbf{References.} Russell \& Norvig, \textit{Artificial Intelligence: A Modern Approach}, ch. 5 (adversarial search). Cormen et al., \textit{CLRS}, ch. 15 (dynamic programming). Allis, \textit{Searching for Solutions in Games and Artificial Intelligence} (1994). Chess Programming Wiki: Alpha-Beta, Transposition Table, Zobrist Hashing.\par\vspace{1mm}
+\textbf{Document control.} v0.2 · 2026-12-01 · Ozean / Boris · discussion draft. Source: \texttt{OR/gomoku-dp/docs/project-plan-en.tex}; PDF generated with XeLaTeX.}
+
+\end{document}
+
+
+
+
+

@@ -31,10 +31,12 @@ gomoku-dp/
 
 ## 文档
 
-- [项目计划 v0.1 · 中文版（PDF）](docs/Gomoku-DP-项目计划-v0.1-中文版.pdf)
-- [项目计划 v0.1 · 中英混排（PDF）](docs/Gomoku-DP-Project-Plan-v0.1.pdf)
+- [项目计划 v0.2 · 中文版（PDF）](docs/Gomoku-DP-项目计划-v0.2-中文版.pdf)
+- [Project Plan v0.2 · English (PDF)](docs/Gomoku-DP-Project-Plan-v0.2-English.pdf)
 - [中文版 LaTeX 源文件](docs/project-plan-zh.tex)
-- [中英混排 LaTeX 源文件](docs/project-plan.tex)
+- [English LaTeX source](docs/project-plan-en.tex)
+
+计划不含人员分工，只保留范围、架构、模块边界、时间线、测试与实验设计。
 
 ## 开发
 
@@ -48,4 +50,4 @@ gomoku-dp/
 
 ## 状态
 
-项目初始化阶段；项目计划 v0.1 已生成，等待团队确认 8 个开放问题。
+项目初始化阶段；项目计划 v0.2 中英文版已生成，不含人员分工，等待课程约束确认。
