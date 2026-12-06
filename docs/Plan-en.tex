@@ -1,0 +1,363 @@
+% Gomoku DP Project — One-Person Execution Plan v0.3 (English)
+% Build: xelatex Plan-en.tex   (two passes)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{\setmainfont{Latin Modern Roman}}
+\IfFontExistsTF{TeX Gyre Heros}{\setsansfont{TeX Gyre Heros}}{\setsansfont{Latin Modern Sans}}
+\IfFontExistsTF{TeX Gyre Cursor}{\setmonofont{TeX Gyre Cursor}}{\setmonofont{Latin Modern Mono}}
+
+\usepackage[margin=2.2cm,top=2.4cm,bottom=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{HTML}{1F5C4D}
+\definecolor{accentsoft}{HTML}{EDF3F0}
+\definecolor{warn}{HTML}{8C3B2E}
+
+\linespread{1.15}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\newcommand{\plansection}[1]{%
+  \needspace{9\baselineskip}%
+  \vspace{15pt}%
+  \noindent{\Large\bfseries\sffamily\color{accent}#1}\par
+  \vspace{1pt}{\color{accent!45}\hrule height 0.6pt}\vspace{8pt}%
+}
+\newcommand{\stage}[1]{\vspace{7pt}{\large\bfseries\sffamily #1}\par\vspace{2pt}}
+\newcommand{\field}[1]{\item[\textbf{#1}]}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{accent}Gomoku DP · One-Person Execution Plan}
+\fancyhead[R]{\small\sffamily v0.3}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{accent!40}\leaders\hrule height \headrulewidth\hfill}}
+
+\newtcolorbox{keybox}[1][]{
+  colback=accentsoft, colframe=accent!35, boxrule=0.5pt,
+  arc=2pt, left=8pt, right=8pt, top=6pt, bottom=6pt, #1
+}
+
+\begin{document}
+
+\begin{center}
+{\sffamily\small\color{accent} COURSE PROJECT · OPERATIONS RESEARCH}\\[8pt]
+{\sffamily\bfseries\fontsize{28}{32}\selectfont Gomoku DP Project}\\[6pt]
+{\sffamily\LARGE One-Person Execution Plan}\\[12pt]
+{\small Version v0.3 · 2026-12-06 · The current plan; Chinese edition in \texttt{Plan.pdf}}\\[2pt]
+{\small\color{gray} The v0.2 set has been removed; history lives at \texttt{git tag v0.2-plan}}
+\end{center}
+
+\vspace{2mm}
+{\color{accent!50}\hrule height 0.8pt}
+\vspace{2mm}
+
+\plansection{Zero · If you only have three minutes}
+
+\begin{keybox}
+\begin{enumerate}[leftmargin=1.7em,itemsep=3pt,topsep=0pt]
+\item The deliverable is a \textbf{web-based Gomoku (five-in-a-row)}: you click in the browser, the computer thinks on the server.
+\item The engine plays in two regimes: \textbf{four plies of lookahead} in the opening and middlegame (approximate); \textbf{full enumeration} once only a dozen empty cells remain (exact).
+\item What you actually take away: \textbf{how to split a frontend from a backend properly}, and \textbf{why these two algorithms are designed the way they are}.
+\item There are \textbf{eight stages}. Each one ends with something you can open and verify yourself.
+\item Every small step runs the same loop: explain $\rightarrow$ you decide $\rightarrow$ I write the code $\rightarrow$ run the tests $\rightarrow$ commit. \textbf{One small piece at a time.}
+\end{enumerate}
+\end{keybox}
+
+\plansection{One · What this project looks like}
+
+Two programs run on your machine at the same time, in two terminal windows, on two ports:
+
+\begin{center}
+\setlength{\fboxsep}{8pt}
+\begin{tabular}{@{}p{4.9cm}@{\hspace{4mm}}c@{\hspace{4mm}}p{4.9cm}@{}}
+\fbox{\parbox[t]{4.3cm}{\small
+\textbf{\color{accent}FRONTEND (browser)}\\[3pt]
+port 5173\\[5pt]
+· draws the board\\
+· handles mouse clicks\\
+· shows “thinking…”\\
+· owns no game rules}}
+&
+\raisebox{-1.6cm}{\shortstack{\small HTTP / JSON\\[4pt]$\rightleftarrows$}}
+&
+\fbox{\parbox[t]{4.3cm}{\small
+\textbf{\color{accent}BACKEND (Python)}\\[3pt]
+port 8000\\[5pt]
+· validates a move\\
+· detects five-in-a-row\\
+· picks the AI move\\
+· solves endgames}}
+\end{tabular}
+\end{center}
+
+\noindent They talk only through one frozen agreement, called the \textbf{API contract} (see the glossary in section eight).
+
+\textbf{Why must it be two programs?} Because that split is the skill you are here to learn. The frontend does not need to know how the backend is written; the backend does not need to know what the page looks like. Neither blocks the other: the frontend is built against fake data (mocks) and swaps in the real backend later.
+
+\textbf{Why can't we just solve the whole board up front?} A $15\times15$ board with three states per cell gives about $3^{225} \approx 10^{107}$ positions. The observable universe holds roughly $10^{80}$ atoms. Exhaustive search is impossible; the only option is to divide the work between “look a few plies ahead” and “finish the endgame exactly”.
+
+\plansection{Two · The eight stages at a glance}
+
+\begin{center}
+\small
+\begin{tabular}{@{}c p{2.4cm} p{5.5cm} p{5.5cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Stage} & \textbf{Goal in one sentence} & \textbf{The one-line pass condition}\\
+\midrule
+1 & Setup & Both programs start, browser shows an empty board & Kill the backend; page does not go blank\\
+2 & Rules engine & Backend alone decides legality, five-in-a-row, full board & 1000 random games, zero illegal moves\\
+3 & Lookahead & Engine picks a move and beats a random player & 100 out of 100 games won\\
+4 & Integration & A full game is played in the browser & Backend down → clear error; up → full game\\
+5 & Exact endgame & A dozen cells left: prove win / loss / draw & Matches brute force on 200 six-cell positions\\
+6 & Make it faster & Deeper in the same time; stops on time & Never hangs; $\geq 70\%$ wins vs.\ stage 3\\
+7 & Evidence & Numbers and charts, not “it feels strong” & Four figures regenerate with one command\\
+8 & Present it & Twelve minutes the audience follows & Two timed rehearsals at 12 min $\pm 30$ s\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut in the order given in section six.
+
+\textbf{Every stage trains two tracks at once:}
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt,topsep=2pt]
+\item \textbf{Track A — frontend/backend separation}: L1 contract $\rightarrow$ L2 independent run $\rightarrow$ L3 mock-first integration $\rightarrow$ L4 contract evolution $\rightarrow$ L5 two-sided verification
+\item \textbf{Track B — backend algorithms}: rules $\rightarrow$ search $\rightarrow$ endgame $\rightarrow$ evaluation
+\end{itemize}
+
+\plansection{Three · Stage by stage}
+
+\stage{Stage 1 · Setup (1 week)}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} No algorithms yet. Get “two ports + one mock + an empty board” running.
+\field{What you'll see} \texttt{localhost:5173} shows an empty $15\times15$ board. Close the backend window and the page says “backend not running” instead of going blank.
+\field{What you do} (1) choose three of the API fields from my candidates (2) start each program yourself in its own terminal (3) call the endpoint once with \texttt{curl} and read the raw reply.
+\field{What I do} Directory skeleton, draft \texttt{openapi.yaml}, three mock payloads, a 50-line fake service, the empty-board page, two launch scripts, README.
+\field{Pass} (1) both terminals start (2) the board renders $15\times15$ (3) no blank page when the backend is down (4) a clean run following the README alone.
+\field{Data structures} None in this stage — only JSON files and paths.
+\field{Separation} L1 contract awareness; first half of L2.
+\end{itemize}
+
+\stage{Stage 2 · Rules engine (1.5 weeks)}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} The backend decides on its own whether a move is legal, whether someone has five in a row, and whether the board is full — with no browser involved.
+\field{What you'll see} Five moves in a row from the terminal, each returning 200 and a new board; the sixth move onto an occupied cell returns 400 and an error code.
+\field{What you do} (1) choose how the board is stored (2-D list vs.\ flat list — I give a comparison) (2) hand-write \texttt{undo}, or the win check for one direction (3) invent five test cases; you set the exam, I sit it.
+\field{What I do} Skeleton, 30 tests, a 1000-game random self-play script.
+\field{Pass} (1) 30 tests green (2) 1000 random games, zero illegal moves (3) board identical cell-by-cell after undo (4) \textbf{the frontend was not touched in this stage} — that is the proof the split is real.
+\field{Data structures} E1 board representation and undo; E2 coordinates as dictionary keys.
+\field{Separation} L2 complete — the backend can play a game on its own.
+\end{itemize}
+
+\stage{Stage 3 · Lookahead (1.5 weeks)}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} The engine picks a move, and is clearly better than playing at random.
+\field{What you'll see} One command plays 100 games against a random opponent and prints 100:0.
+\field{What you do} (1) fill in an evaluation weight table (how much is an open four worth, an open three — I hand you an empty table) (2) work out one two-ply tree by hand and check the program's number against it.
+\field{What I do} Negamax + $\alpha$-$\beta$, the equivalence test, the match script.
+\field{Pass} (1) on 50 positions the pruned and plain versions return the same score and the same move (2) 100/100 wins against random (3) $\leq 500$ ms per move (target, not a gate — if missed, document why).
+\field{Data structures} E3 one scanning routine reused across four directions; E4 recursion vs.\ an explicit stack.
+\field{Separation} First half of L3 — the frontend keeps building against mocks.
+\end{itemize}
+
+\stage{\textcolor{warn}{Stage 4 · Integration (1 week) — the most critical stage}}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} Flip the mock switch off and let the browser play a complete game against the engine.
+\field{What you'll see} Click a cell $\rightarrow$ stone appears $\rightarrow$ “thinking…” $\rightarrow$ reply move $\rightarrow$ the five winning stones highlighted.
+\field{What you do} (1) flip the switch yourself, from mock to real backend (2) record \textbf{five real failures} in the form symptom / cause / fix.
+\field{What I do} Four real endpoints, error codes, the frontend wiring, contract tests.
+\field{Pass} (1) a full game is playable (2) a clear message when the backend is down (3) four contract tests green (4) at least five logged failures.
+\field{Data structures} JSON $\leftrightarrow$ objects; a record as a dictionary.
+\field{Separation} L3 complete, L4 begins.
+\end{itemize}
+
+\stage{\textcolor{warn}{Stage 5 · Exact endgame (1.5 weeks) — the academically most important stage}}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} With a dozen empty cells left, the engine stops guessing and proves “I win / I lose / draw”.
+\field{What you'll see} Set up an endgame $\rightarrow$ press “solve exactly” $\rightarrow$ verdict, positions visited, time taken.
+\field{What you do} (1) write the pseudocode for this recurrence (2) solve a four-cell endgame by hand and check it against the program (3) decide whether the cap is 10 or 12 cells.
+\field{What I do} State encoding, memoisation, an iterative version that cannot blow the stack, counters.
+\field{Pass} (1) 200 random six-cell endgames match brute force 100\% (2) twelve cells in $\leq 5$ s (target) (3) the contract is bumped to v1.1 and logged.
+\field{Data structures} E5 memoising a function; E6 turning a position into a hashable key.
+\field{Separation} L4 — how a contract is versioned and both sides follow it.
+\end{itemize}
+
+\stage{Stage 6 · Make it faster (1 week)}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} Look deeper in the same time, and stop the moment time is up.
+\field{What you'll see} The thinking panel walks depth 1 $\rightarrow$ 2 $\rightarrow$ 3 $\rightarrow$ 4 and keeps the best completed one.
+\field{What you do} (1) pick the candidate radius (only empty cells near existing stones) (2) read the profile table and decide what to optimise first.
+\field{What I do} Iterative deepening, time cap, candidate generation, pattern scoring, optional transposition table.
+\field{Pass} (1) a timeout guard that always holds (2) a depth / nodes / time table (3) $\geq 70\%$ wins against the stage-3 engine.
+\field{Data structures} Bit operations (optional) — how one integer can stand for a whole line.
+\field{Separation} Add a panel without touching the contract — itself an exercise proving the contract is sufficient.
+\end{itemize}
+
+\stage{Stage 7 · Evidence (1 week)}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} Let the numbers speak.
+\field{What you'll see} Four figures — depth vs.\ strength, exact vs.\ approximate disagreements, time vs.\ nodes, compute comparison.
+\field{What you do} (1) fix the experiment protocol (seeds, machine) (2) pick three cases where thinking deeper plays worse.
+\field{What I do} Experiment scripts, figures, tables.
+\field{Pass} (1) figures regenerate with one command (2) $\geq 20$ exact-vs-approximate disagreements analysed (3) every claim carries data.
+\field{Separation} L5 — one fixture file feeds both test suites; break one field name and both must go red.
+\end{itemize}
+
+\stage{Stage 8 · Present it (1 week)}
+\begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
+\field{Goal} Twelve minutes, and the audience can repeat your core claim afterwards.
+\field{What you'll see} Slides, per-slide points, a spoken script in your own register, twelve likely questions.
+\field{What you do} (1) rewrite the script in your own voice (2) two timed rehearsals (3) decide what stays on each slide and what gets cut.
+\field{What I do} Outline, per-slide points, first draft of the script, Q\&A predictions.
+\field{Pass} (1) 12:00 $\pm 30$ s (2) for every slide you can answer “what question does this slide answer” (3) ten likely questions answered in 30 seconds each.
+\end{itemize}
+
+\plansection{Four · The shape of every small step}
+
+I no longer paste a wall of code. Every task arrives as one card:
+
+\begin{keybox}
+\begin{enumerate}[leftmargin=1.9em,itemsep=2pt,topsep=0pt]
+\item What this step does (one sentence)
+\item Data structures involved: must-write = …, only-recognise = …
+\item A 20-minute exercise with an answer you can check yourself
+\item Code map: which file, which function, why that one
+\item Your call: a fork in the road, option A vs.\ B, with the cost of each
+\item Pass command: one runnable test plus the expected output
+\end{enumerate}
+\end{keybox}
+
+\plansection{Five · How we work together}
+
+\begin{center}
+\small
+\begin{tabular}{@{}c p{1.5cm} p{11.4cm}@{}}
+\toprule
+\textbf{Round} & \textbf{Who} & \textbf{What happens}\\
+\midrule
+1 & me & The task card (items 2--6 filled in)\\
+2 & you & Read, ask, decide (item 5: A or B)\\
+3 & me & Write the \textbf{smallest} version that works, plus its tests\\
+4 & you & Run the pass command yourself and paste the output; iterate if red\\
+5 & me & Explain why it is written this way, and give the commit message\\
+6 & you & Say “done”, or ask for a change\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+One file or one small feature per round. Changes stay under about 200 lines.
+
+\plansection{Six · Schedule and what to cut}
+
+\begin{minipage}[t]{0.44\linewidth}
+\begin{center}
+\small
+\begin{tabular}{@{}p{1.8cm} p{4.6cm}@{}}
+\toprule
+\textbf{Week} & \textbf{Content}\\
+\midrule
+1 & Stage 1 — Setup\\
+2--3 & Stage 2 — Rules engine\\
+3--4 & Stage 3 — Lookahead\\
+5 & Stage 4 — First connection\\
+6--7 & Stage 5 — Exact endgame\\
+7--8 & Stage 6 — Make it faster\\
+8--9 & Stage 7 — Evidence\\
+9 & Stage 8 — Present it\\
+buffer & 0.5 week\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\linewidth}
+\vspace{0pt}
+\textbf{At 10--12 hours per week.}
+
+\vspace{4pt}
+\textbf{With only 6 weeks, cut from the bottom up:}
+\begin{enumerate}[leftmargin=1.5em,itemsep=1pt,topsep=2pt]
+\item Drop the buffer week
+\item Keep only the time cap in stage 6
+\item Simplify the stage-4 error message
+\item Lower the endgame cap from 12 to 8--10 cells
+\end{enumerate}
+
+\vspace{4pt}
+\textbf{\textcolor{warn}{Never cut:}}\\
+the stage-1 contract, the stage-2 tests, the one real integration in stage 4, and the brute-force cross-check in stage 5.
+\end{minipage}
+
+\plansection{Seven · Defaults I have assumed}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.9cm} p{9.4cm} p{4.7cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Assumption} & \textbf{To change it}\\
+\midrule
+A1 & Stack: Python backend + plain web frontend, \textbf{no Node} & Say “I want React” — add 2--3 weeks\\
+A2 & Runs on your own Windows machine only, no public deployment & Say “the teacher will click it live” — add deployment\\
+A3 & Chinese UI and comments, English technical terms & Say “all English”\\
+A4 & $15\times15$ freestyle Gomoku, \textbf{no Renju} & Say “with Renju” — add about a week\\
+A5 & Performance is a target, not a gate (endgame correctness excepted) & If the rubric demands it, the gates come back\\
+A6 & Local git first; push to GitHub only at the end & Say “push now”\\
+A7 & Presentation: 12 minutes, Chinese, with a live demo prepared & Tell me the real requirement\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\plansection{Eight · Glossary}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.1cm} p{11.9cm}@{}}
+\toprule
+\textbf{Term} & \textbf{In one plain sentence}\\
+\midrule
+frontend & The part you see in the browser; it draws and receives clicks\\
+backend & The Python program running in the background; it computes and judges\\
+port & A door number on one machine; frontend 5173, backend 8000\\
+HTTP / request & The frontend “shouts” a message; the backend “shouts” one back\\
+JSON & The text format they speak, e.g.\ \texttt{\{"row": 7, "col": 8\}}\\
+API contract & A frozen agreement: what is asked, what comes back, what an error looks like\\
+mock & A hard-coded fake reply so the frontend can work before the backend exists\\
+integration & The first time both sides are really connected — and the bug hunt that follows\\
+git / commit & A snapshot of the code; a commit is one snapshot with a message\\
+test & Code that automatically checks whether the program did the right thing\\
+algorithm & A procedure for solving a problem\\
+depth & How many plies ahead. Depth 4 = me, you, me, you\\
+pruning & Throwing away branches that provably cannot change the answer\\
+endgame & The phase where the board is nearly full and only a dozen cells remain\\
+WDL & Win / Draw / Loss\\
+memoisation & Remember positions already solved and look them up instead of recomputing\\
+data structure & How data is arranged (list, dict, set, bits); the wrong choice is slow or unwritable\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\plansection{Nine · Change log}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{1.5cm} p{2.5cm} p{11.0cm}@{}}
+\toprule
+\textbf{Version} & \textbf{Date} & \textbf{Change}\\
+\midrule
+v0.2 & 2026-12-01 & Team version, six weeks (removed; see \texttt{git tag v0.2-plan})\\
+v0.3 & 2026-12-06 & Rewritten for one person; two tracks (separation + algorithms); eight stages; per-stage data-structure support and pass criteria\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

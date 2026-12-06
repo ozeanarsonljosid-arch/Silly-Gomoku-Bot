@@ -31,17 +31,18 @@ gomoku-dp/
 
 ## 文档
 
-唯一现行计划是 **v0.3**，同一内容三种格式：
+唯一现行计划是 **v0.3**，中英各一套，每套三种格式：
 
-- [执行计划 v0.3 · Markdown](docs/Plan.md) —— 日常阅读、经常改这一版
-- [执行计划 v0.3 · PDF](docs/Plan.pdf) —— 给人看 / 交作业
-- [执行计划 v0.3 · LaTeX 源](docs/Plan.tex) —— 改完重新编译
+| | Markdown（改这版） | PDF（给人看） | LaTeX 源 |
+|---|---|---|---|
+| 中文 | [Plan.md](docs/Plan.md) | [Plan.pdf](docs/Plan.pdf) | [Plan.tex](docs/Plan.tex) |
+| English | [Plan-en.md](docs/Plan-en.md) | [Plan-en.pdf](docs/Plan-en.pdf) | [Plan-en.tex](docs/Plan-en.tex) |
 
 重新生成 PDF（两遍，交叉引用才正确）：
 
 ```powershell
-xelatex docs/Plan.tex
-xelatex docs/Plan.tex
+xelatex docs/Plan.tex;    xelatex docs/Plan.tex
+xelatex docs/Plan-en.tex; xelatex docs/Plan-en.tex
 ```
 
 旧版 v0.2 已移除；如需回看，历史在 tag `v0.2-plan`。
