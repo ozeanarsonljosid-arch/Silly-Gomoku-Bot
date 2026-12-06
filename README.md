@@ -31,23 +31,31 @@ gomoku-dp/
 
 ## 文档
 
-- [项目计划 v0.2 · 中文版（PDF）](docs/Gomoku-DP-项目计划-v0.2-中文版.pdf)
-- [Project Plan v0.2 · English (PDF)](docs/Gomoku-DP-Project-Plan-v0.2-English.pdf)
-- [中文版 LaTeX 源文件](docs/project-plan-zh.tex)
-- [English LaTeX source](docs/project-plan-en.tex)
+唯一现行计划是 **v0.3**，同一内容三种格式：
 
-计划不含人员分工，只保留范围、架构、模块边界、时间线、测试与实验设计。
+- [执行计划 v0.3 · Markdown](docs/Plan.md) —— 日常阅读、经常改这一版
+- [执行计划 v0.3 · PDF](docs/Plan.pdf) —— 给人看 / 交作业
+- [执行计划 v0.3 · LaTeX 源](docs/Plan.tex) —— 改完重新编译
+
+重新生成 PDF（两遍，交叉引用才正确）：
+
+```powershell
+xelatex docs/Plan.tex
+xelatex docs/Plan.tex
+```
+
+旧版 v0.2 已移除；如需回看，历史在 tag `v0.2-plan`。
 
 ## 开发
 
-技术栈待定（JavaScript / TypeScript 或 Python）。确定后在此补充启动方式。
+技术栈：Python 后端 + 原生网页前端（不引入 Node）。启动方式见计划第 1 关，代码落地后补到本节。
 
 ## Git
 
 - 主分支：`main`
-- 首次提交：项目脚手架
-- 提交信息建议使用 Conventional Commits：`feat:`, `fix:`, `docs:`, `test:`, `chore:`
+- 提交信息使用 Conventional Commits：`feat:`, `fix:`, `docs:`, `test:`, `chore:`
+- 每个 commit 的说明里写一行验证命令与结果
 
 ## 状态
 
-项目初始化阶段；项目计划 v0.2 中英文版已生成，不含人员分工，等待课程约束确认。
+计划 v0.3 定稿；代码尚未开始。下一步：第 1 关「搭台子」。

@@ -41,6 +41,9 @@ data/generated/
 tmp/
 *.tmp
 
+# Scratch / intermediate artifacts (safe to delete)
+.scratch/
+
 # LaTeX build artifacts
 *.aux
 *.out
