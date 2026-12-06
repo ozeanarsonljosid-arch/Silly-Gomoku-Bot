@@ -1,0 +1,12 @@
+[project]
+name = "gomoku-dp"
+version = "0.1.0"
+description = "五子棋 AI + 精确残局动态规划（运筹学课程项目）"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+# 让测试能直接 import gomoku_dp，不用在测试文件里写 sys.path 魔法
+pythonpath = ["src"]
+testpaths = ["tests"]
+# 缓存放进 .scratch（已被 gitignore），避免往仓库根目录写东西
+cache_dir = ".scratch/pytest_cache"
