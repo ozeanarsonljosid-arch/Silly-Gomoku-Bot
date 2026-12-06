@@ -33,7 +33,7 @@
   \noindent{\Large\bfseries\sffamily\color{accent}#1}\par
   \vspace{1pt}{\color{accent!45}\hrule height 0.6pt}\vspace{8pt}%
 }
-\newcommand{\stage}[1]{\vspace{7pt}{\large\bfseries\sffamily #1}\par\vspace{2pt}}
+\newcommand{\stage}[1]{\needspace{5\baselineskip}\vspace{7pt}{\large\bfseries\sffamily #1}\par\vspace{2pt}}
 \newcommand{\field}[1]{\item[\textbf{#1}]}
 
 \pagestyle{fancy}
@@ -69,7 +69,7 @@
 \begin{enumerate}[leftmargin=1.7em,itemsep=3pt,topsep=0pt]
 \item The deliverable is a \textbf{web-based Gomoku (five-in-a-row)}: you click in the browser, the computer thinks on the server.
 \item The engine plays in two regimes: \textbf{four plies of lookahead} in the opening and middlegame (approximate); \textbf{full enumeration} once only a dozen empty cells remain (exact).
-\item What you actually take away: \textbf{how to split a frontend from a backend properly}, and \textbf{why these two algorithms are designed the way they are}.
+\item \textbf{The grade is mostly the algorithm} (this is an OR course presentation); separation is a personal gain and gets one slide. What you must explain is \textbf{why it is designed this way}.
 \item There are \textbf{eight stages}. Each one ends with something you can open and verify yourself.
 \item Every small step runs the same loop: explain $\rightarrow$ you decide $\rightarrow$ I write the code $\rightarrow$ run the tests $\rightarrow$ commit. \textbf{One small piece at a time.}
 \end{enumerate}
@@ -128,7 +128,7 @@ port 8000\\[5pt]
 \end{tabular}
 \end{center}
 
-Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut in the order given in section six.
+Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut in the order given in section six.\par\textbf{Weighting: about 80\% algorithms and experiments, 20\% frontend and integration.} The frontend stops at “play a move, see the result, see it thinking”.
 
 \textbf{Every stage trains two tracks at once:}
 \begin{itemize}[leftmargin=1.6em,itemsep=2pt,topsep=2pt]
@@ -138,7 +138,7 @@ Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut
 
 \plansection{Three · Stage by stage}
 
-\stage{Stage 1 · Setup (1 week)}
+\stage{Stage 1 · Setup (0.8 week)}
 \begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
 \field{Goal} No algorithms yet. Get “two ports + one mock + an empty board” running.
 \field{What you'll see} \texttt{localhost:5173} shows an empty $15\times15$ board. Close the backend window and the page says “backend not running” instead of going blank.
@@ -171,7 +171,7 @@ Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut
 \field{Separation} First half of L3 — the frontend keeps building against mocks.
 \end{itemize}
 
-\stage{\textcolor{warn}{Stage 4 · Integration (1 week) — the most critical stage}}
+\stage{\textcolor{warn}{Stage 4 · Integration (0.7 week) — the most critical stage}}
 \begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
 \field{Goal} Flip the mock switch off and let the browser play a complete game against the engine.
 \field{What you'll see} Click a cell $\rightarrow$ stone appears $\rightarrow$ “thinking…” $\rightarrow$ reply move $\rightarrow$ the five winning stones highlighted.
@@ -179,7 +179,7 @@ Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut
 \field{What I do} Four real endpoints, error codes, the frontend wiring, contract tests.
 \field{Pass} (1) a full game is playable (2) a clear message when the backend is down (3) four contract tests green (4) at least five logged failures.
 \field{Data structures} JSON $\leftrightarrow$ objects; a record as a dictionary.
-\field{Separation} L3 complete, L4 begins.
+\field{Separation} L3 complete; L4 if time allows (not graded).
 \end{itemize}
 
 \stage{\textcolor{warn}{Stage 5 · Exact endgame (1.5 weeks) — the academically most important stage}}
@@ -190,7 +190,7 @@ Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut
 \field{What I do} State encoding, memoisation, an iterative version that cannot blow the stack, counters.
 \field{Pass} (1) 200 random six-cell endgames match brute force 100\% (2) twelve cells in $\leq 5$ s (target) (3) the contract is bumped to v1.1 and logged.
 \field{Data structures} E5 memoising a function; E6 turning a position into a hashable key.
-\field{Separation} L4 — how a contract is versioned and both sides follow it.
+\field{Separation} L4 (optional) — how a contract is versioned and both sides follow it.
 \end{itemize}
 
 \stage{Stage 6 · Make it faster (1 week)}
@@ -204,19 +204,19 @@ Total: about \textbf{9.5 weeks} at 10--12 hours per week. With only 6 weeks, cut
 \field{Separation} Add a panel without touching the contract — itself an exercise proving the contract is sufficient.
 \end{itemize}
 
-\stage{Stage 7 · Evidence (1 week)}
+\stage{Stage 7 · Evidence (1.5 weeks)}
 \begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
 \field{Goal} Let the numbers speak.
 \field{What you'll see} Four figures — depth vs.\ strength, exact vs.\ approximate disagreements, time vs.\ nodes, compute comparison.
 \field{What you do} (1) fix the experiment protocol (seeds, machine) (2) pick three cases where thinking deeper plays worse.
 \field{What I do} Experiment scripts, figures, tables.
 \field{Pass} (1) figures regenerate with one command (2) $\geq 20$ exact-vs-approximate disagreements analysed (3) every claim carries data.
-\field{Separation} L5 — one fixture file feeds both test suites; break one field name and both must go red.
+\field{Separation} L5 (optional) — one fixture file feeds both test suites; break one field name and both must go red.
 \end{itemize}
 
 \stage{Stage 8 · Present it (1 week)}
 \begin{itemize}[leftmargin=2.7em,itemsep=1.5pt,topsep=1pt]
-\field{Goal} Twelve minutes, and the audience can repeat your core claim afterwards.
+\field{Goal} Twelve minutes, and the audience can repeat your core claim afterwards. Split: about 10 minutes algorithms, 1.5 minutes demo, one line on separation.
 \field{What you'll see} Slides, per-slide points, a spoken script in your own register, twelve likely questions.
 \field{What you do} (1) rewrite the script in your own voice (2) two timed rehearsals (3) decide what stays on each slide and what gets cut.
 \field{What I do} Outline, per-slide points, first draft of the script, Q\&A predictions.
@@ -270,10 +270,10 @@ One file or one small feature per round. Changes stay under about 200 lines.
 1 & Stage 1 — Setup\\
 2--3 & Stage 2 — Rules engine\\
 3--4 & Stage 3 — Lookahead\\
-5 & Stage 4 — First connection\\
+5 & Stage 4 — Integration (0.7 wk)\\
 6--7 & Stage 5 — Exact endgame\\
 7--8 & Stage 6 — Make it faster\\
-8--9 & Stage 7 — Evidence\\
+8--9 & Stage 7 — Evidence (1.5 wk)\\
 9 & Stage 8 — Present it\\
 buffer & 0.5 week\\
 \bottomrule

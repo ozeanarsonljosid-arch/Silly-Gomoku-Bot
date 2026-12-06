@@ -9,7 +9,7 @@
 
 1. The deliverable is a **web-based Gomoku (five-in-a-row)**: you click in the browser, the computer thinks on the server.
 2. The engine plays in two regimes: **four plies of lookahead** in the opening and middlegame (approximate); **full enumeration** once only a dozen empty cells remain (exact).
-3. What you actually take away: **how to split a frontend from a backend properly**, and **why these two algorithms are designed the way they are**.
+3. **The grade is mostly the algorithm** (this is an OR course presentation); frontend/backend separation is your personal gain and gets one slide. What you must be able to explain is **why it is designed this way**.
 4. There are **eight stages**. Each one ends with something you can open and verify yourself.
 5. Every small step runs the same loop: explain → you decide → I write the code → run the tests → commit. **One small piece at a time.**
 
@@ -55,6 +55,8 @@ Two programs run on your machine at the same time, in two terminal windows, on t
 
 Total: about **9.5 weeks** at 10–12 hours per week. If you only have 6 weeks, cut in the order given in section six.
 
+**Weighting: about 80% algorithms and experiments, 20% frontend and integration.** The frontend stops at “play a move, see the result, see it thinking”.
+
 **Every stage trains two tracks at once:**
 
 - **Track A — frontend/backend separation**: L1 contract → L2 independent run → L3 mock-first integration → L4 contract evolution → L5 two-sided verification
@@ -64,7 +66,7 @@ Total: about **9.5 weeks** at 10–12 hours per week. If you only have 6 weeks, 
 
 ## Three · Stage by stage
 
-### Stage 1 · Setup (1 week)
+### Stage 1 · Setup (0.8 week)
 
 - **Goal**: no algorithms yet. Get "two ports + one mock + an empty board" running.
 - **What you'll see**: `localhost:5173` shows an empty 15×15 board. Close the backend window and the page says "backend not running" instead of going blank.
@@ -94,7 +96,7 @@ Total: about **9.5 weeks** at 10–12 hours per week. If you only have 6 weeks, 
 - **Data structures**: E3 one scanning routine reused across four directions; E4 recursion vs. an explicit stack.
 - **Separation**: first half of L3 — the frontend keeps building against mocks.
 
-### Stage 4 · Integration (1 week) — **the most critical stage**
+### Stage 4 · Integration (0.7 week) — **the most critical stage**
 
 - **Goal**: flip the mock switch off and let the browser play a complete game against the engine.
 - **What you'll see**: click a cell → stone appears → "thinking…" → reply move → the five winning stones highlighted.
@@ -102,7 +104,7 @@ Total: about **9.5 weeks** at 10–12 hours per week. If you only have 6 weeks, 
 - **What I do**: four real endpoints, error codes, the frontend wiring, contract tests.
 - **Pass**: (1) a full game is playable (2) a clear message when the backend is down (3) four contract tests green (4) at least five logged failures.
 - **Data structures**: JSON ↔ objects; a record as a dictionary.
-- **Separation**: L3 complete, L4 begins.
+- **Separation**: L3 complete; L4 if time allows (not graded).
 
 ### Stage 5 · Exact endgame (1.5 weeks) — **the academically most important stage**
 
@@ -112,7 +114,7 @@ Total: about **9.5 weeks** at 10–12 hours per week. If you only have 6 weeks, 
 - **What I do**: state encoding, memoisation, an iterative version that cannot blow the stack, counters.
 - **Pass**: (1) 200 random six-cell endgames match brute force 100% (2) twelve cells in ≤5 s (target) (3) the contract is bumped to v1.1 and logged.
 - **Data structures**: E5 memoising a function; E6 turning a position into a hashable key.
-- **Separation**: L4 — how a contract is versioned and both sides follow it.
+- **Separation**: L4 (optional) — how a contract is versioned and both sides follow it.
 
 ### Stage 6 · Make it faster (1 week)
 
@@ -124,18 +126,18 @@ Total: about **9.5 weeks** at 10–12 hours per week. If you only have 6 weeks, 
 - **Data structures**: bit operations (optional) — how one integer can stand for a whole line.
 - **Separation**: add a panel without touching the contract — itself an exercise that proves the contract is sufficient.
 
-### Stage 7 · Evidence (1 week)
+### Stage 7 · Evidence (1.5 weeks)
 
 - **Goal**: let the numbers speak.
 - **What you'll see**: four figures — depth vs. strength, exact vs. approximate disagreements, time vs. nodes, compute comparison.
 - **What you do**: (1) fix the experiment protocol (seeds, machine) (2) pick three cases where thinking deeper plays worse.
 - **What I do**: experiment scripts, figures, tables.
 - **Pass**: (1) figures regenerate with one command (2) ≥20 exact-vs-approximate disagreements analysed (3) every claim carries data.
-- **Separation**: L5 — one fixture file feeds both test suites; break one field name and both must go red.
+- **Separation**: L5 (optional) — one fixture file feeds both test suites; break one field name and both must go red.
 
 ### Stage 8 · Present it (1 week)
 
-- **Goal**: twelve minutes, and the audience can repeat your core claim afterwards.
+- **Goal**: twelve minutes, and the audience can repeat your core claim afterwards. Split: about 10 minutes algorithms, 1.5 minutes demo, one line on separation.
 - **What you'll see**: slides, per-slide points, a spoken script in your own register, twelve likely questions.
 - **What you do**: (1) rewrite the script in your own voice (2) two timed rehearsals (3) decide what stays on each slide and what gets cut.
 - **What I do**: outline, per-slide points, first draft of the script, Q&A predictions.
@@ -182,10 +184,10 @@ At 10–12 hours per week:
 | 1 | Stage 1 — Setup |
 | 2–3 | Stage 2 — Rules engine |
 | 3–4 | Stage 3 — Lookahead |
-| 5 | Stage 4 — Integration |
+| 5 | Stage 4 — Integration (0.7 wk) |
 | 6–7 | Stage 5 — Exact endgame |
 | 7–8 | Stage 6 — Make it faster |
-| 8–9 | Stage 7 — Evidence |
+| 8–9 | Stage 7 — Evidence (1.5 wk) |
 | 9 | Stage 8 — Present it |
 | buffer | 0.5 week |
 
@@ -206,6 +208,7 @@ At 10–12 hours per week:
 | A5 | Performance is a target, not a gate (endgame correctness is the exception) | If the rubric demands it, the gates come back |
 | A6 | Local git first; push to GitHub only at the end | Say "push now" |
 | A7 | Presentation: 12 minutes, Chinese, with a live demo prepared | Tell me the real requirement |
+| A8 | Graded on algorithms and experiments; engineering is one line | If the rubric scores engineering, restore L4/L5 |
 
 ---
 
