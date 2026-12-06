@@ -41,6 +41,9 @@ data/generated/
 tmp/
 *.tmp
 
+# pytest 临时目录（Windows 下可能残留、删不掉，忽略即可）
+pytest-cache-files-*/
+
 # Scratch / intermediate artifacts (safe to delete)
 .scratch/
 
