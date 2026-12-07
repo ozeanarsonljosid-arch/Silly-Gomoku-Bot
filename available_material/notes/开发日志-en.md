@@ -12,6 +12,15 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Discussion · Position decides how many windows a stone joins
+
+- **The user's correction**: "a stone joins 20 windows" is sloppy — that only holds well away from the edges.
+- **Measured**: centre (7,7) 20; (4,4) 20; (3,3) 15; (1,1) 6; edge midpoint (0,7) 8; **corner (0,0) only 3**.
+- **Why**: diagonals are cut off by the corner, and **a direction whose line is shorter than 5 does not participate at all** — at the corner the other diagonal is one cell long and contributes nothing.
+- **Formula**: on a line of length n, cell i belongs to `min(i, n−5) − max(0, i−4) + 1` windows.
+- **Correction**: an earlier offhand claim of "4 windows at the corner" was wrong; it is 3.
+- **Teaching point**: playing the centre is not mystique, it is arithmetic — **20 versus 3**.
+
 ### Step 16 · English editions across the repo
 
 - **What was built**: `-en` editions of the README, the material index, the principle card, this log, and all three HTML demos. Code comments stay Chinese, as agreed.
