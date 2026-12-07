@@ -7,10 +7,15 @@
 import random
 
 SIZE = 15
+WIN_LEN = 5  # 连成几个算赢；将来想试"四子棋"只改这里
 
 EMPTY = 0
 BLACK = 1
 WHITE = 2
+
+# 四个方向：横、竖、斜右下、斜左下。
+# 反方向不用写——起点扫过整盘时，反方向会从另一头被数到。
+DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
 
 
 class IllegalMove(Exception):
@@ -42,7 +47,43 @@ class Game:
 
         self.board[row][col] = self.turn
         self.history.append((row, col, self.turn))
+
+        # 刚落下的这一方有没有连成五子？
+        if self._has_five(self.turn):
+            self.status = "black_win" if self.turn == BLACK else "white_win"
+            return
+
+        # 没赢，但棋盘满了——和棋
+        if not self.legal_moves():
+            self.status = "draw"
+            return
+
         self.turn = WHITE if self.turn == BLACK else BLACK
+
+    def _line_length(self, row: int, col: int, drow: int, dcol: int, player: int) -> int:
+        """从 (row,col) 出发，沿 (drow,dcol) 连续同色棋子的个数（含起点）。"""
+        length = 0
+        r, c = row, col
+        while 0 <= r < SIZE and 0 <= c < SIZE and self.board[r][c] == player:
+            length += 1
+            r += drow
+            c += dcol
+        return length
+
+    def _has_five(self, player: int) -> bool:
+        """朴素版：整盘扫描，任一方向出现 ≥5 连就算赢。
+
+        慢，但绝对正确。下一版会改成"只从刚落的那颗子出发"，
+        那时用这一版当标准答案，两版对拍。
+        """
+        for row in range(SIZE):
+            for col in range(SIZE):
+                if self.board[row][col] != player:
+                    continue
+                for drow, dcol in DIRECTIONS:
+                    if self._line_length(row, col, drow, dcol, player) >= WIN_LEN:
+                        return True
+        return False
 
     def legal_moves(self) -> list[tuple[int, int]]:
         """所有还能下的位置。棋盘是 15×15，最多 225 个。"""

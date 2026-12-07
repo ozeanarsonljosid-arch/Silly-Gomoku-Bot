@@ -87,6 +87,13 @@ function render() {
 
 const OFFLINE = "连不上后端：8000 那个窗口开了吗？";
 
+// 后端给的 status → 给人看的话
+const RESULTS = {
+  black_win: "黑棋赢（你赢了）",
+  white_win: "白棋赢（电脑赢了）",
+  draw: "和棋",
+};
+
 // 页面一打开，先问后端"现在棋盘什么样"——所以刷新不会丢子
 async function loadState() {
   const response = await fetch(`${API}/games/${GAME_ID}`);
@@ -114,6 +121,10 @@ async function aiMove() {
 
   state = data.state;
   render();
+  if (state.status !== "playing") {
+    statusEl.textContent = RESULTS[state.status];
+    return;
+  }
   const { row, col } = data.last_move;
   statusEl.textContent = `电脑下了 (${row}, ${col})，轮到你了`;
 }
@@ -141,6 +152,10 @@ async function sendMove(row, col) {
 
   state = data.state;
   render();
+  if (state.status !== "playing") {
+    statusEl.textContent = RESULTS[state.status];
+    return;
+  }
   await aiMove();
 }
 

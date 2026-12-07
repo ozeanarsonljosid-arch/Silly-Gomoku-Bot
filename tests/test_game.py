@@ -76,3 +76,66 @@ def test_play_random_never_reuses_a_cell():
     for _ in range(30):
         seen.add(game.play_random(rng))
     assert len(seen) == 30
+
+# ---------- 胜负判定（第 2 关）----------
+
+def _play(game, moves):
+    for row, col in moves:
+        game.play(row, col)
+
+
+def test_horizontal_five_wins():
+    game = Game()
+    _play(game, [(7, 0), (0, 0), (7, 1), (0, 1), (7, 2), (0, 2), (7, 3), (0, 3), (7, 4)])
+    assert game.status == "black_win"
+
+
+def test_vertical_five_wins():
+    game = Game()
+    _play(game, [(0, 7), (0, 0), (1, 7), (0, 1), (2, 7), (0, 2), (3, 7), (0, 3), (4, 7)])
+    assert game.status == "black_win"
+
+
+def test_diagonal_five_wins():
+    game = Game()
+    _play(game, [(0, 0), (14, 14), (1, 1), (13, 14), (2, 2), (12, 14), (3, 3), (11, 14), (4, 4)])
+    assert game.status == "black_win"
+
+
+def test_anti_diagonal_five_wins():
+    game = Game()
+    _play(game, [(4, 0), (14, 14), (3, 1), (13, 14), (2, 2), (12, 14), (1, 3), (11, 14), (0, 4)])
+    assert game.status == "black_win"
+
+
+def test_four_in_a_row_is_not_a_win():
+    game = Game()
+    _play(game, [(7, 0), (0, 0), (7, 1), (0, 1), (7, 2), (0, 2), (7, 3)])
+    assert game.status == "playing"
+
+
+def test_white_can_win_too():
+    game = Game()
+    _play(game, [(0, 0), (7, 0), (0, 1), (7, 1), (0, 2), (7, 2), (0, 3), (7, 3), (2, 5), (7, 4)])
+    assert game.status == "white_win"
+
+
+def test_mixed_colours_do_not_count():
+    game = Game()
+    game.board[7][0:3] = [BLACK, BLACK, WHITE]
+    game.board[7][3:5] = [BLACK, BLACK]
+    assert game._has_five(BLACK) is False
+
+
+def test_six_in_a_row_still_wins():
+    game = Game()
+    game.board[7][0:6] = [BLACK] * 6
+    assert game._has_five(BLACK) is True
+
+
+def test_no_more_moves_after_a_win():
+    game = Game()
+    _play(game, [(7, 0), (0, 0), (7, 1), (0, 1), (7, 2), (0, 2), (7, 3), (0, 3), (7, 4)])
+    with pytest.raises(IllegalMove) as caught:
+        game.play(9, 9)
+    assert caught.value.code == "game_over"
