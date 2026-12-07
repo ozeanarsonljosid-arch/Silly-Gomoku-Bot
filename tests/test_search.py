@@ -73,3 +73,13 @@ def test_nodes_and_cutoffs_are_counted():
     result = Searcher(depth=2).choose(game)
     assert result["nodes"] > 1
     assert result["cutoffs"] >= 0
+
+def test_blocks_an_open_three():
+    """白棋活三（两端都空），黑棋必须去堵一头，否则白棋下一步成活四。"""
+    game = blank()
+    for col in range(5, 8):
+        game.board[7][col] = WHITE
+    game.turn = BLACK
+
+    result = Searcher(depth=2).choose(game)
+    assert (result["row"], result["col"]) in [(7, 4), (7, 8)]

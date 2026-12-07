@@ -8,7 +8,7 @@
 搜索的作用就是"多往前看几步"，把评估函数的短视补掉一部分。
 """
 
-from gomoku_dp.evaluate import evaluate
+from gomoku_dp.evaluate import evaluate_patterns
 from gomoku_dp.game import EMPTY, SIZE
 
 WIN_SCORE = 1_000_000  # 已经连五
@@ -86,7 +86,7 @@ class Searcher:
             return -(WIN_SCORE + depth), None
 
         if depth == 0:
-            return evaluate(game.board, game.turn), None
+            return evaluate_patterns(game.board, game.turn), None
 
         best_score = -INF
         best_move = None

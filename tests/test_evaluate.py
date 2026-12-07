@@ -67,3 +67,51 @@ def test_evaluation_is_symmetric():
 def test_score_for_opponent_is_zero_when_only_my_stones():
     board = put(empty_board(), 7, 5, BLACK, 4)
     assert score_for(board, WHITE) == 0
+
+# ---------- 版本 B：棋型计分 ----------
+
+def test_open_three_beats_blocked_three():
+    """活三必须明显比眠三值钱——这是版本 A 做不到的。"""
+    from gomoku_dp.evaluate import pattern_score_for
+
+    open_three = put(empty_board(), 7, 5, BLACK, 3)
+    blocked_three = put(empty_board(), 7, 5, BLACK, 3)
+    blocked_three[7][4] = WHITE
+
+    assert pattern_score_for(open_three, BLACK) >= 5 * pattern_score_for(blocked_three, BLACK)
+
+
+def test_open_four_beats_rush_four():
+    from gomoku_dp.evaluate import pattern_score_for
+
+    open_four = put(empty_board(), 7, 5, BLACK, 4)
+    rush_four = put(empty_board(), 7, 5, BLACK, 4)
+    rush_four[7][4] = WHITE
+
+    assert pattern_score_for(open_four, BLACK) >= 5 * pattern_score_for(rush_four, BLACK)
+
+
+def test_five_returns_the_win_score():
+    from gomoku_dp.evaluate import WIN_SCORE, pattern_score_for
+
+    board = put(empty_board(), 7, 5, BLACK, 5)
+    assert pattern_score_for(board, BLACK) == WIN_SCORE
+
+
+def test_pattern_scores_match_intuition():
+    """长度相同，两端都空 > 一端空 > 没有空。"""
+    from gomoku_dp.evaluate import pattern_score_for
+
+    def score(blocked_left=False, blocked_right=False):
+        b = put(empty_board(), 7, 5, BLACK, 3)
+        if blocked_left:
+            b[7][4] = WHITE
+        if blocked_right:
+            b[7][8] = WHITE
+        return pattern_score_for(b, BLACK)
+
+    both_open = score()
+    one_open = score(blocked_left=True)
+    none_open = score(blocked_left=True, blocked_right=True)
+
+    assert both_open > one_open > none_open
