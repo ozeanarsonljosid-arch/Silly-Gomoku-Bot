@@ -10,6 +10,14 @@
 
 ---
 
+### Step 33 · Section 5 now shows real boards
+
+- **Feedback**: section 5 only had abstract nodes (root/A/B/P) and no board, so “the same position” was invisible.
+- **Change**: three columns — **board | tree | cache**. Stage 2 now plays nine real plies: black (1,1), white (3,3), black (1,3) reaching P; back at the root, route B plays black (1,3), white (3,3), black (1,1) and lands on **exactly the same board**, where the second visit hits.
+- **Correctness**: a script asserts the two route endpoints are the same set of stones, so the merge is not a drawing trick.
+- **Stage 3**: the same two routes, but P was evaluated under a cutoff, so the cache says “≥800”; the hit copies 800 while the truth is 900.
+- **Verify**: `node scripts/check_demos.mjs` passes 12 pages; every stage stepped through by script in both languages.
+
 ### Step 32 · Section 5 added: three stages from shallow to deep (tree left, cache right)
 
 - **Request**: a more intuitive and complete animation — tree on the left, cache on the right, shallow to deep — following the pacing used when teaching the evaluation (several scenarios, each one deeper).

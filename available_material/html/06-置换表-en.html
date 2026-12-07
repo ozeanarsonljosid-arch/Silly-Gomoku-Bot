@@ -21,6 +21,8 @@
   .hint{font-size:12.5px;color:var(--muted)}
   code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .three{display:grid;grid-template-columns:240px 1fr 220px;gap:16px}
+  @media (max-width:980px){ .three{grid-template-columns:1fr} }
   @media (max-width:880px){ .two{grid-template-columns:1fr} }
   svg{width:100%;height:auto;display:block}
   button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
@@ -151,24 +153,28 @@
 
   <!-- 5: shallow to deep -->
   <section class="card">
-    <h2>5. Shallow to deep: the tree grows, the cache fills</h2>
-    <p class="hint">Three stages, each a bit more realistic. <b>Tree on the left, cache on the right.</b></p>
+    <h2>5. Shallow to deep: actually play it</h2>
+    <p class="hint">Board on the left, tree in the middle, cache on the right. Three stages, each more realistic.</p>
 
-    <div class="ctl" id="stageTabs" style="margin-bottom:12px">
-      <button data-stage="0" class="primary">Stage 1: first visit</button>
-      <button data-stage="1">Stage 2: two routes, one position</button>
-      <button data-stage="2">Stage 3: when copying goes wrong</button>
+    <div class="ctl" id="stageTabs" style="margin-bottom:10px">
+      <button data-stage="0" class="primary">Stage 1: one position</button>
+      <button data-stage="1">Stage 2: two routes, one board</button>
+      <button data-stage="2">Stage 3: a wrong copy</button>
     </div>
 
-    <div class="two">
+    <div class="three">
       <div>
-        <div class="hint" id="stageTitle">Stage 1 · first visit: no choice but to compute</div>
-        <svg id="s5tree" viewBox="0 0 360 260"></svg>
+        <div class="hint" id="s5boardLabel">root position</div>
+        <svg id="s5board" viewBox="0 0 260 260"></svg>
       </div>
       <div>
-        <div class="hint">the cache (memo)</div>
-        <div id="s5cache" style="border:1px solid var(--line);border-radius:8px;min-height:110px;padding:8px;background:#fcfbf7"></div>
-        <p class="hint" id="s5stat" style="margin-top:8px">computed 0　copied 0</p>
+        <div class="hint" id="stageTitle">Stage 1 · one position</div>
+        <svg id="s5tree" viewBox="0 0 340 250"></svg>
+      </div>
+      <div>
+        <div class="hint">cache</div>
+        <div id="s5cache" style="border:1px solid var(--line);border-radius:8px;min-height:90px;padding:6px;background:#fcfbf7"></div>
+        <p class="hint" id="s5stat" style="margin-top:6px">computed 0　copied 0</p>
       </div>
     </div>
 
@@ -507,84 +513,115 @@ betaEl.oninput = ()=>{ betaLabel.textContent = betaEl.value; s3rebuild(); };
 s3rebuild();
 
 // ============ 5. shallow to deep ============
-const S5 = [
-  {
-    title: 'Stage 1 · first visit: no choice but to compute',
-    nodes: [{id:'P', x:180, y:120, r:26, label:'P'}],
-    edges: [],
-    steps: [
-      {say:'The search arrives at position P. Look in the cache — <b>empty</b>.', cache:[], hl:'P', mode:'query', computes:0, copies:0},
-      {say:'So it computes: all 572 windows → <b>590</b>, taking 366 µs.', cache:[], hl:'P', mode:'compute', computes:1, copies:0, value:'590'},
-      {say:'Write it down: <b>P → 590</b>. Next time it will not be computed again.', cache:[{k:'P', v:'590', kind:'exact'}], hl:'P', mode:'store', computes:1, copies:0, value:'590'},
-    ],
-  },
-  {
-    title: 'Stage 2 · two routes, one position',
-    nodes: [
-      {id:'R', x:180, y:30, r:17, label:'root'},
-      {id:'A', x:80, y:105, r:15, label:'A'},
-      {id:'B', x:280, y:105, r:15, label:'B'},
-      {id:'P', x:180, y:195, r:24, label:'P'},
-    ],
-    edges: [['R','A'],['R','B'],['A','P'],['B','P']],
-    steps: [
-      {say:'Route A reaches <b>P</b>. Look in the cache — empty.', cache:[], hl:'P', mode:'query', computes:0, copies:0},
-      {say:'Compute → <b>590</b>, then store it.', cache:[{k:'P', v:'590', kind:'exact'}], hl:'P', mode:'store', computes:1, copies:0, value:'590'},
-      {say:'Route B also ends at <b>P</b> (the same position). Look in the cache — <b>hit!</b>', cache:[{k:'P', v:'590', kind:'exact', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'590'},
-      {say:'A hit means no recomputation and no expansion. <b>An entire subtree is saved.</b>', cache:[{k:'P', v:'590', kind:'exact', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'590'},
-    ],
-  },
-  {
-    title: 'Stage 3 · when copying goes wrong',
-    nodes: [
-      {id:'R', x:180, y:30, r:17, label:'root'},
-      {id:'A', x:80, y:105, r:15, label:'A'},
-      {id:'B', x:280, y:105, r:15, label:'B'},
-      {id:'P', x:180, y:195, r:24, label:'P'},
-    ],
-    edges: [['R','A'],['R','B'],['A','P'],['B','P']],
-    steps: [
-      {say:'Route A reaches P, cache empty → compute. But this level only asks “better than 600?”, so it <b>prunes</b> as soon as it sees 800.', cache:[], hl:'P', mode:'compute', computes:1, copies:0, value:'≥800'},
-      {say:'So the cache records <b>“at least 800”</b>, not the truth. <span class="hint">(the truth is 900, hidden in the branch never expanded)</span>', cache:[{k:'P', v:'≥800', kind:'bound'}], hl:'P', mode:'store', computes:1, copies:0, value:'≥800'},
-      {say:'Route B reaches P again: a hit, copying <b>800</b> — but it is a bound, treated as exact.', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'800', wrong:true},
-      {say:'<b style="color:var(--red)">The conclusion is now wrong: it believes 800 where the truth is 900.</b> That is why the code stores only unpruned exact values.', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'800', wrong:true},
-    ],
-  },
-];
+const BASE = [{r:0,c:0,p:BLACK}, {r:4,c:4,p:WHITE}];
+const MV_A = {r:1,c:1,p:BLACK};
+const MV_B = {r:1,c:3,p:BLACK};
+const MV_C = {r:3,c:3,p:WHITE};
 
+const BOARD_ROOT = BASE;
+const BOARD_A = BASE.concat([MV_A]);
+const BOARD_B = BASE.concat([MV_B]);
+const BOARD_A2 = BASE.concat([MV_A, MV_C]);
+const BOARD_B2 = BASE.concat([MV_B, MV_C]);
+const BOARD_P = BASE.concat([MV_A, MV_B, MV_C]);
+
+const S5_NODES = [
+  {id:'root', x:170, y:25, r:16, label:'root'},
+  {id:'A', x:70, y:95, r:14, label:'A'},
+  {id:'B', x:270, y:95, r:14, label:'B'},
+  {id:'A2', x:70, y:165, r:14, label:"A'"},
+  {id:'B2', x:270, y:165, r:14, label:"B'"},
+  {id:'P', x:170, y:225, r:20, label:'P'},
+];
+const S5_EDGES = [['root','A'],['root','B'],['A','A2'],['B','B2'],['A2','P'],['B2','P']];
+
+const s5board = document.getElementById('s5board');
 const s5tree = document.getElementById('s5tree');
 const s5cache = document.getElementById('s5cache');
 const s5say = document.getElementById('s5say');
 const s5stat = document.getElementById('s5stat');
 const s5title = document.getElementById('stageTitle');
+const s5boardLabel = document.getElementById('s5boardLabel');
+
+const S5 = [
+  {
+    title: 'Stage 1 · one position',
+    nodes: [{id:'root', x:170, y:120, r:26, label:'P'}],
+    edges: [],
+    steps: [
+      {say:'A position arrives. Look in the cache — <b>empty</b>.', board:BOARD_ROOT, node:'root', mode:'query', cache:[], computes:0, copies:0, label:'position P'},
+      {say:'So compute: 572 windows → <b>590</b>.', board:BOARD_ROOT, node:'root', mode:'compute', cache:[], computes:1, copies:0, label:'position P', value:'590'},
+      {say:'Store it: <b>P → 590</b>.', board:BOARD_ROOT, node:'root', mode:'store', cache:[{k:'P', v:'590', kind:'exact'}], computes:1, copies:0, label:'position P', value:'590'},
+    ],
+  },
+  {
+    title: 'Stage 2 · two routes, one board',
+    nodes: S5_NODES, edges: S5_EDGES,
+    steps: [
+      {say:'Root position, black to move. Two candidates: <b>A = (1,1)</b> and <b>B = (1,3)</b>.', board:BOARD_ROOT, node:'root', mode:'query', cache:[], computes:0, copies:0, label:'root position'},
+      {say:'Route A first: <b>black plays (1,1)</b>.', board:BOARD_A, node:'A', mode:'query', cache:[], computes:0, copies:0, cell:MV_A, label:'after A'},
+      {say:'White answers <b>(3,3)</b>, reaching A′.', board:BOARD_A2, node:'A2', mode:'query', cache:[], computes:0, copies:0, cell:MV_C, label:'after A′'},
+      {say:'Black plays (1,3) → we reach position <b>P</b>. Cache lookup — empty.', board:BOARD_P, node:'P', mode:'query', cache:[], computes:0, copies:0, cell:MV_B, label:'position P'},
+      {say:'Compute 590 and store it.', board:BOARD_P, node:'P', mode:'store', cache:[{k:'P', v:'590', kind:'exact'}], computes:1, copies:0, label:'position P', value:'590'},
+      {say:'Back to the root, take route B: <b>black plays (1,3)</b>.', board:BOARD_B, node:'B', mode:'query', cache:[{k:'P', v:'590', kind:'exact'}], computes:1, copies:0, cell:MV_B, label:'after B'},
+      {say:'White also answers <b>(3,3)</b>, reaching B′.', board:BOARD_B2, node:'B2', mode:'query', cache:[{k:'P', v:'590', kind:'exact'}], computes:1, copies:0, cell:MV_C, label:'after B′'},
+      {say:'Black plays (1,1) → <b>position P again</b>, the very same board. Cache lookup → <b>hit 590</b>, no recomputation.', board:BOARD_P, node:'P', mode:'hit', cache:[{k:'P', v:'590', kind:'exact', hot:true}], computes:1, copies:1, cell:MV_A, label:'position P (hit)', value:'590'},
+      {say:'<b>The whole subtree under P is skipped.</b> Two equivalent routes, one computation.', board:BOARD_P, node:'P', mode:'hit', cache:[{k:'P', v:'590', kind:'exact', hot:true}], computes:1, copies:1, label:'position P (hit)', value:'590'},
+    ],
+  },
+  {
+    title: 'Stage 3 · a wrong copy',
+    nodes: S5_NODES, edges: S5_EDGES,
+    steps: [
+      {say:'Same two routes, but this time P is evaluated <b>under a cutoff</b>: it only asks “better than 600?”, so it stops at 800.', board:BOARD_P, node:'P', mode:'compute', cache:[], computes:1, copies:0, label:'position P (pruned)', value:'≥800'},
+      {say:'The cache records <b>“at least 800”</b>, not the truth. <span class="hint">The truth is 900, hidden in the branch never expanded.</span>', board:BOARD_P, node:'P', mode:'store', cache:[{k:'P', v:'≥800', kind:'bound'}], computes:1, copies:0, label:'position P (pruned)', value:'≥800'},
+      {say:'The second route reaches P → a hit, copying <b>800</b> as if it were exact.', board:BOARD_P, node:'P', mode:'hit', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], computes:1, copies:1, label:'position P (hit)', value:'800', wrong:true},
+      {say:'<b style="color:var(--red)">It now believes 800 where the truth is 900.</b> That is why the code stores only unpruned exact values.', board:BOARD_P, node:'P', mode:'hit', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], computes:1, copies:1, label:'position P (hit)', value:'800', wrong:true},
+    ],
+  },
+];
+
 let s5stage = 0, s5idx = 0;
 
-function drawS5(stage, step){
-  s5tree.innerHTML = '';
+function drawS5Board(stones, cell){
+  const N = 5, GAP = 44, PAD = 26;
+  const px = i => PAD + i*GAP;
+  s5board.innerHTML = '';
+  for(let i=0;i<N;i++){
+    s5board.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(N-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    s5board.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(N-1),stroke:'#dcd4c6','stroke-width':1}));
+  }
+  for(const s of stones){
+    s5board.appendChild(mk('circle',{cx:px(s.c),cy:px(s.r),r:16,
+      fill: s.p===BLACK ? '#2f2a24' : '#fdfcf8', stroke:'#8b8375','stroke-width':1.3}));
+  }
+  if(cell){
+    s5board.appendChild(mk('circle',{cx:px(cell.c),cy:px(cell.r),r:21,
+      fill:'none', stroke:'#c08a2e','stroke-width':2.4}));
+  }
+}
+
+function drawS5Tree(stage, step){
   const pos = {};
   for(const n of stage.nodes) pos[n.id] = n;
-
-  for(const [a,b] of stage.edges){
+  s5tree.innerHTML = '';
+  for(const [a,b] of stage.edges || []){
     const na = pos[a], nb = pos[b];
-    const hot = step.hl === b && (step.mode === 'hit' || step.mode === 'store');
-    s5tree.appendChild(mk('line',{x1:na.x, y1:na.y+na.r, x2:nb.x, y2:nb.y-nb.r,
-      stroke: hot ? '#1f5c4d' : '#c9c1b2', 'stroke-width': hot ? 2.4 : 1.5}));
+    s5tree.appendChild(mk('line',{x1:na.x,y1:na.y+na.r,x2:nb.x,y2:nb.y-nb.r,
+      stroke:'#c9c1b2','stroke-width':1.5}));
   }
-
   for(const n of stage.nodes){
-    const isHl = step.hl === n.id;
-    const color = !isHl ? '#d8d0c2'
+    const isCur = step.node === n.id;
+    const color = !isCur ? '#d8d0c2'
                 : step.mode === 'query' ? '#c08a2e'
                 : step.mode === 'compute' ? '#8a6a1f'
-                : step.mode === 'store' ? '#1f5c4d'
-                : '#b3261e';
+                : step.mode === 'store' ? '#1f5c4d' : '#b3261e';
     const g = mk('g',{});
-    g.appendChild(mk('circle',{cx:n.x, cy:n.y, r:n.r, fill:'#fff',
-      stroke: color, 'stroke-width': isHl ? 4 : 1.6}));
-    g.appendChild(mk('text',{x:n.x, y:n.y+1, 'text-anchor':'middle','dominant-baseline':'central',
-      'font-size':13}, n.label));
-    if(isHl && step.value){
-      g.appendChild(mk('text',{x:n.x, y:n.y+n.r+15,'text-anchor':'middle','font-size':11,
+    g.appendChild(mk('circle',{cx:n.x,cy:n.y,r:n.r,fill:'#fff',
+      stroke:color,'stroke-width': isCur ? 4 : 1.6}));
+    g.appendChild(mk('text',{x:n.x,y:n.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':12}, n.label));
+    if(isCur && step.value){
+      g.appendChild(mk('text',{x:n.x,y:n.y+n.r+13,'text-anchor':'middle','font-size':10,
         fill: step.wrong ? '#b3261e' : '#7a7166'}, step.value));
     }
     s5tree.appendChild(g);
@@ -595,15 +632,17 @@ function renderS5(){
   const stage = S5[s5stage];
   const step = stage.steps[s5idx];
   s5title.textContent = stage.title;
-  drawS5(stage, step);
+  s5boardLabel.textContent = step.label || '';
+  drawS5Board(step.board, step.cell);
+  drawS5Tree(stage, step);
 
   s5cache.innerHTML = step.cache.length
     ? step.cache.map(e => {
         const cls = e.kind === 'bound' ? 'color:#a8761f' : 'color:var(--green)';
         const hot = e.hot ? 'background:#f6f1e6;' : '';
-        return `<div style="${hot}display:flex;justify-content:space-between;padding:4px 6px;
-                      border-bottom:1px dashed #eee7da;border-radius:4px">
-                  <span>${e.k}${e.kind === 'bound' ? ' (a bound)' : ''}</span>
+        return `<div style="${hot}display:flex;justify-content:space-between;padding:3px 5px;
+                      border-bottom:1px dashed #eee7da;border-radius:4px;font-size:12.5px">
+                  <span>${e.k}${e.kind==='bound' ? ' (bound)' : ''}</span>
                   <b style="${cls}">${e.v}</b>
                 </div>`;
       }).join('')
