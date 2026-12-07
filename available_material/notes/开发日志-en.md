@@ -19,6 +19,7 @@
 - **Measured before changing**: over 8 random games the candidate count goes **29 (opening) → 145 (midgame)** — it *grows* with the move count, so tightening discards a larger share late.
 - **Effect**: a 40-move position, flat 24 → schedule 20, nodes **492 → 127**, time **178 → 44 ms** (4×); the chosen move changed (5,5 → 7,5).
 - **Risk**: less precision late. Stage 6 must check win rate; if it drops, raise the floor from 8 to 12–16.
+- **Notation note**: the user first wrote `depth = w(A − B·step)`; what was meant is the **candidate cap** shrinking with move count — i.e. `cap = w(24 − 0.1×moves)`, `w` = round and clamp to [8, 24]. Move 0 → 24, move 80 → 16, move 165 → 8.
 
 ### Discussion · Should the candidate parameters be randomised? (raised by the user)
 
