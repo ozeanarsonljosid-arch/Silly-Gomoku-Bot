@@ -11,6 +11,7 @@ const STAR_POINTS = [
 ];
 
 const canvas = document.getElementById("board");
+const statusEl = document.getElementById("status");
 const ctx = canvas.getContext("2d");
 
 // 画布尺寸由上面三个常量算出来，不再在 HTML 里写死一遍
@@ -48,4 +49,12 @@ function drawBoard() {
   }
 }
 
-drawBoard();
+// 出错时不要静默：把错误写到页面上，人一眼能看见，
+// 而不是打开开发者工具去猜。
+try {
+  drawBoard();
+  statusEl.textContent = `画布 ${canvas.width}×${canvas.height} · 已画好，还没接后端`;
+} catch (err) {
+  statusEl.textContent = `出错了：${err.message}`;
+  statusEl.style.color = "#b3261e";
+}
