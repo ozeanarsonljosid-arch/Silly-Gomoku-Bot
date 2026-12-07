@@ -9,6 +9,9 @@
 """
 
 from gomoku_dp.evaluate import evaluate_patterns
+from gomoku_dp.endgame import LOSS as EG_LOSS
+from gomoku_dp.endgame import WIN as EG_WIN
+from gomoku_dp.endgame import EndgameSolver
 from gomoku_dp.game import BLACK, EMPTY, SIZE, WHITE, WIN_LEN
 
 WIN_SCORE = 1_000_000  # 已经连五
@@ -216,15 +219,35 @@ def candidates(
 class Searcher:
     """一次搜索 = 一个对象。顺便统计节点数和剪枝次数，后面做实验要用。"""
 
-    def __init__(self, depth: int = 2, use_pruning: bool = True) -> None:
+    def __init__(self, depth: int = 2, use_pruning: bool = True, endgame_limit: int = 10) -> None:
         self.depth = depth
         self.use_pruning = use_pruning
         self.nodes = 0
         self.cutoffs = 0
+        # 空位 ≤ endgame_limit 时改用精确求解（穷举 + 记忆化）。
+        # 设 0 表示关闭，只用估值。
+        self.endgame = EndgameSolver(endgame_limit) if endgame_limit else None
+        self.verdict = None
 
     def choose(self, game) -> dict:
         self.nodes = 0
         self.cutoffs = 0
+        self.verdict = None
+
+        # 空位已经很少 → 直接精确求解，不再估分
+        if self.endgame is not None:
+            exact = self.endgame.solve(game.board, game.turn)
+            if exact["result"] is not None and exact["move"] is not None:
+                self.verdict = exact["result"]
+                return {
+                    "row": exact["move"][0],
+                    "col": exact["move"][1],
+                    "score": WIN_SCORE * self.verdict,
+                    "depth": 0,
+                    "nodes": 0,
+                    "cutoffs": 0,
+                    "verdict": self.verdict,
+                }
 
         score, move = self._negamax(game, self.depth, -INF, INF)
         row, col = move if move else (None, None)
@@ -236,6 +259,7 @@ class Searcher:
             "depth": self.depth,
             "nodes": self.nodes,
             "cutoffs": self.cutoffs,
+            "verdict": self.verdict,
         }
 
     def _negamax(self, game, depth: int, alpha: int, beta: int):
@@ -253,6 +277,11 @@ class Searcher:
             return -(WIN_SCORE + depth), None
 
         if depth == 0:
+            if self.endgame is not None:
+                exact = self.endgame.solve(game.board, game.turn)
+                if exact["result"] is not None:
+                    # 精确值：必胜 +WIN_SCORE，必败 −WIN_SCORE，和棋 0
+                    return WIN_SCORE * exact["result"], None
             return evaluate_patterns(game.board, game.turn), None
 
         best_score = -INF

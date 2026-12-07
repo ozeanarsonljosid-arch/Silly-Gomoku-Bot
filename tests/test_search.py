@@ -189,3 +189,56 @@ def test_engine_prefers_making_an_open_four():
     result = Searcher(depth=2).choose(game)
     # 下 (7,4) 或 (7,8) 都会造出活四
     assert (result["row"], result["col"]) in [(7, 4), (7, 8)]
+
+# ---------- 残局精确求解接进搜索 ----------
+
+def _dense_board(empties, seed=7):
+    """造一个几乎下满、且没有五连的棋盘，再把指定格子清空。"""
+    import random as _random
+    from gomoku_dp.game import BLACK, EMPTY, SIZE, WHITE
+
+    rng = _random.Random(seed)
+    board = [[BLACK if rng.random() < 0.5 else WHITE for _ in range(SIZE)] for _ in range(SIZE)]
+
+    def bad_five():
+        for r in range(SIZE):
+            for c in range(SIZE):
+                for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+                    n = 1
+                    rr, cc = r + dr, c + dc
+                    while 0 <= rr < SIZE and 0 <= cc < SIZE and board[rr][cc] == board[r][c]:
+                        n += 1
+                        rr += dr
+                        cc += dc
+                    if n >= 5:
+                        return (r, c)
+        return None
+
+    for _ in range(20000):
+        spot = bad_five()
+        if spot is None:
+            break
+        r, c = spot
+        board[r][c] = BLACK if board[r][c] == WHITE else WHITE
+
+    for r, c in empties:
+        board[r][c] = EMPTY
+    return board
+
+
+def test_engine_uses_the_exact_solver_when_few_cells_remain():
+    from gomoku_dp.game import BLACK, EMPTY, SIZE
+
+    empties = [(7, 7), (7, 8), (8, 7), (6, 7), (9, 7)]
+    game = blank()
+    game.board = _dense_board(empties)
+    game.turn = BLACK
+
+    assert sum(row.count(EMPTY) for row in game.board) == len(empties)
+
+    searcher = Searcher(depth=2, endgame_limit=10)
+    result = searcher.choose(game)
+
+    assert result["verdict"] is not None            # 走了精确求解
+    assert (result["row"], result["col"]) in empties
+    assert result["depth"] == 0                     # 没走普通搜索

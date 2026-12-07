@@ -58,7 +58,8 @@ def route_post(path: str, body: dict) -> tuple[int, dict]:
             return 200, {"ok": True, "state": game.state()}
 
         # parts[2] == "ai-move"：让搜索挑一步
-        result = Searcher(depth=2).choose(game)
+        searcher = Searcher(depth=2)
+        result = searcher.choose(game)
         if result["row"] is None:
             return 400, {"ok": False, "error": "game_over"}
         game.play(result["row"], result["col"])
@@ -69,6 +70,8 @@ def route_post(path: str, body: dict) -> tuple[int, dict]:
                 "depth": result["depth"],
                 "nodes": result["nodes"],
                 "score": result["score"],
+                # 只有空位很少、跑了精确求解时才有值：1 必胜 / 0 和棋 / -1 必败
+                "verdict": result.get("verdict"),
             },
             "state": game.state(),
         }
