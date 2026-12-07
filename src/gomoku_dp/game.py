@@ -18,6 +18,22 @@ WHITE = 2
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
 
 
+# Zobrist 哈希表：给"每个格子上放某种颜色"分配一个随机 64 位数。
+# 落子/撤销时只做异或，于是"同一个局面"必然得到同一个数（与走法顺序无关）。
+# 固定种子是为了可复现：同样的棋局，两次运行得到同一个哈希。
+_ZOBRIST_SEED = 20261207
+
+
+def _make_zobrist() -> list[list[list[int]]]:
+    import random as _random
+
+    rng = _random.Random(_ZOBRIST_SEED)
+    return [[[rng.getrandbits(64) for _ in range(SIZE)] for _ in range(SIZE)] for _ in range(3)]
+
+
+_ZOBRIST = _make_zobrist()
+
+
 class IllegalMove(Exception):
     """落子不合法。code 是给机器看的，前端自己翻译成人话。"""
 
@@ -34,6 +50,7 @@ class Game:
         self.turn = BLACK
         self.status = "playing"
         self.history: list[tuple[int, int, int, str]] = []
+        self.hash = 0          # 当前局面的 Zobrist 哈希（落子/撤销时增量更新）
 
     def play(self, row: int, col: int) -> None:
         if not (isinstance(row, int) and isinstance(col, int)):
@@ -47,6 +64,7 @@ class Game:
 
         previous_status = self.status
         self.board[row][col] = self.turn
+        self.hash ^= _ZOBRIST[self.turn][row][col]
         self.history.append((row, col, self.turn, previous_status))
 
         # 刚落下的这一方有没有连成五子？（只看落点周围，O(1)）
@@ -61,6 +79,21 @@ class Game:
 
         self.turn = WHITE if self.turn == BLACK else BLACK
 
+    def rebuild_hash(self) -> int:
+        """按当前棋盘重算一次哈希。
+
+        正常对局用不到（play/undo 会增量维护）；
+        但测试里经常直接改 board，这时哈希会是旧的，调用一下即可对齐。
+        """
+        h = 0
+        for row in range(SIZE):
+            for col in range(SIZE):
+                value = self.board[row][col]
+                if value != EMPTY:
+                    h ^= _ZOBRIST[value][row][col]
+        self.hash = h
+        return h
+
     def undo(self) -> None:
         """撤销最后一手。
 
@@ -71,6 +104,7 @@ class Game:
             raise IllegalMove("nothing_to_undo", "没有可撤销的落子")
 
         row, col, player, previous_status = self.history.pop()
+        self.hash ^= _ZOBRIST[player][row][col]
         self.board[row][col] = EMPTY
         self.turn = player
         self.status = previous_status

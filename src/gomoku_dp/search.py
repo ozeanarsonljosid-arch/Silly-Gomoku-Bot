@@ -228,11 +228,23 @@ class Searcher:
         # 设 0 表示关闭，只用估值。
         self.endgame = EndgameSolver(endgame_limit) if endgame_limit else None
         self.verdict = None
+        # 置换表：同一个局面（哈希相同 + 剩余深度相同）只算一次。
+        # 只存"精确值"（本层没有发生剪枝），否则复用了会算错。
+        #
+        # 默认关闭 —— 实测（深度 3，开剪枝）：命中 9/886，耗时反而 +5%。
+        # 原因：α-β 剪掉的正是"会重复"的那部分，两个优化省的是同一批计算。
+        # 关掉剪枝时它才划算：命中 3447 次，耗时 5538 → 4136 ms（−25%）。
+        # 第 6 关第 2 步（迭代加深）会重新评估，那里深度更高、收益可能转正。
+        self.use_tt = False
+        self.tt: dict[tuple[int, int], tuple[int, tuple[int, int] | None]] = {}
+        self.tt_hits = 0
 
     def choose(self, game) -> dict:
         self.nodes = 0
         self.cutoffs = 0
+        self.tt_hits = 0
         self.verdict = None
+        game.rebuild_hash()          # 棋盘可能是外部直接摆的，先把哈希对齐
 
         # 空位已经很少 → 直接精确求解，不再估分
         if self.endgame is not None:
@@ -259,6 +271,7 @@ class Searcher:
             "depth": self.depth,
             "nodes": self.nodes,
             "cutoffs": self.cutoffs,
+            "tt_hits": self.tt_hits,
             "verdict": self.verdict,
         }
 
@@ -277,15 +290,33 @@ class Searcher:
             return -(WIN_SCORE + depth), None
 
         if depth == 0:
+            # 叶子最贵（一次估值约 0.37 ms），而且重复出现最多 —— 先查表
+            if self.use_tt:
+                cached = self.tt.get((game.hash, 0))
+                if cached is not None:
+                    self.tt_hits += 1
+                    return cached[0], cached[1]
+
             if self.endgame is not None:
                 exact = self.endgame.solve(game.board, game.turn)
                 if exact["result"] is not None:
                     # 精确值：必胜 +WIN_SCORE，必败 −WIN_SCORE，和棋 0
                     return WIN_SCORE * exact["result"], None
-            return evaluate_patterns(game.board, game.turn), None
+
+            value = evaluate_patterns(game.board, game.turn)
+            if self.use_tt:
+                self.tt[(game.hash, 0)] = (value, None)
+            return value, None
+
+        if self.use_tt:
+            cached = self.tt.get((game.hash, depth))
+            if cached is not None:
+                self.tt_hits += 1
+                return cached[0], cached[1]
 
         best_score = -INF
         best_move = None
+        cut = False
 
         last_move = game.history[-1][:2] if game.history else None
         for row, col in candidates(
@@ -303,6 +334,11 @@ class Searcher:
             # 对手已经不可能让我比 beta 更好 → 这条分支没意义了
             if self.use_pruning and alpha >= beta:
                 self.cutoffs += 1
+                cut = True
                 break
+
+        if self.use_tt and not cut:
+            # 只有"没被剪枝"的值才是精确值，才能安全地存起来复用
+            self.tt[(game.hash, depth)] = (best_score, best_move)
 
         return best_score, best_move

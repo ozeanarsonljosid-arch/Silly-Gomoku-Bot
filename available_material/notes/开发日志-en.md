@@ -10,6 +10,15 @@
 
 ---
 
+### Step 28 · Transposition table (result: nearly useless under the default settings)
+
+- **Built**: `Game.hash` as an incremental Zobrist hash (one XOR on play, one on undo); `Searcher.tt` keyed by (hash, remaining depth), storing only **unpruned, exact** values.
+- **Two traps**: ① the anchor for the "store" step was wrong, so the code was never inserted and hits stayed at zero; ② only nodes with depth ≥ 1 were consulted, while **nearly all duplicates sit at leaves** — adding the leaf lookup produced the first hits.
+- **Measured (depth 3, pruning on)**: 9 hits out of 886 nodes, 407 → **410 ms (slightly slower)**.
+- **Measured (pruning off)**: 3447 hits, 5538 → **4136 ms (−25%)**.
+- **Conclusion**: **the transposition table and alpha-beta save the same duplicated work**, so the second one has almost no marginal value. Disabled by default; revisit in step ② where iterative deepening searches deeper.
+- **Tests**: 74 passing (+3: the hash restores after undo, `rebuild_hash` agrees with the incremental one, enabling the table does not change the answer).
+
 ### Step 27 · First real game: the human lost to the AI
 
 - **Fact**: the user's first live game ended in a loss to their own program (depth 2 plus the exact endgame solver).

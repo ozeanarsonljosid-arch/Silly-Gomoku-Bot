@@ -242,3 +242,39 @@ def test_engine_uses_the_exact_solver_when_few_cells_remain():
     assert result["verdict"] is not None            # 走了精确求解
     assert (result["row"], result["col"]) in empties
     assert result["depth"] == 0                     # 没走普通搜索
+
+# ---------- 置换表 ----------
+
+def test_hash_tracks_play_and_undo():
+    game = blank()
+    assert game.hash == 0
+    game.play(7, 7)
+    h1 = game.hash
+    assert h1 != 0
+    game.undo()
+    assert game.hash == 0
+
+
+def test_rebuild_hash_matches_incremental():
+    game = blank()
+    for rc in [(7, 7), (8, 8), (6, 6)]:
+        game.play(*rc)
+    incremental = game.hash
+    assert game.rebuild_hash() == incremental
+
+
+def test_transposition_table_does_not_change_the_result():
+    game = blank()
+    game.play(7, 7); game.play(7, 8); game.play(8, 8); game.play(6, 6)
+
+    plain = Searcher(depth=3, use_pruning=True)
+    plain.use_tt = False
+    a = plain.choose(game)
+
+    cached = Searcher(depth=3, use_pruning=True)
+    cached.use_tt = True
+    b = cached.choose(game)
+
+    assert (a["row"], a["col"]) == (b["row"], b["col"])
+    assert a["score"] == b["score"]
+    assert b["tt_hits"] >= 0
