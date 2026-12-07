@@ -108,30 +108,36 @@
 
   <!-- 3. demo -->
   <section class="card">
-    <h2>3. Watch it prune, step by step</h2>
-    <p class="hint">The root is MAX (your turn); below it three MIN layers (the opponent); under each MIN, three leaves (position scores).</p>
-    <div class="demo">
-      <div><svg id="tree" viewBox="0 0 560 300"></svg></div>
+    <h2>3. Watch it prune (on a real board this time)</h2>
+    <p>Left: <b>the board at the current node</b>. Middle: <b>the search tree</b>, each node labelled with its α and β at the time. Right: <b>how α and β moved</b>.</p>
+    <p class="hint">Leaf scores are really computed with the window evaluation — not invented.</p>
+
+    <div class="three">
       <div>
-        <div class="bounds">
-          <div class="bound"><b>α — my floor</b><span id="alpha">−∞</span></div>
-          <div class="bound"><b>β — the cap</b><span id="beta">+∞</span></div>
-        </div>
-        <div class="say" id="say"></div>
-        <div class="ctl">
-          <button id="prev">Back</button>
-          <button id="next" class="primary">Next</button>
-          <button id="reset">Restart</button>
-        </div>
-        <div class="ctl">
-          <button id="order">Order: good (cheap cuts first)</button>
-        </div>
-        <div class="hint" id="counter"></div>
+        <div class="hint" id="p3boardLabel">root position (black to move)</div>
+        <svg id="p3board" viewBox="0 0 300 300"></svg>
+      </div>
+      <div>
+        <svg id="p3tree" viewBox="0 0 380 260"></svg>
+      </div>
+      <div>
+        <div class="hint">this node's window</div>
+        <div class="row2"><span>α — my floor</span><b id="p3alpha">−∞</b></div>
+        <div class="row2"><span>β — the cap</span><b id="p3beta">+∞</b></div>
+        <div class="hint" style="margin-top:10px">changes</div>
+        <div id="p3log" style="font-size:12px;color:var(--muted);min-height:80px"></div>
       </div>
     </div>
+
+    <div class="ctl">
+      <button id="p3next" class="primary">Next step</button>
+      <button id="p3reset">Reset</button>
+    </div>
+    <div class="say" id="p3say">Press “Next step”.</div>
+    <p class="hint" id="p3counter"></p>
   </section>
 
-  <!-- 4. ordering experiment -->
+<!-- 4. ordering experiment -->
   <section class="card">
     <h2>4. How much you prune depends on the order</h2>
     <p>Same tree, only the <b>order</b> of the leaves under B is changed. Same answer, very different work.</p>
@@ -222,157 +228,249 @@
 </div>
 
 <script>
-// ============ 树的定义 ============
-const TREES = {
-  good: { A:[5,6,4], B:[3,9,8], C:[2,7,6] },
-  bad:  { A:[5,6,4], B:[9,8,3], C:[2,7,6] }
-};
+// ============ 一、盘面与估值 ============
+const SIZE = 7, EMPTY = 0, BLACK = 1, WHITE = 2;
+const BASE = [
+  {r:3,c:3,p:BLACK},{r:3,c:4,p:BLACK},{r:3,c:5,p:BLACK},
+  {r:3,c:2,p:WHITE},{r:3,c:6,p:WHITE},{r:2,c:4,p:WHITE},{r:4,c:4,p:WHITE},
+];
+const BLACK_MOVES = [
+  {id:'A', r:2, c:3, label:'A'},
+  {id:'B', r:4, c:3, label:'B'},
+  {id:'C', r:1, c:3, label:'C'},
+];
+const WHITE_REPLIES = [
+  {id:'1', r:1, c:2},
+  {id:'2', r:5, c:2},
+];
+const WEIGHT = [0, 1, 10, 200, 20000, 1000000];
+const INF = 1e9;
 
-const POS = { root:{x:280,y:34,r:17} };
-["A","B","C"].forEach((k,i)=>{
-  POS[k] = {x: 90 + i*190, y: 132, r:16};
-  [0,1,2].forEach(j=>{
-    POS[k+":"+j] = {x: 90 + i*190 + (j-1)*42, y: 236, r:11};
-  });
-});
+function makeBoard(stones){
+  const b = [];
+  for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(EMPTY));
+  for(const s of stones) b[s.r][s.c] = s.p;
+  return b;
+}
 
-const svg = document.getElementById('tree');
+// 5 格窗口：和 Python 里那 572 个窗口同一个思路，只是棋盘小一号
+function windows(){
+  const out = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r,c+i]); out.push(cells);
+  }
+  for(let c=0;c<SIZE;c++) for(let r=0;r<=SIZE-5;r++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c+i]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=4;c<SIZE;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c-i]); out.push(cells);
+  }
+  return out;
+}
+const WINDOWS = windows();
+
+function scoreFor(b, p){
+  const opp = p === BLACK ? WHITE : BLACK;
+  let total = 0;
+  for(const cells of WINDOWS){
+    let mine = 0, theirs = 0;
+    for(const [r,c] of cells){
+      if(b[r][c] === p) mine++;
+      else if(b[r][c] === opp) theirs++;
+    }
+    if(theirs > 0) continue;
+    total += WEIGHT[mine];
+  }
+  return total;
+}
+function evaluate(b){ return scoreFor(b, BLACK) - scoreFor(b, WHITE); }
+
+// ============ 二、走一遍（minimax + αβ，根是 MAX） ============
+function buildSteps(){
+  const board = makeBoard(BASE);
+  const steps = [];
+  const log = [];
+  let alpha = -INF;
+
+  const snap = () => board.map(r => r.slice());
+  let curBeta = INF;
+  const emit = ev => steps.push(Object.assign({board: snap(), alpha, beta: curBeta, log: log.slice()}, ev));
+
+  emit({type:'root', node:'root', beta: INF});
+
+  for(const m of BLACK_MOVES){
+    board[m.r][m.c] = BLACK;
+    curBeta = INF;
+    emit({type:'black', node:m.id, move:m});
+
+    let best = INF, beta = INF;
+    for(const w of WHITE_REPLIES){
+      board[w.r][w.c] = WHITE;
+      const v = evaluate(board);
+      emit({type:'leaf', node: m.id + w.id, move:w, value:v, beta});
+      board[w.r][w.c] = EMPTY;
+
+      if(v < best){
+        best = v;
+        beta = v;
+        curBeta = beta;
+        log.push(`β 降到 ${v}`);
+        emit({type:'beta', node:m.id, value:beta});
+      }
+      if(best <= alpha){
+        emit({type:'cut', node:m.id, value:best});
+        break;
+      }
+    }
+    board[m.r][m.c] = EMPTY;
+
+    if(best > alpha){
+      alpha = best;
+      log.push(`α 升到 ${best}`);
+      curBeta = INF;            // 回到根，β 重新是 +∞
+      emit({type:'alpha', node:'root', value:alpha});
+    }
+  }
+  curBeta = INF;
+  emit({type:'done', node:null});
+  return steps;
+}
+
+// ============ 三、画 ============
 const NS = 'http://www.w3.org/2000/svg';
-function el(name, attrs, text){
+function mk(name, attrs, text){
   const n = document.createElementNS(NS, name);
   for(const k in attrs) n.setAttribute(k, attrs[k]);
   if(text !== undefined) n.textContent = text;
   return n;
 }
 
-// ============ 生成剧本 ============
-let steps = [], idx = 0, order = 'good';
+const bsvg = document.getElementById('p3board');
+const tsvg = document.getElementById('p3tree');
+const alphaEl = document.getElementById('p3alpha');
+const betaEl = document.getElementById('p3beta');
+const logEl = document.getElementById('p3log');
+const sayEl = document.getElementById('p3say');
+const labelEl = document.getElementById('p3boardLabel');
+const counterEl = document.getElementById('p3counter');
 
-function buildSteps(orderKey){
-  const leaves = TREES[orderKey];
-  const out = [];
-  const state = { active:null, alpha:'−∞', beta:'+∞', vals:{}, pruned:[], evaluated:0 };
-  const snap = (extra)=> Object.assign({}, state, { vals:Object.assign({},state.vals),
-                                                    pruned:state.pruned.slice() }, extra);
+const POS = {root:{x:190,y:28,r:17}};
+BLACK_MOVES.forEach((m,i)=>{ POS[m.id] = {x: 70 + i*120, y: 105, r:15}; });
+BLACK_MOVES.forEach((m,i)=>{
+  WHITE_REPLIES.forEach((w,j)=>{
+    POS[m.id + w.id] = {x: 70 + i*120 + (j===0 ? -32 : 32), y: 195, r:11};
+  });
+});
 
-  out.push(snap({ say:'Start. α = −∞ (no floor yet), β = +∞ (no cap from the opponent).', active:'root' }));
-
-  let alpha = -Infinity;
-  const mins = {};
-
-  for(const k of ['A','B','C']){
-    const vals = leaves[k];
-    let best = Infinity, cut = false;
-    state.active = k;
-    out.push(snap({ say:`Enter subtree ${k} (a MIN layer: the opponent takes the <b>smallest</b>). Current β = ${alpha===-Infinity?'+∞':alpha}.` }));
-
-    for(let j=0;j<vals.length;j++){
-      state.active = k+':'+j;
-      state.evaluated++;
-      best = Math.min(best, vals[j]);
-      out.push(snap({ say:`Leaf <b>${vals[j]}</b>. ${k} takes the minimum so far = <b>${best}</b>.` }));
-
-      if(best <= alpha){
-        cut = true;
-        const rest = [];
-        for(let t=j+1;t<vals.length;t++) rest.push(k+':'+t);
-        state.pruned = state.pruned.concat(rest);
-        out.push(snap({ say:`<b>Prune!</b> ${best} ≤ my floor ${alpha}. The opponent will certainly take this line, ` +
-                             `so the remaining ${rest.length} leaf/leaves of ${k} <b>need no evaluation</b>.`, active:k }));
-        break;
-      }
-    }
-    mins[k] = best;
-    state.vals[k] = best;
-    out.push(snap({ say:`${k} concludes: <b>${best}</b>${cut?' (an upper bound, pruned)':''}.` , active:k}));
-
-    if(best > alpha){
-      alpha = best;
-      state.alpha = alpha;
-      out.push(snap({ say:`My floor rises to <b>α = ${alpha}</b>. Any later branch ≤ ${alpha} is pruned at once.` }));
-    }
+function drawBoard(stones, cell){
+  const GAP = 38, PAD = 26;
+  const px = i => PAD + i*GAP;
+  bsvg.innerHTML = '';
+  for(let i=0;i<SIZE;i++){
+    bsvg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(SIZE-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    bsvg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(SIZE-1),stroke:'#dcd4c6','stroke-width':1}));
   }
-
-  state.vals.root = Math.max(...['A','B','C'].map(k=>mins[k]));
-  state.active = 'root';
-  out.push(snap({ say:`Done. The root takes the largest of A/B/C → <b>${state.vals.root}</b>. ` +
-                       `Evaluated ${state.evaluated} of 9 leaves.` }));
-  return out;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(stones[r][c] === EMPTY) continue;
+    bsvg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:14,
+      fill: stones[r][c]===BLACK ? '#2f2a24' : '#fdfcf8', stroke:'#8b8375','stroke-width':1.2}));
+  }
+  if(cell){
+    bsvg.appendChild(mk('circle',{cx:px(cell.c),cy:px(cell.r),r:18,
+      fill:'none', stroke:'#c08a2e','stroke-width':2.2}));
+  }
 }
 
-// ============ 渲染 ============
-function render(st){
-  svg.innerHTML = '';
-  const pruned = new Set(st.pruned);
-
-  // 边
-  for(const k of ['A','B','C']){
-    svg.appendChild(el('line',{x1:POS.root.x,y1:POS.root.y+POS.root.r,
-      x2:POS[k].x,y2:POS[k].y-POS[k].r, class:'edge'}));
-    for(let j=0;j<3;j++){
-      const id = k+':'+j;
-      svg.appendChild(el('line',{x1:POS[k].x,y1:POS[k].y+POS[k].r,
-        x2:POS[id].x,y2:POS[id].y-POS[id].r,
-        class:'edge' + (pruned.has(id)?' pruned':'')}));
-      if(pruned.has(id)){
-        const mid = {x:(POS[k].x+POS[id].x)/2, y:(POS[k].y+POS[id].y)/2};
-        svg.appendChild(el('text',{x:mid.x,y:mid.y-2,class:'cut'},'✂'));
+function drawTree(st, visited){
+  tsvg.innerHTML = '';
+  for(const m of BLACK_MOVES){
+    const a = POS.root, b = POS[m.id];
+    tsvg.appendChild(mk('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,stroke:'#c9c1b2','stroke-width':1.5}));
+    for(const w of WHITE_REPLIES){
+      const id = m.id + w.id, c = POS[id];
+      const dead = st.type === 'cut' && st.node === m.id && !visited.has(id);
+      tsvg.appendChild(mk('line',{x1:b.x,y1:b.y+b.r,x2:c.x,y2:c.y-c.r,
+        stroke: dead ? '#dddddd' : '#c9c1b2', 'stroke-width':1.2,
+        'stroke-dasharray': dead ? '3 3' : 'none'}));
+      if(dead){
+        tsvg.appendChild(mk('text',{x:(b.x+c.x)/2,y:(b.y+c.y)/2-2,'text-anchor':'middle',
+          'font-size':13,fill:'#b3261e'}, '✂'));
       }
     }
   }
-
-  // 节点
-  const node = (id, cls, label, value)=>{
+  const node = (id, label, cls, sub) => {
     const p = POS[id];
-    const g = el('g',{class:'n '+cls+(pruned.has(id)?' pruned':'')+(st.active===id?' active':'')});
-    g.appendChild(el('circle',{cx:p.x,cy:p.y,r:p.r}));
-    if(label) g.appendChild(el('text',{x:p.x,y:p.y},label));
-    if(value!==undefined) g.appendChild(el('text',{x:p.x,y:p.y+p.r+13,class:'val'},value));
-    svg.appendChild(g);
+    const active = st.node === id;
+    const g = mk('g',{});
+    g.appendChild(mk('circle',{cx:p.x,cy:p.y,r:p.r,fill:'#fff',
+      stroke: active ? '#c08a2e' : (visited.has(id) ? '#1f5c4d' : '#d8d0c2'),
+      'stroke-width': active ? 3.6 : 1.6}));
+    g.appendChild(mk('text',{x:p.x,y:p.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':12}, label));
+    if(sub !== null && sub !== undefined){
+      g.appendChild(mk('text',{x:p.x,y:p.y+p.r+13,'text-anchor':'middle','font-size':10,fill:'#7a7166'}, String(sub)));
+    }
+    tsvg.appendChild(g);
   };
 
-  const leaves = TREES[order];
-  node('root','max','root', st.vals.root);
-  for(const k of ['A','B','C']){
-    node(k,'min',k, st.vals[k]);
-    for(let j=0;j<3;j++) node(k+':'+j,'leaf','', String(leaves[k][j]));
+  node('root','根', null, isFinite(st.alpha) ? 'α='+st.alpha : null);
+  for(const m of BLACK_MOVES){
+    const id = m.id;
+    node(id, m.label, null, visited.has(id) ? (st.beta !== undefined && st.node===id ? 'β='+ (isFinite(st.beta)?st.beta:'∞') : null) : null);
+    for(const w of WHITE_REPLIES){
+      const lid = m.id + w.id;
+      if(!visited.has(lid) && !(st.type==='leaf' && st.node===lid)) continue;
+      node(lid, '', null, st.leafValues && st.leafValues[lid] !== undefined ? st.leafValues[lid] : null);
+    }
   }
 }
 
-// ============ 控制 ============
-const sayEl = document.getElementById('say');
-const alphaEl = document.getElementById('alpha');
-const betaEl = document.getElementById('beta');
-const counterEl = document.getElementById('counter');
-const orderBtn = document.getElementById('order');
+// ============ 四、播放 ============
+const STEPS = buildSteps();
+const leafValues = {};
+for(const s of STEPS) if(s.type === 'leaf') leafValues[s.node] = s.value;
 
+let idx = 0;
 function show(i){
-  idx = Math.max(0, Math.min(steps.length-1, i));
-  const st = steps[idx];
-  render(st);
-  sayEl.innerHTML = st.say;
-  alphaEl.textContent = st.alpha;
-  betaEl.textContent = st.beta;
-  counterEl.textContent = `Leaves evaluated: ${st.evaluated} / 9　step ${idx+1} / ${steps.length}`;
+  idx = Math.max(0, Math.min(STEPS.length-1, i));
+  const st = Object.assign({}, STEPS[idx], {leafValues});
+
+  const visited = new Set();
+  for(let k=0;k<=idx;k++){
+    const s = STEPS[k];
+    if(s.type === 'black') visited.add(s.node);
+    if(s.type === 'leaf') visited.add(s.node);
+  }
+
+  drawBoard(st.board, st.move);
+  drawTree(st, visited);
+
+  alphaEl.textContent = st.alpha <= -INF ? '−∞' : st.alpha;
+  betaEl.textContent = st.beta >= INF ? '+∞' : st.beta;
+  logEl.innerHTML = st.log.length ? st.log.map(x=>`<div>· ${x}</div>`).join('') : '<div>（还没有变化）</div>';
+
+  if(st.move) labelEl.textContent = `inside ${st.node}`;
+  else labelEl.textContent = 'root position (black to move)';
+
+  let say = '';
+  if(st.type === 'root') say = 'Root node, α = −∞: no floor yet. Black has three candidates A, B, C.';
+  else if(st.type === 'black') say = `Black tries this move, entering node <b>${st.node}</b>. White is to move now (and will take the smallest).`;
+  else if(st.type === 'leaf') say = `White answers, reaching a position that <b>really scores ${st.value}</b>.`;
+  else if(st.type === 'beta') say = `White takes the minimum → <b>β drops to ${st.value}</b>.`;
+  else if(st.type === 'cut') say = `This level is worth at most ${st.value}, no better than α (my floor) → <b>prune</b>; the remaining white replies are skipped.`;
+  else if(st.type === 'alpha') say = `Back at the root: <b>α rises to ${st.value}</b>. Any later branch scoring ≤ this is pruned at once.`;
+  else if(st.type === 'done') say = `Done. The root picks the branch matching α.`;
+
+  sayEl.innerHTML = say;
+  counterEl.textContent = `step ${idx+1} / ${STEPS.length}`;
 }
 
-function rebuild(){
-  steps = buildSteps(order);
-  idx = 0;
-  show(0);
-}
+document.getElementById('p3next').onclick = ()=>{ if(idx<STEPS.length-1){ idx++; show(idx); } };
+document.getElementById('p3reset').onclick = ()=>{ idx=0; show(0); };
 
-document.getElementById('next').onclick = ()=> { if(idx<steps.length-1){ idx++; show(idx); } };
-document.getElementById('prev').onclick = ()=> { if(idx>0){ idx--; show(idx); } };
-document.getElementById('reset').onclick = ()=> { idx = 0; show(0); };
-orderBtn.onclick = ()=>{
-  order = order === 'good' ? 'bad' : 'good';
-  orderBtn.textContent = order === 'good' ? 'Order: good (cheap cuts first)' : 'Order: bad (expensive first)';
-  orderBtn.className = order === 'bad' ? 'on' : '';
-  rebuild();
-};
-
-rebuild();
+show(0);
 </script>
 </body>
 </html>

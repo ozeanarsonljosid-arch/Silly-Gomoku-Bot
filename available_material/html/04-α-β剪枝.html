@@ -25,6 +25,10 @@
   table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
   th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .three{display:grid;grid-template-columns:260px 1fr 210px;gap:14px}
+  @media (max-width:960px){ .three{grid-template-columns:1fr} }
+  .row2{display:flex;justify-content:space-between;align-items:center;
+        border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-top:6px;font-size:13px}
   @media (max-width:860px){ .two{grid-template-columns:1fr} }
 
   .demo{display:grid;grid-template-columns:1fr 340px;gap:16px}
@@ -108,27 +112,33 @@
 
   <!-- 3. 演示 -->
   <section class="card">
-    <h2>三、看着它一步步剪</h2>
-    <p class="hint">根是 MAX（轮到你），下面三个 MIN（对手），每个 MIN 下面三片叶子（局面分）。</p>
-    <div class="demo">
-      <div><svg id="tree" viewBox="0 0 560 300"></svg></div>
+    <h2>三、看着它一步步剪（这次是真棋盘）</h2>
+    <p>左：<b>当前节点的盘面</b>。中：<b>搜索树</b>（每个节点标着它当时的 α、β）。右：<b>α/β 的变化</b>。</p>
+    <p class="hint">叶子上的分数是用这套窗口估值真算出来的，不是编的。</p>
+
+    <div class="three">
       <div>
-        <div class="bounds">
-          <div class="bound"><b>α 我的保底</b><span id="alpha">−∞</span></div>
-          <div class="bound"><b>β 上限</b><span id="beta">+∞</span></div>
-        </div>
-        <div class="say" id="say"></div>
-        <div class="ctl">
-          <button id="prev">上一步</button>
-          <button id="next" class="primary">下一步</button>
-          <button id="reset">重来</button>
-        </div>
-        <div class="ctl">
-          <button id="order">顺序：好的（先试容易剪的）</button>
-        </div>
-        <div class="hint" id="counter"></div>
+        <div class="hint" id="p3boardLabel">根局面（轮到黑）</div>
+        <svg id="p3board" viewBox="0 0 300 300"></svg>
+      </div>
+      <div>
+        <svg id="p3tree" viewBox="0 0 380 260"></svg>
+      </div>
+      <div>
+        <div class="hint">这一层的窗口</div>
+        <div class="row2"><span>α 我的保底</span><b id="p3alpha">−∞</b></div>
+        <div class="row2"><span>β 上限</span><b id="p3beta">+∞</b></div>
+        <div class="hint" style="margin-top:10px">变化记录</div>
+        <div id="p3log" style="font-size:12px;color:var(--muted);min-height:80px"></div>
       </div>
     </div>
+
+    <div class="ctl">
+      <button id="p3next" class="primary">下一步</button>
+      <button id="p3reset">重来</button>
+    </div>
+    <div class="say" id="p3say">按「下一步」。</div>
+    <p class="hint" id="p3counter"></p>
   </section>
 
   <!-- 4. 顺序实验 -->
@@ -222,157 +232,249 @@
 </div>
 
 <script>
-// ============ 树的定义 ============
-const TREES = {
-  good: { A:[5,6,4], B:[3,9,8], C:[2,7,6] },
-  bad:  { A:[5,6,4], B:[9,8,3], C:[2,7,6] }
-};
+// ============ 一、盘面与估值 ============
+const SIZE = 7, EMPTY = 0, BLACK = 1, WHITE = 2;
+const BASE = [
+  {r:3,c:3,p:BLACK},{r:3,c:4,p:BLACK},{r:3,c:5,p:BLACK},
+  {r:3,c:2,p:WHITE},{r:3,c:6,p:WHITE},{r:2,c:4,p:WHITE},{r:4,c:4,p:WHITE},
+];
+const BLACK_MOVES = [
+  {id:'A', r:2, c:3, label:'A'},
+  {id:'B', r:4, c:3, label:'B'},
+  {id:'C', r:1, c:3, label:'C'},
+];
+const WHITE_REPLIES = [
+  {id:'1', r:1, c:2},
+  {id:'2', r:5, c:2},
+];
+const WEIGHT = [0, 1, 10, 200, 20000, 1000000];
+const INF = 1e9;
 
-const POS = { root:{x:280,y:34,r:17} };
-["A","B","C"].forEach((k,i)=>{
-  POS[k] = {x: 90 + i*190, y: 132, r:16};
-  [0,1,2].forEach(j=>{
-    POS[k+":"+j] = {x: 90 + i*190 + (j-1)*42, y: 236, r:11};
-  });
-});
+function makeBoard(stones){
+  const b = [];
+  for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(EMPTY));
+  for(const s of stones) b[s.r][s.c] = s.p;
+  return b;
+}
 
-const svg = document.getElementById('tree');
+// 5 格窗口：和 Python 里那 572 个窗口同一个思路，只是棋盘小一号
+function windows(){
+  const out = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r,c+i]); out.push(cells);
+  }
+  for(let c=0;c<SIZE;c++) for(let r=0;r<=SIZE-5;r++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c+i]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=4;c<SIZE;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c-i]); out.push(cells);
+  }
+  return out;
+}
+const WINDOWS = windows();
+
+function scoreFor(b, p){
+  const opp = p === BLACK ? WHITE : BLACK;
+  let total = 0;
+  for(const cells of WINDOWS){
+    let mine = 0, theirs = 0;
+    for(const [r,c] of cells){
+      if(b[r][c] === p) mine++;
+      else if(b[r][c] === opp) theirs++;
+    }
+    if(theirs > 0) continue;
+    total += WEIGHT[mine];
+  }
+  return total;
+}
+function evaluate(b){ return scoreFor(b, BLACK) - scoreFor(b, WHITE); }
+
+// ============ 二、走一遍（minimax + αβ，根是 MAX） ============
+function buildSteps(){
+  const board = makeBoard(BASE);
+  const steps = [];
+  const log = [];
+  let alpha = -INF;
+
+  const snap = () => board.map(r => r.slice());
+  let curBeta = INF;
+  const emit = ev => steps.push(Object.assign({board: snap(), alpha, beta: curBeta, log: log.slice()}, ev));
+
+  emit({type:'root', node:'root', beta: INF});
+
+  for(const m of BLACK_MOVES){
+    board[m.r][m.c] = BLACK;
+    curBeta = INF;
+    emit({type:'black', node:m.id, move:m});
+
+    let best = INF, beta = INF;
+    for(const w of WHITE_REPLIES){
+      board[w.r][w.c] = WHITE;
+      const v = evaluate(board);
+      emit({type:'leaf', node: m.id + w.id, move:w, value:v, beta});
+      board[w.r][w.c] = EMPTY;
+
+      if(v < best){
+        best = v;
+        beta = v;
+        curBeta = beta;
+        log.push(`β 降到 ${v}`);
+        emit({type:'beta', node:m.id, value:beta});
+      }
+      if(best <= alpha){
+        emit({type:'cut', node:m.id, value:best});
+        break;
+      }
+    }
+    board[m.r][m.c] = EMPTY;
+
+    if(best > alpha){
+      alpha = best;
+      log.push(`α 升到 ${best}`);
+      curBeta = INF;            // 回到根，β 重新是 +∞
+      emit({type:'alpha', node:'root', value:alpha});
+    }
+  }
+  curBeta = INF;
+  emit({type:'done', node:null});
+  return steps;
+}
+
+// ============ 三、画 ============
 const NS = 'http://www.w3.org/2000/svg';
-function el(name, attrs, text){
+function mk(name, attrs, text){
   const n = document.createElementNS(NS, name);
   for(const k in attrs) n.setAttribute(k, attrs[k]);
   if(text !== undefined) n.textContent = text;
   return n;
 }
 
-// ============ 生成剧本 ============
-let steps = [], idx = 0, order = 'good';
+const bsvg = document.getElementById('p3board');
+const tsvg = document.getElementById('p3tree');
+const alphaEl = document.getElementById('p3alpha');
+const betaEl = document.getElementById('p3beta');
+const logEl = document.getElementById('p3log');
+const sayEl = document.getElementById('p3say');
+const labelEl = document.getElementById('p3boardLabel');
+const counterEl = document.getElementById('p3counter');
 
-function buildSteps(orderKey){
-  const leaves = TREES[orderKey];
-  const out = [];
-  const state = { active:null, alpha:'−∞', beta:'+∞', vals:{}, pruned:[], evaluated:0 };
-  const snap = (extra)=> Object.assign({}, state, { vals:Object.assign({},state.vals),
-                                                    pruned:state.pruned.slice() }, extra);
+const POS = {root:{x:190,y:28,r:17}};
+BLACK_MOVES.forEach((m,i)=>{ POS[m.id] = {x: 70 + i*120, y: 105, r:15}; });
+BLACK_MOVES.forEach((m,i)=>{
+  WHITE_REPLIES.forEach((w,j)=>{
+    POS[m.id + w.id] = {x: 70 + i*120 + (j===0 ? -32 : 32), y: 195, r:11};
+  });
+});
 
-  out.push(snap({ say:'开始。α = −∞（还没有保底），β = +∞（对手还没设限）。', active:'root' }));
-
-  let alpha = -Infinity;
-  const mins = {};
-
-  for(const k of ['A','B','C']){
-    const vals = leaves[k];
-    let best = Infinity, cut = false;
-    state.active = k;
-    out.push(snap({ say:`进入 ${k} 子树（MIN 层，对手会挑<b>最小</b>的）。当前 β = ${alpha===-Infinity?'+∞':alpha}。` }));
-
-    for(let j=0;j<vals.length;j++){
-      state.active = k+':'+j;
-      state.evaluated++;
-      best = Math.min(best, vals[j]);
-      out.push(snap({ say:`看叶子 <b>${vals[j]}</b>。${k} 目前取最小 = <b>${best}</b>。` }));
-
-      if(best <= alpha){
-        cut = true;
-        const rest = [];
-        for(let t=j+1;t<vals.length;t++) rest.push(k+':'+t);
-        state.pruned = state.pruned.concat(rest);
-        out.push(snap({ say:`<b>剪枝！</b> ${best} ≤ 我的保底 ${alpha}。对手一定会选这条，` +
-                             `所以 ${k} 剩下的 ${rest.length} 片叶子<b>不用看了</b>。`, active:k }));
-        break;
-      }
-    }
-    mins[k] = best;
-    state.vals[k] = best;
-    out.push(snap({ say:`${k} 的结论：<b>${best}</b>${cut?'（上界，已被剪枝）':''}。` , active:k}));
-
-    if(best > alpha){
-      alpha = best;
-      state.alpha = alpha;
-      out.push(snap({ say:`我的保底抬高到 <b>α = ${alpha}</b>。之后任何分支只要 ≤ ${alpha}，直接剪。` }));
-    }
+function drawBoard(stones, cell){
+  const GAP = 38, PAD = 26;
+  const px = i => PAD + i*GAP;
+  bsvg.innerHTML = '';
+  for(let i=0;i<SIZE;i++){
+    bsvg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(SIZE-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    bsvg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(SIZE-1),stroke:'#dcd4c6','stroke-width':1}));
   }
-
-  state.vals.root = Math.max(...['A','B','C'].map(k=>mins[k]));
-  state.active = 'root';
-  out.push(snap({ say:`比完了。根取 A/B/C 里最大的 → <b>${state.vals.root}</b>。` +
-                       `评估了 ${state.evaluated} 片叶子（共 9 片）。` }));
-  return out;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(stones[r][c] === EMPTY) continue;
+    bsvg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:14,
+      fill: stones[r][c]===BLACK ? '#2f2a24' : '#fdfcf8', stroke:'#8b8375','stroke-width':1.2}));
+  }
+  if(cell){
+    bsvg.appendChild(mk('circle',{cx:px(cell.c),cy:px(cell.r),r:18,
+      fill:'none', stroke:'#c08a2e','stroke-width':2.2}));
+  }
 }
 
-// ============ 渲染 ============
-function render(st){
-  svg.innerHTML = '';
-  const pruned = new Set(st.pruned);
-
-  // 边
-  for(const k of ['A','B','C']){
-    svg.appendChild(el('line',{x1:POS.root.x,y1:POS.root.y+POS.root.r,
-      x2:POS[k].x,y2:POS[k].y-POS[k].r, class:'edge'}));
-    for(let j=0;j<3;j++){
-      const id = k+':'+j;
-      svg.appendChild(el('line',{x1:POS[k].x,y1:POS[k].y+POS[k].r,
-        x2:POS[id].x,y2:POS[id].y-POS[id].r,
-        class:'edge' + (pruned.has(id)?' pruned':'')}));
-      if(pruned.has(id)){
-        const mid = {x:(POS[k].x+POS[id].x)/2, y:(POS[k].y+POS[id].y)/2};
-        svg.appendChild(el('text',{x:mid.x,y:mid.y-2,class:'cut'},'✂'));
+function drawTree(st, visited){
+  tsvg.innerHTML = '';
+  for(const m of BLACK_MOVES){
+    const a = POS.root, b = POS[m.id];
+    tsvg.appendChild(mk('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,stroke:'#c9c1b2','stroke-width':1.5}));
+    for(const w of WHITE_REPLIES){
+      const id = m.id + w.id, c = POS[id];
+      const dead = st.type === 'cut' && st.node === m.id && !visited.has(id);
+      tsvg.appendChild(mk('line',{x1:b.x,y1:b.y+b.r,x2:c.x,y2:c.y-c.r,
+        stroke: dead ? '#dddddd' : '#c9c1b2', 'stroke-width':1.2,
+        'stroke-dasharray': dead ? '3 3' : 'none'}));
+      if(dead){
+        tsvg.appendChild(mk('text',{x:(b.x+c.x)/2,y:(b.y+c.y)/2-2,'text-anchor':'middle',
+          'font-size':13,fill:'#b3261e'}, '✂'));
       }
     }
   }
-
-  // 节点
-  const node = (id, cls, label, value)=>{
+  const node = (id, label, cls, sub) => {
     const p = POS[id];
-    const g = el('g',{class:'n '+cls+(pruned.has(id)?' pruned':'')+(st.active===id?' active':'')});
-    g.appendChild(el('circle',{cx:p.x,cy:p.y,r:p.r}));
-    if(label) g.appendChild(el('text',{x:p.x,y:p.y},label));
-    if(value!==undefined) g.appendChild(el('text',{x:p.x,y:p.y+p.r+13,class:'val'},value));
-    svg.appendChild(g);
+    const active = st.node === id;
+    const g = mk('g',{});
+    g.appendChild(mk('circle',{cx:p.x,cy:p.y,r:p.r,fill:'#fff',
+      stroke: active ? '#c08a2e' : (visited.has(id) ? '#1f5c4d' : '#d8d0c2'),
+      'stroke-width': active ? 3.6 : 1.6}));
+    g.appendChild(mk('text',{x:p.x,y:p.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':12}, label));
+    if(sub !== null && sub !== undefined){
+      g.appendChild(mk('text',{x:p.x,y:p.y+p.r+13,'text-anchor':'middle','font-size':10,fill:'#7a7166'}, String(sub)));
+    }
+    tsvg.appendChild(g);
   };
 
-  const leaves = TREES[order];
-  node('root','max','根', st.vals.root);
-  for(const k of ['A','B','C']){
-    node(k,'min',k, st.vals[k]);
-    for(let j=0;j<3;j++) node(k+':'+j,'leaf','', String(leaves[k][j]));
+  node('root','根', null, isFinite(st.alpha) ? 'α='+st.alpha : null);
+  for(const m of BLACK_MOVES){
+    const id = m.id;
+    node(id, m.label, null, visited.has(id) ? (st.beta !== undefined && st.node===id ? 'β='+ (isFinite(st.beta)?st.beta:'∞') : null) : null);
+    for(const w of WHITE_REPLIES){
+      const lid = m.id + w.id;
+      if(!visited.has(lid) && !(st.type==='leaf' && st.node===lid)) continue;
+      node(lid, '', null, st.leafValues && st.leafValues[lid] !== undefined ? st.leafValues[lid] : null);
+    }
   }
 }
 
-// ============ 控制 ============
-const sayEl = document.getElementById('say');
-const alphaEl = document.getElementById('alpha');
-const betaEl = document.getElementById('beta');
-const counterEl = document.getElementById('counter');
-const orderBtn = document.getElementById('order');
+// ============ 四、播放 ============
+const STEPS = buildSteps();
+const leafValues = {};
+for(const s of STEPS) if(s.type === 'leaf') leafValues[s.node] = s.value;
 
+let idx = 0;
 function show(i){
-  idx = Math.max(0, Math.min(steps.length-1, i));
-  const st = steps[idx];
-  render(st);
-  sayEl.innerHTML = st.say;
-  alphaEl.textContent = st.alpha;
-  betaEl.textContent = st.beta;
-  counterEl.textContent = `已评估叶子：${st.evaluated} / 9　步 ${idx+1} / ${steps.length}`;
+  idx = Math.max(0, Math.min(STEPS.length-1, i));
+  const st = Object.assign({}, STEPS[idx], {leafValues});
+
+  const visited = new Set();
+  for(let k=0;k<=idx;k++){
+    const s = STEPS[k];
+    if(s.type === 'black') visited.add(s.node);
+    if(s.type === 'leaf') visited.add(s.node);
+  }
+
+  drawBoard(st.board, st.move);
+  drawTree(st, visited);
+
+  alphaEl.textContent = st.alpha <= -INF ? '−∞' : st.alpha;
+  betaEl.textContent = st.beta >= INF ? '+∞' : st.beta;
+  logEl.innerHTML = st.log.length ? st.log.map(x=>`<div>· ${x}</div>`).join('') : '<div>（还没有变化）</div>';
+
+  if(st.move) labelEl.textContent = `走在 ${st.node} 上`;
+  else labelEl.textContent = '根局面（轮到黑）';
+
+  let say = '';
+  if(st.type === 'root') say = '根节点，α = −∞：还没有保底。黑棋有三个候选 A、B、C。';
+  else if(st.type === 'black') say = `试黑棋这一手，进入 <b>${st.node}</b> 节点。现在轮到白棋（他会挑最小的）。`;
+  else if(st.type === 'leaf') say = `白棋应这一手，得到一个局面，<b>真算出来是 ${st.value} 分</b>。`;
+  else if(st.type === 'beta') say = `白棋取最小 → <b>β 降到 ${st.value}</b>。`;
+  else if(st.type === 'cut') say = `这一层最好只有 ${st.value}，已经不高于 α（我的保底）→ <b>剪枝</b>，剩下的白棋走法不看了。`;
+  else if(st.type === 'alpha') say = `回到根：<b>α 升到 ${st.value}</b>。后面任何一支只要 ≤ 这个数，直接剪。`;
+  else if(st.type === 'done') say = `走完。根选中的是 α 对应的那一支。`;
+
+  sayEl.innerHTML = say;
+  counterEl.textContent = `第 ${idx+1} / ${STEPS.length} 步`;
 }
 
-function rebuild(){
-  steps = buildSteps(order);
-  idx = 0;
-  show(0);
-}
+document.getElementById('p3next').onclick = ()=>{ if(idx<STEPS.length-1){ idx++; show(idx); } };
+document.getElementById('p3reset').onclick = ()=>{ idx=0; show(0); };
 
-document.getElementById('next').onclick = ()=> { if(idx<steps.length-1){ idx++; show(idx); } };
-document.getElementById('prev').onclick = ()=> { if(idx>0){ idx--; show(idx); } };
-document.getElementById('reset').onclick = ()=> { idx = 0; show(0); };
-orderBtn.onclick = ()=>{
-  order = order === 'good' ? 'bad' : 'good';
-  orderBtn.textContent = order === 'good' ? '顺序：好的（先试容易剪的）' : '顺序：坏的（难剪的先试）';
-  orderBtn.className = order === 'bad' ? 'on' : '';
-  rebuild();
-};
-
-rebuild();
+show(0);
 </script>
 </body>
 </html>

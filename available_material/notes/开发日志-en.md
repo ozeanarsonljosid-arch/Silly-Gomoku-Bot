@@ -10,6 +10,14 @@
 
 ---
 
+### Step 35 · Alpha-beta section 3 rebuilt with a real board and an alpha/beta panel
+
+- **Request**: “make the alpha-beta demo board-based too, with alpha/beta changes on the right”.
+- **Change**: three columns — **7x7 board | search tree (each node carrying its own α/β) | α/β panel plus a change log**.
+- **Key point**: leaf scores are **really computed** with the same window evaluation on 7x7 (60 windows). Measured: A1=3, A2=21, B1=21, B2=3, C1=−7, so α=3 and both B and C are pruned after five leaves.
+- **Two display bugs fixed**: β was not carried through (always showed +∞), and −10⁹ was displayed as −1000000000 instead of −∞.
+- **Verify**: `node scripts/check_demos.mjs` passes 14 pages; both languages run 17 steps ending at α=3, β=+∞.
+
 ### Step 34 · New page: bounds and hashing (07)
 
 - **Context**: the user still did not see why pruning gives a wrong number, asked for a dedicated section, plus “how did we fix it” and “how is the hash implemented”.

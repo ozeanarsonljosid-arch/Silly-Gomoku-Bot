@@ -46,7 +46,7 @@ otes/ alike).
 
 ### `html/04-α-β剪枝.html`
 
-**The whole pruning story.** Eight sections: a job-hunting analogy → definitions of α and β → an interactive 16-step demo → the ordering experiment → the three lines of code → the numbers → three misconceptions → two questions.
+**The whole pruning story.** Eight sections: a job-hunting analogy → definitions of α and β → a **17-step demo on a real board** (board left, search tree middle, α/β panel right) → the ordering experiment → the three lines of code → the numbers → three misconceptions → two questions.
 
 - α and β are shown live at every step, so you can see when and why they move
 - An "order" button: **good order evaluates 5 leaves, bad order 7, and both answer 4**
