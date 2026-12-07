@@ -82,9 +82,37 @@ function drawStones(board) {
   }
 }
 
+// 最后一手落在哪 —— 用它画个圈，不然眼睛找不到电脑刚下在哪
+let lastMove = null;
+
+function drawLastMove() {
+  if (!lastMove) return;
+  const { row, col } = lastMove;
+  ctx.beginPath();
+  ctx.arc(geo.linePos(col), geo.linePos(row), CELL * 0.56, 0, Math.PI * 2);
+  ctx.strokeStyle = "#c0392b";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // 四个小角，进一步指出位置
+  const r = CELL * 0.56;
+  const cx = geo.linePos(col);
+  const cy = geo.linePos(row);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#c0392b";
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * r, cy + dy * (r - 6));
+    ctx.lineTo(cx + dx * r, cy + dy * r);
+    ctx.lineTo(cx + dx * (r - 6), cy + dy * r);
+    ctx.stroke();
+  }
+}
+
 function render() {
   drawGrid();
   if (state) drawStones(state.board);
+  drawLastMove();
 }
 
 const OFFLINE = "连不上后端：8000 那个窗口开了吗？";
@@ -130,7 +158,9 @@ async function aiMove() {
     return;
   }
   const { row, col } = data.last_move;
-  statusEl.textContent = `电脑下了 (${row}, ${col})，轮到你了`;
+  lastMove = { row, col };
+  render();
+  statusEl.textContent = `电脑下了 (${row}, ${col})，轮到你了（红圈是它刚下的）`;
 }
 
 async function sendMove(row, col) {
@@ -154,6 +184,7 @@ async function sendMove(row, col) {
     return;
   }
 
+  lastMove = { row, col };
   state = data.state;
   render();
   if (state.status !== "playing") {
@@ -190,6 +221,7 @@ canvas.addEventListener("click", (event) => {
 async function startGame() {
   gameId = myColor === 1 ? "demo" : "demo-white";
   state = null;
+  lastMove = null;
   render();
   statusEl.textContent = "正在读取棋局…";
   statusEl.style.color = "";
