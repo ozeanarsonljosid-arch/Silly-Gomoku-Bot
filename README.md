@@ -112,6 +112,7 @@ python src\gomoku_dp\server.py
 ```powershell
 python -m pytest -q        # 后端：规则、接口
 node --test tests/js       # 前端：坐标换算等纯函数
+node scripts/check_demos.mjs   # 演示页：假 DOM 跑一遍，确认不是白屏
 ```
 
 接口约定（唯一真源）：[docs/api/openapi.yaml](docs/api/openapi.yaml)

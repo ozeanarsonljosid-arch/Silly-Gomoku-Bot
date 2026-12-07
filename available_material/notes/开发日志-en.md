@@ -12,6 +12,14 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Step 19 · Fixing a blank page, adding a smoke check
+
+- **Symptom**: the new pruning page opened with **the left half completely blank**; the narration and α/β on the right worked.
+- **Cause**: while removing duplicated code I deleted `render(st)` from `show()` along with it — nothing threw, the tree was simply never drawn.
+- **Fix**: restored the call in both language versions.
+- **New guard**: `scripts/check_demos.mjs` runs every demo's script under a stub DOM and prints how many elements each page builds. All 8 pages pass; page 04 builds 25 elements (12 edges + 13 nodes) plus ✂ marks when pruning.
+- **Lesson**: **no test framework watches these pages, and "no exception" is not "something was drawn"**. Only running the script and counting elements catches this class of silent failure.
+
 ### Step 18 · A dedicated alpha-beta page (zh + en)
 
 - **Request**: "write an html that explains pruning in detail", with an `-en` edition.

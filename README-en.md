@@ -115,6 +115,7 @@ Open <http://127.0.0.1:8000/health> → `{"ok": true, ...}`.
 ```powershell
 python -m pytest -q        # backend: rules and API
 node --test tests/js       # frontend: pure functions such as coordinate mapping
+node scripts/check_demos.mjs   # demos: run each page under a stub DOM, catch blank screens
 ```
 
 API contract (single source of truth): [docs/api/openapi.yaml](docs/api/openapi.yaml)
