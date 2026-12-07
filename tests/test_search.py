@@ -83,3 +83,35 @@ def test_blocks_an_open_three():
 
     result = Searcher(depth=2).choose(game)
     assert (result["row"], result["col"]) in [(7, 4), (7, 8)]
+
+# ---------- 候选上限的调度 ----------
+
+def test_candidate_limit_shrinks_as_board_fills():
+    from gomoku_dp.game import SIZE
+    from gomoku_dp.search import MAX_CANDIDATES, MIN_CANDIDATES, candidate_limit
+
+    empty_board = [[0] * SIZE for _ in range(SIZE)]
+    assert candidate_limit(empty_board) == MAX_CANDIDATES
+
+    half = [[0] * SIZE for _ in range(SIZE)]
+    for r in range(SIZE):
+        for c in range(SIZE):
+            if (r + c) % 2 == 0:
+                half[r][c] = 1
+    assert MIN_CANDIDATES <= candidate_limit(half) <= MAX_CANDIDATES
+
+    full_ish = [[1] * SIZE for _ in range(SIZE)]
+    for r in range(4):
+        for c in range(SIZE):
+            full_ish[r][c] = 0
+    assert candidate_limit(full_ish) == MIN_CANDIDATES
+
+
+def test_candidates_respect_the_limit():
+    from gomoku_dp.search import candidates
+
+    game = blank()
+    for rc in [(7, 7), (8, 8), (6, 7), (9, 9)]:
+        game.play(*rc)
+    assert len(candidates(game.board, limit=5)) <= 5
+    assert len(candidates(game.board)) <= 24

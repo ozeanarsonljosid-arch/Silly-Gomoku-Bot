@@ -15,10 +15,28 @@ WIN_SCORE = 1_000_000  # 已经连五
 INF = 10**9
 
 CANDIDATE_RADIUS = 1  # 只看已有棋子周围 1 格
-MAX_CANDIDATES = 24   # 每层最多考虑多少个点（多了太慢）
+MAX_CANDIDATES = 24   # 开局的候选上限（空位多的时候）
+MIN_CANDIDATES = 8    # 残局的候选下限（空位少的时候）
 
 
-def candidates(board: list[list[int]]) -> list[tuple[int, int]]:
+def candidate_limit(board: list[list[int]]) -> int:
+    """随局面收紧的候选上限：空位越少，候选越少。
+
+    为什么可以收紧：棋盘越满，能下的点本来就少，而且此时"精确"更重要——
+    把预算留给更深的搜索，而不是摊在大量无意义的点位上。
+
+    为什么用确定性的公式而不是随机：随机会让同一个局面两次给出不同的棋，
+    对拍测试（剪枝 vs 不剪枝）和 bug 复现都会失效。
+    """
+    empty = sum(row.count(EMPTY) for row in board)
+    if empty <= 60:
+        return MIN_CANDIDATES
+    ratio = (empty - 60) / (225 - 60)          # 1.0 → 0.0
+    span = MAX_CANDIDATES - MIN_CANDIDATES
+    return max(MIN_CANDIDATES, min(MAX_CANDIDATES, round(MIN_CANDIDATES + span * ratio)))
+
+
+def candidates(board: list[list[int]], limit: int | None = None) -> list[tuple[int, int]]:
     """候选走法：已有棋子附近的空点，按"离中心近"排序。
 
     空棋盘时只有天元一个候选。
@@ -42,8 +60,10 @@ def candidates(board: list[list[int]]) -> list[tuple[int, int]]:
                     near.add((r, c))
 
     center = SIZE // 2
+    if limit is None:
+        limit = candidate_limit(board)
     ordered = sorted(near, key=lambda rc: (abs(rc[0] - center) + abs(rc[1] - center)))
-    return ordered[:MAX_CANDIDATES]
+    return ordered[:limit]
 
 
 class Searcher:
@@ -91,7 +111,7 @@ class Searcher:
         best_score = -INF
         best_move = None
 
-        for row, col in candidates(game.board):
+        for row, col in candidates(game.board, candidate_limit(game.board)):
             game.play(row, col)                                  # 试着走
             score, _ = self._negamax(game, depth - 1, -beta, -alpha)
             game.undo()                                          # 收回来

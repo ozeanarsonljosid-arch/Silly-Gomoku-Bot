@@ -12,6 +12,14 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Step 20 · Candidate cap tightens as the board fills (option A)
+
+- **What was built**: `candidate_limit(board)`, a **deterministic** cap from empty-cell count: 225 empty → 24 candidates, falling linearly to 60 empty → 8.
+- **Why not random**: a random cap makes the same position yield different moves, killing both the differential test and bug reproduction, and it jitters the response time.
+- **Measured before changing**: over 8 random games the candidate count goes **29 (opening) → 145 (midgame)** — it *grows* with the move count, so tightening discards a larger share late.
+- **Effect**: a 40-move position, flat 24 → schedule 20, nodes **492 → 127**, time **178 → 44 ms** (4×); the chosen move changed (5,5 → 7,5).
+- **Risk**: less precision late. Stage 6 must check win rate; if it drops, raise the floor from 8 to 12–16.
+
 ### Discussion · Should the candidate parameters be randomised? (raised by the user)
 
 - **Idea**: let `CANDIDATE_RADIUS` / `MAX_CANDIDATES` take random values in a range, tightening as the move count grows.
