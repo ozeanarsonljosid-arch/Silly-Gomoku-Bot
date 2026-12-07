@@ -74,10 +74,43 @@ def threat_score_for(board: list[list[int]], player: int) -> int:
     return total
 
 
+def evaluate_with_fours(board: list[list[int]], player: int) -> tuple[int, int, int]:
+    """一次扫描同时算三样：净分、我方"四"的窗口数、对方"四"的窗口数。
+
+    为什么要数"四"：静态分**不知道轮到谁走**。
+    双方都有活四时，谁的"四"分略高，评估就偏向谁——但真正说话的是先手：
+    轮到谁，谁就能立刻成五。
+
+    返回值 (net, my_fours, opp_fours)：
+        my_fours  ≥ 1  → 我方有四点，下一手成五
+        opp_fours ≥ 2  → 对方有活四/双四，堵不完
+    """
+    opponent = WHITE if player == BLACK else BLACK
+    mine = theirs = 0
+    my_fours = opp_fours = 0
+
+    for window in iter_windows(board):
+        has_me = player in window
+        has_opp = opponent in window
+        if has_me and has_opp:
+            continue
+        if has_me:
+            k = window.count(player)
+            mine += THREAT_SCORE[k]
+            if k == 4:
+                my_fours += 1
+        elif has_opp:
+            k = window.count(opponent)
+            theirs += THREAT_SCORE[k]
+            if k == 4:
+                opp_fours += 1
+
+    return mine - theirs, my_fours, opp_fours
+
+
 def evaluate_patterns(board: list[list[int]], player: int) -> int:
     """净分：我方威胁 − 对方威胁。"""
-    opponent = WHITE if player == BLACK else BLACK
-    return threat_score_for(board, player) - threat_score_for(board, opponent)
+    return evaluate_with_fours(board, player)[0]
 
 
 # 兼容旧名字（测试与卡片里用过）

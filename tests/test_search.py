@@ -310,3 +310,39 @@ def test_without_a_budget_it_uses_the_fixed_depth():
     game = blank()
     result = Searcher(depth=2).choose(game)
     assert result["depth"] == 2
+
+# ---------- 对方活四/活三：必须当回事 ----------
+
+def test_blocks_a_corner_open_three_at_depth_three():
+    """角落活三，深度 3 也必须堵（曾经不堵，是真实 bug）。"""
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (2, 3, 4):
+        game.board[2][col] = WHITE
+    for row, col in [(10, 10), (12, 12), (10, 12)]:
+        game.board[row][col] = BLACK
+    game.turn = BLACK
+    game.rebuild_hash()
+
+    result = Searcher(depth=3).choose(game)
+    assert (result["row"], result["col"]) in [(2, 1), (2, 5)]
+
+
+def test_opponent_live_four_is_treated_as_lost():
+    """对方活四、轮到我走：堵不完，必须是"必输"的量级。"""
+    from gomoku_dp.evaluate import WIN_SCORE, evaluate_with_fours
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (5, 6, 7, 8):
+        game.board[7][col] = BLACK
+    game.turn = WHITE
+    game.rebuild_hash()
+
+    _, my_fours, opp_fours = evaluate_with_fours(game.board, WHITE)
+    assert my_fours == 0
+    assert opp_fours >= 2
+
+    result = Searcher(depth=2).choose(game)
+    assert result["score"] <= -WIN_SCORE / 2

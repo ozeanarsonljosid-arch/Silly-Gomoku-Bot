@@ -8,7 +8,7 @@
 搜索的作用就是"多往前看几步"，把评估函数的短视补掉一部分。
 """
 
-from gomoku_dp.evaluate import evaluate_patterns
+from gomoku_dp.evaluate import evaluate_patterns, evaluate_with_fours
 import time
 
 from gomoku_dp.endgame import LOSS as EG_LOSS
@@ -361,7 +361,13 @@ class Searcher:
                     # 精确值：必胜 +WIN_SCORE，必败 −WIN_SCORE，和棋 0
                     return WIN_SCORE * exact["result"], None
 
-            value = evaluate_patterns(game.board, game.turn)
+            value, my_fours, opp_fours = evaluate_with_fours(game.board, game.turn)
+            # 静态分不分先后手，这里补上：谁有四，谁说话
+            if my_fours >= 1:
+                return WIN_SCORE, None          # 我下一手就成五
+            if opp_fours >= 2:
+                return -WIN_SCORE, None         # 对方活四/双四，堵不完
+
             if self.use_tt:
                 self.tt[(game.hash, 0)] = (value, None)
             return value, None
