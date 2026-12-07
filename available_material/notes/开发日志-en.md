@@ -12,6 +12,13 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Step 16 · English editions across the repo
+
+- **What was built**: `-en` editions of the README, the material index, the principle card, this log, and all three HTML demos. Code comments stay Chinese, as agreed.
+- **Method**: the HTML pages were not rewritten; only the visible strings were replaced, so the two versions stay diffable and one edit cannot silently drift.
+- **Verified**: `node --check` passes on all three English pages; `buildDemo()` in 02 still returns 20 events, picks (7,7), score 200; a scan for leftover Chinese reports **0 lines** outside comments.
+- **Trap**: replacements must match **whole strings**. Short words like `分` or `暂停` would corrupt unrelated sentences if replaced alone.
+
 ### Step 15 · Rebuilding the evaluation page as a lesson
 
 - **Feedback**: the previous version was a tool, not a lesson — no easy-to-hard path, no exercise.
