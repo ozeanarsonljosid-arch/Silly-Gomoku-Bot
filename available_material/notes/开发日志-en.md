@@ -20,6 +20,7 @@
 - **Tests**: +4 (open four scores 2, rush four 1, five 2, engine prefers making an open four) — **64 passed**.
 - **Effect**: a 20-move position 113 nodes / 52 ms; the top candidates now show the killing-point tier.
 - **Still open**: `find_fatal` scans the whole board (0.36 ms per call); locality ("a fatal point is within 4 cells of the last move") would cut it to ~32 cells, a 7× win.
+- **Follow-up**: `created_wins` was full of magic numbers (5/4/2); replaced with `WIN_LEN`, `RUN_NEEDING_ONE`, `UNBLOCKABLE` and split out `_is_empty` / `_open_ends`. A test now pins "open four = 2, rush four = 1".
 
 ### Discussion · candidate = a·f(step) + b·g(numb) + c ? (raised by the user)
 

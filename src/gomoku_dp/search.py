@@ -9,7 +9,7 @@
 """
 
 from gomoku_dp.evaluate import evaluate_patterns
-from gomoku_dp.game import BLACK, EMPTY, SIZE, WHITE
+from gomoku_dp.game import BLACK, EMPTY, SIZE, WHITE, WIN_LEN
 
 WIN_SCORE = 1_000_000  # 已经连五
 INF = 10**9
@@ -38,6 +38,11 @@ def candidate_limit(board: list[list[int]]) -> int:
 
 # 一个点上"能连成几子 / 能堵掉对方几子"值多少分（用于给候选排序）
 MOVE_WEIGHT = (0, 1, 10, 100, 10_000, 1_000_000)
+
+# 差一子就成五：五子棋里"四"就是这么定义的
+RUN_NEEDING_ONE = WIN_LEN - 1
+# 两个杀点就"堵不完"了，再多也是赢，排序时不必区分
+UNBLOCKABLE = 2
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
 
 
@@ -75,32 +80,56 @@ def _would_win(board: list[list[int]], row: int, col: int, player: int) -> bool:
     return False
 
 
+def _is_empty(board: list[list[int]], row: int, col: int) -> bool:
+    """棋盘内、且这一格是空的。"""
+    return 0 <= row < SIZE and 0 <= col < SIZE and board[row][col] == EMPTY
+
+
+def _open_ends(
+    board: list[list[int]],
+    row: int,
+    col: int,
+    drow: int,
+    dcol: int,
+    left: int,
+    right: int,
+) -> int:
+    """一条刚连成的四，两端各再往外一格是不是空的。返回 0 / 1 / 2。
+
+    两边都空 = 活四（两个成五点）；一边空 = 冲四（一个成五点）。
+    """
+    ends = 0
+    if _is_empty(board, row - (left + 1) * drow, col - (left + 1) * dcol):
+        ends += 1
+    if _is_empty(board, row + (right + 1) * drow, col + (right + 1) * dcol):
+        ends += 1
+    return ends
+
+
 def created_wins(board: list[list[int]], row: int, col: int, player: int) -> int:
     """假设 player 落在 (row, col)，这一手能造出几个"成五点"。
 
-    这是"排序"用的，比数棋型名更本质：
-        连成 5   → 直接赢，记 2（最高档）
-        连成 4   → 两头各空则 2 个（活四），一头空则 1 个（冲四）
-        连成 3 或更少 → 0 个（只是威胁，不是杀点）
+    只有三档：
+        UNBLOCKABLE(2) —— 成五，或者造出活四（两端都能成五）
+        1              —— 造出冲四（只有一端能成五）
+        0              —— 其他
+
+    为什么 2 就够：对手一次只能堵一个点，两个杀点就等于赢了。
     """
-    total = 0
+    kill_points = 0
+
     for drow, dcol in DIRECTIONS:
         left = _run(board, row, col, -drow, -dcol, player)
         right = _run(board, row, col, drow, dcol, player)
-        span = 1 + left + right
+        run_length = 1 + left + right          # 加上我自己这一子
 
-        if span >= 5:
-            return 2
-        if span == 4:
-            ends = 0
-            lr, lc = row - (left + 1) * drow, col - (left + 1) * dcol
-            if 0 <= lr < SIZE and 0 <= lc < SIZE and board[lr][lc] == EMPTY:
-                ends += 1
-            rr, rc = row + (right + 1) * drow, col + (right + 1) * dcol
-            if 0 <= rr < SIZE and 0 <= rc < SIZE and board[rr][rc] == EMPTY:
-                ends += 1
-            total += ends
-    return min(total, 2)
+        if run_length >= WIN_LEN:
+            return UNBLOCKABLE
+
+        if run_length == RUN_NEEDING_ONE:
+            kill_points += _open_ends(board, row, col, drow, dcol, left, right)
+
+    return min(kill_points, UNBLOCKABLE)
 
 
 def find_fatal(board: list[list[int]], player: int) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
