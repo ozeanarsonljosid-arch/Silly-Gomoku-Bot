@@ -22,7 +22,7 @@ otes/ alike).
 **How the endgame is solved.** Four sections: the question → an interactive 66-step walk → the three rules → why it takes milliseconds.
 
 - **No masks**: only "who played which cell" and "the verdict at this level"
-- Five empty cells, 23 positions, black wins, and the only winning move is cell 2
+- A **genuinely packed 7×7** (44 real stones + 5 empty cells); black wins after visiting 19 positions
 - The move strip reads like `B2 → W5 → …`, so the current line is obvious
 
 ### `html/04-α-β剪枝.html`

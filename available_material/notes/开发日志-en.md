@@ -17,6 +17,7 @@
 - **Fix**: state became a **move strip** (`B2 → W5 → …`) so the current line is instantly visible, plus one-line verdicts in large type; steps dropped from **117 to 66**.
 - **Unchanged**: the algorithm, the position and the answer (black wins, 23 positions, only cell 2 works); both languages rebuilt.
 - **Lesson**: **a machine-facing representation (a bitmask) is not a human-facing one.** A teaching UI must speak the language of the game.
+- **Second fix (user's catch)**: the page claimed "only five empty cells" while most of the board was blank; greying the rest then erased **colour**, which is exactly what decides whether a move makes five. Final version is a **genuinely packed 7×7** (44 real stones + 5 holes), verified independently: black wins, 19 positions, 64 steps.
 
 ### Step 23 · Exact endgame solver (endgame.py)
 
