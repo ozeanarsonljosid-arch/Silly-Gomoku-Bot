@@ -9,7 +9,6 @@
 """
 
 from gomoku_dp.evaluate import evaluate_patterns, evaluate_with_fours
-from gomoku_dp.threats import find_forced_win
 import time
 
 from gomoku_dp.endgame import LOSS as EG_LOSS
@@ -275,18 +274,6 @@ class Searcher:
                     "cutoffs": 0,
                     "verdict": self.verdict,
                 }
-
-        # 先看有没有"两步之内必胜"：双四 / 四三 / 双活三
-        forced_move, forced_kind = find_forced_win(game.board, game.turn)
-        if forced_move is not None:
-            self.verdict = 1
-            self.reached_depth = 1
-            return {
-                "row": forced_move[0], "col": forced_move[1],
-                "score": WIN_SCORE, "depth": 1,
-                "nodes": 0, "cutoffs": 0, "tt_hits": 0,
-                "verdict": 1, "forced": forced_kind,
-            }
 
         if self.time_limit_ms is not None:
             return self._choose_iterative(game)
