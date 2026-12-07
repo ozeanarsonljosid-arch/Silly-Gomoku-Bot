@@ -195,6 +195,14 @@
 - **Conclusion**: depth 2 is systematically weak at stopping open threes, but most losses were sealed much earlier; the bottleneck is judgement, not depth.
 - **Output**: `available_material/experiments/sanity-2026-12-07.md` and `sanity_depth2.json`.
 
+### Step 43 · Forced-win recognition (double four, four-three, double three)
+
+- **Added** `src/gomoku_dp/threats.py`: no search, just counting. For each candidate, place the stone and count W (winning points) and L (live-four makers): W≥2 double four; W≥1 with L≥1 four-three; L≥2 on **distinct directions** double three.
+- **Trap**: the first version treated the two ends of one open three as two threats; fixed by recording each live four's direction and requiring two distinct ones.
+- **Wiring**: `Searcher.choose` checks once before searching (1–3 ms) and returns the move with a `forced` field naming the pattern.
+- **Tests**: +3 (a double-three fork, a live four, and a quiet position that must not trigger), **84 passing**; the five-threat regression sweep still passes.
+- **Also written**: `notes/补记-2026-12-07.md` plus `-en`, summarising the recent unexplained changes and tomorrow's study list.
+
 ## 2026-12-07 · V1 complete
 
 ### Milestone · V1 wrap-up

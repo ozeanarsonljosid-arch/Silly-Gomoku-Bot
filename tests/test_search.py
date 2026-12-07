@@ -346,3 +346,43 @@ def test_opponent_live_four_is_treated_as_lost():
 
     result = Searcher(depth=2).choose(game)
     assert result["score"] <= -WIN_SCORE / 2
+
+# ---------- 强制胜识别（双四 / 四三 / 双活三） ----------
+
+def test_detects_a_double_three_fork():
+    from gomoku_dp.game import BLACK, WHITE
+    from gomoku_dp.threats import find_forced_win
+
+    game = blank()
+    for rc in [(7, 5), (7, 6), (5, 7), (6, 7)]:
+        game.board[rc[0]][rc[1]] = BLACK
+    game.board[12][12] = WHITE
+
+    move, kind = find_forced_win(game.board, BLACK)
+    assert move == (7, 7)
+    assert kind == "双活三"
+
+
+def test_detects_an_open_four():
+    from gomoku_dp.game import BLACK
+    from gomoku_dp.threats import find_forced_win
+
+    game = blank()
+    for col in (5, 6, 7):                       # 三连，两头空
+        game.board[7][col] = BLACK
+
+    move, kind = find_forced_win(game.board, BLACK)
+    assert move is not None                    # 随便哪一头都能做出活四
+    assert kind in ("四三", "双四", "双活三")
+
+
+def test_no_forced_win_in_a_quiet_position():
+    from gomoku_dp.game import BLACK, WHITE
+    from gomoku_dp.threats import find_forced_win
+
+    game = blank()
+    game.board[7][7] = BLACK
+    game.board[7][8] = WHITE
+    move, kind = find_forced_win(game.board, BLACK)
+    assert move is None
+    assert kind is None
