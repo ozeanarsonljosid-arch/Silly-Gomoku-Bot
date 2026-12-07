@@ -202,6 +202,15 @@
 - **Addendum kept**: `notes/补记-2026-12-07.md` was restored and rewritten as "rolled back", explaining how to do it properly next time (candidate ordering or threat search, not a shortcut in `choose`).
 - **Lesson**: a shortcut must yield to the most urgent obligation, and **a new feature must be removable**, not only fixable forward.
 
+### Step 45 · Diagnosed the "diagonal jump three is invisible" report
+
+- **Report** (from the Mac playtest): diagonal jump threes and open threes are ignored.
+- **Reproduced**: with a diagonal `●●○●`, `●●●` or `●●○○●` whose left end is blocked, the depth-3 engine plays elsewhere (e.g. (11,11)).
+- **Cause**: extending a closed three only creates a **rush four** with a single winning point, which can be blocked, so the "am I about to lose" test never fires. **The engine has no notion of tempo or forcing moves.**
+- **What is really missing**: threat-space search (VCF: continuous fours; VCT: fours and open threes). Its branching is tiny, so it can go very deep, which is exactly what these jump threats need.
+- **Recorded** as item 6 in `docs/tech-debt.md`, right after the threaded server.
+- **No code tonight**: the previous shortcut caused a regression; tomorrow it gets a proper VCF.
+
 ## 2026-12-07 · V1 complete
 
 ### Milestone · V1 wrap-up
