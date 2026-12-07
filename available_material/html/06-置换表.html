@@ -89,27 +89,37 @@
 
   <!-- 三 -->
   <section class="card">
-    <h2>三、陷阱：<span style="color:var(--red)">剪枝拿到的不是真答案</span></h2>
-    <p>一个局面有 4 个走法，真值如下（<b>D = 900 是最高的</b>）。上一层只想知道：
-       「它比 <span id="betaLabel">600</span> 好吗？」</p>
-    <div id="moves"></div>
+    <h2>三、陷阱：<span style="color:var(--red)">剪枝砍掉的那几支里，可能藏着更好的</span></h2>
+    <p>黑棋有 4 个候选 <b>A、B、C、D</b>。每支的真实分数是：A = 800、B = 500、C = 300、<b>D = 900</b>。</p>
+    <p>所以这个局面的<b>真值是 900</b>。但上一层只问一句：「它比 <b id="betaLabel">600</b> 好吗？」</p>
+
+    <div class="two">
+      <div>
+        <svg id="s3board" viewBox="0 0 300 300"></svg>
+        <div class="hint" id="boardLabel" style="text-align:center">根节点：四个候选</div>
+      </div>
+      <div>
+        <svg id="s3tree" viewBox="0 0 360 250"></svg>
+        <div class="hint" style="text-align:center">搜索树（虚线的支没被展开）</div>
+      </div>
+    </div>
 
     <div class="ctl">
-      <label class="hint" style="align-self:center">上一层的门槛 β =</label>
-      <input id="beta" type="range" min="0" max="1000" step="50" value="600" style="flex:1;max-width:320px">
-      <button id="s3run" class="primary">开始搜</button>
+      <label class="hint" style="align-self:center">门槛 β =</label>
+      <input id="beta" type="range" min="0" max="1000" step="50" value="600" style="flex:1;max-width:280px">
+      <button id="s3next" class="primary">下一步</button>
       <button id="s3reset">重来</button>
     </div>
 
-    <div class="say" id="s3say">拖动滑块改门槛，再按「开始搜」。</div>
+    <div class="say" id="s3say">按「下一步」，看它怎么走。</div>
 
     <table>
       <tr><th style="width:34%">项目</th><th>值</th></tr>
-      <tr><td>搜出来的分数</td><td id="foundVal">—</td></tr>
+      <tr><td>搜到的分数</td><td id="foundVal">—</td></tr>
       <tr><td>这个局面的<b>真值</b></td><td><b>900</b></td></tr>
-      <tr><td>把它抄进小抄本？</td><td id="storeVal">—</td></tr>
+      <tr><td>抄进小抄本的是</td><td id="storeVal">—</td></tr>
     </table>
-    <p class="hint">门槛设成 <b>950</b> 试试：没有剪枝，抄进去的就是真值。</p>
+    <p class="hint">把门槛拖到 <b>950</b> 再走一遍：四支全展开，抄进去的就是真值。</p>
   </section>
 
   <!-- 四 -->
@@ -220,72 +230,186 @@ document.getElementById('s2reset').onclick = ()=>{
 function update2(){ s2stat.textContent = `算过：${computed} 次　抄过：${copied} 次`; }
 update2();
 
-// ============ 三、剪枝的陷阱 ============
-const MOVES = [
-  {name:'A', value:800},
-  {name:'B', value:500},
-  {name:'C', value:300},
-  {name:'D', value:900},
+// ============ 三、树 + 棋盘 ============
+const S3_MOVES = [
+  {name:'A', value:800, r:1, c:1},
+  {name:'B', value:500, r:1, c:3},
+  {name:'C', value:300, r:3, c:1},
+  {name:'D', value:900, r:3, c:3},
 ];
 const TRUTH = 900;
-const movesEl = document.getElementById('moves');
+
+// 5×5 小棋盘：几颗子，外加 4 个候选点
+const B5 = 5;
+const STONES = [
+  {r:0,c:2,p:BLACK}, {r:2,c:2,p:BLACK}, {r:2,c:0,p:BLACK},
+  {r:2,c:4,p:WHITE}, {r:4,c:2,p:WHITE}, {r:0,c:0,p:WHITE},
+];
+
+const boardSvg = document.getElementById('s3board');
+const treeSvg = document.getElementById('s3tree');
+const boardLabel = document.getElementById('boardLabel');
 const betaEl = document.getElementById('beta');
 const betaLabel = document.getElementById('betaLabel');
 const foundVal = document.getElementById('foundVal');
 const storeVal = document.getElementById('storeVal');
 const s3say = document.getElementById('s3say');
 
-let used = new Set(), cut = false, found = null, running = false;
+const POS = {root:{x:180,y:40,r:16}};
+S3_MOVES.forEach((m,i)=>{ POS[m.name] = {x: 45 + i*90, y: 185, r:14}; });
 
-function render3(){
-  movesEl.innerHTML = '';
-  for(const m of MOVES){
-    const width = m.value / 1000 * 100;
-    const cls = used.has(m.name) ? 'bar used' : 'bar truth';
-    const div = document.createElement('div');
-    div.className = cls;
-    div.innerHTML = `<i style="width:${width}%"></i><b>${m.name} = ${m.value}</b>`;
-    movesEl.appendChild(div);
+function drawB5(activeName){
+  const GAP = 50, PAD = 30;
+  const px = i => PAD + i*GAP;
+  boardSvg.innerHTML = '';
+  for(let i=0;i<B5;i++){
+    boardSvg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(B5-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    boardSvg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(B5-1),stroke:'#dcd4c6','stroke-width':1}));
+  }
+  for(const s of STONES){
+    boardSvg.appendChild(mk('circle',{cx:px(s.c),cy:px(s.r),r:18,
+      fill: s.p===BLACK ? '#2f2a24' : '#fdfcf8', stroke:'#8b8375','stroke-width':1.3}));
+  }
+  for(const m of S3_MOVES){
+    const isActive = activeName === m.name;
+    const g = mk('g',{});
+    g.appendChild(mk('circle',{cx:px(m.c),cy:px(m.r),r:17,
+      fill: isActive ? '#2f2a24' : '#fdf3df',
+      stroke: isActive ? '#c08a2e' : '#c08a2e', 'stroke-width': isActive ? 2.6 : 1.4}));
+    if(!isActive){
+      g.appendChild(mk('text',{x:px(m.c),y:px(m.r)+1,'text-anchor':'middle',
+        'dominant-baseline':'central','font-size':14,fill:'#a8761f'}, m.name));
+    }
+    boardSvg.appendChild(g);
   }
 }
-function reset3(){
-  used = new Set(); cut = false; found = null; running = false;
-  foundVal.textContent = '—'; storeVal.textContent = '—';
-  s3say.innerHTML = '拖动滑块改门槛，再按「开始搜」。';
-  render3();
-}
-document.getElementById('s3run').onclick = ()=>{
-  reset3();
-  running = true;
-  const beta = Number(betaEl.value);
-  let msg = `门槛 β = ${beta}。按 A、B、C、D 的顺序试。<br>`;
 
-  for(const m of MOVES){
-    used.add(m.name);
-    found = (found === null) ? m.value : Math.max(found, m.value);
+function drawTree(st){
+  treeSvg.innerHTML = '';
+  const visited = st.visited || [];
+  const pruned = st.pruned || [];
+  const cur = st.current;
+
+  for(const m of S3_MOVES){
+    const a = POS.root, b = POS[m.name];
+    const isPruned = pruned.includes(m.name);
+    treeSvg.appendChild(mk('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
+      stroke: isPruned ? '#ccc' : '#c9c1b2', 'stroke-width':1.6,
+      'stroke-dasharray': isPruned ? '4 4' : 'none'}));
+    if(isPruned){
+      treeSvg.appendChild(mk('text',{x:(a.x+b.x)/2,y:(a.y+b.y)/2-2,
+        'text-anchor':'middle','font-size':14,fill:'#b3261e'}, '✂'));
+    }
+  }
+
+  const node = (id, label, value, cls) => {
+    const p = POS[id];
+    const g = mk('g',{});
+    const active = (cur === id);
+    g.appendChild(mk('circle',{cx:p.x,cy:p.y,r:p.r,
+      fill: cls === 'pruned' ? '#f2efe8' : '#fff',
+      stroke: active ? '#c08a2e' : (cls === 'visited' ? '#1f5c4d' : '#d8d0c2'),
+      'stroke-width': active ? 4 : 2,
+      opacity: cls === 'pruned' ? 0.45 : 1}));
+    g.appendChild(mk('text',{x:p.x,y:p.y+1,'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':13, fill: cls === 'pruned' ? '#aaa' : '#2b2b2b'}, label));
+    if(value !== null && value !== undefined){
+      g.appendChild(mk('text',{x:p.x,y:p.y+p.r+14,'text-anchor':'middle','font-size':11,fill:'#7a7166'}, String(value)));
+    }
+    treeSvg.appendChild(g);
+  };
+
+  node('root','根', st.best ?? null, cur === 'root' ? 'visited' : '');
+  for(const m of S3_MOVES){
+    const v = visited.includes(m.name) ? m.value : null;
+    const cls = pruned.includes(m.name) ? 'pruned' : (visited.includes(m.name) ? 'visited' : '');
+    node(m.name, m.name, v, cls);
+  }
+}
+
+function build3(beta){
+  const steps = [];
+  let best = null, cut = false;
+  const visited = [], pruned = [];
+
+  steps.push({type:'root', visited:[], pruned:[], current:'root', best:null});
+
+  for(const m of S3_MOVES){
+    visited.push(m.name);
+    best = (best === null) ? m.value : Math.max(best, m.value);
+    steps.push({type:'try', m, visited:visited.slice(), pruned:pruned.slice(), current:m.name, best});
+
     if(m.value >= beta){
       cut = true;
-      msg += `试 <b>${m.name}</b> 得 ${m.value}，已经 ≥ ${beta} → <b>剪枝</b>，剩下的不试了。`;
+      for(const other of S3_MOVES){
+        if(!visited.includes(other.name)) pruned.push(other.name);
+      }
+      steps.push({type:'cut', m, visited:visited.slice(), pruned:pruned.slice(), current:m.name, best});
       break;
     }
-    msg += `试 <b>${m.name}</b> 得 ${m.value}，还没到 ${beta}，继续。<br>`;
   }
+  steps.push({type:'done', visited:visited.slice(), pruned:pruned.slice(), current:null, best, cut});
+  return steps;
+}
 
-  render3();
-  foundVal.textContent = found + (cut ? '（只是下界）' : '（精确）');
+let s3steps = [], s3idx = 0;
 
-  const wrong = cut && found < TRUTH;
-  storeVal.innerHTML = wrong
-    ? `<b style="color:var(--red)">会存成 ${found}，但真值是 ${TRUTH}</b>`
-    : `<b style="color:var(--green)">存 ${found}，与真值一致</b>`;
+function s3render(){
+  const st = s3steps[s3idx];
+  drawB5(st.current === 'root' ? null : st.current);
+  drawTree(st);
+  boardLabel.textContent = st.current === 'root' || !st.current ? '根节点：四个候选' : `走在 ${st.current} 这一支上`;
+}
 
-  s3say.innerHTML = msg + (wrong
-    ? `<br><span class="badge bad">错在：D 还没试过，而 D = 900</span>`
-    : `<br><span class="badge ok">这种情况可以放心存</span>`);
-};
-betaEl.oninput = ()=>{ betaLabel.textContent = betaEl.value; };
-document.getElementById('s3reset').onclick = reset3;
-reset3();
+function s3narrate(st, beta){
+  if(st.type === 'root'){
+    return `轮到黑棋，四个候选 A、B、C、D。上一层只问一句：<b>这个局面比 ${beta} 好吗？</b>`;
+  }
+  if(st.type === 'try'){
+    return `试 <b>${st.m.name}</b>：落子，问这个新局面的分数 → <b>${st.m.value}</b>。`;
+  }
+  if(st.type === 'cut'){
+    return `试到 <b>${st.m.name}</b> 得 ${st.m.value}，已经 ≥ ${beta} → 够好了，<b>剪枝</b>。` +
+           `<span class="hint">右边灰掉的支不会再展开——包括 D。</span>`;
+  }
+  // done
+  if(st.cut && st.best < TRUTH){
+    return `<b style="color:var(--red)">搜到 ${st.best}，但真值是 ${TRUTH}。</b>` +
+           `因为 D = 900 那一支被剪掉了，永远不知道有更好的。`;
+  }
+  return `<b style="color:var(--green)">四支都试过（或剪在最高分那支），搜到 ${st.best}，和真值一致。</b>`;
+}
+
+function s3show(i){
+  s3idx = Math.max(0, Math.min(s3steps.length-1, i));
+  const st = s3steps[s3idx];
+  const beta = Number(betaEl.value);
+  s3render();
+  s3say.innerHTML = s3narrate(st, beta);
+
+  if(st.type === 'done'){
+    foundVal.textContent = st.best + (st.cut ? '（下界）' : '（精确）');
+    const wrong = st.cut && st.best < TRUTH;
+    storeVal.innerHTML = wrong
+      ? `<b style="color:var(--red)">${st.best} —— 错了，真值是 ${TRUTH}</b>`
+      : `<b style="color:var(--green)">${st.best} —— 和真值一致</b>`;
+  } else {
+    foundVal.textContent = st.best ?? '—';
+    storeVal.textContent = '—';
+  }
+}
+
+function s3rebuild(){
+  s3steps = build3(Number(betaEl.value));
+  s3idx = 0;
+  s3show(0);
+}
+
+document.getElementById('s3next').onclick = ()=>{ if(s3idx < s3steps.length-1) s3show(s3idx+1); };
+document.getElementById('s3reset').onclick = s3rebuild;
+betaEl.oninput = ()=>{ betaLabel.textContent = betaEl.value; s3rebuild(); };
+
+s3rebuild();
 </script>
 </body>
 </html>

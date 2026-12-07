@@ -10,6 +10,13 @@
 
 ---
 
+### Step 30 · Section 3 rebuilt as board plus search tree
+
+- **Feedback**: bar charts do not show a *tree*; the user asked for a tree diagram with a board.
+- **Change**: a 5×5 board on the left (four candidates A–D) and the search tree on the right (root → four branches). Each “Next step” advances one line; on a prune the **three right-hand branches turn grey and dashed with a ✂**, and the board stays on the current branch.
+- **Adjustable**: the threshold β runs 0–1000. At β=600 the search prunes after A and would store 800 (wrong; truth 900); at β=950 all four expand and it stores 900 (right).
+- **Verify**: `node scripts/check_demos.mjs` passes 12 pages; both languages checked by script at β=600 and 950.
+
 ### Step 29 · A page on transpositions (both languages)
 
 - **Content**: `06-置换表.html` plus `-en`, four sections. The point is section 3 — **a pruned score is a bound, not the answer**.
