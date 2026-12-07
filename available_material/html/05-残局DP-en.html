@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Endgame DP · computing a forced win when five cells remain</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --black:#2f2a24; --white:#fdfcf8; --gold:#c08a2e; --green:#1f5c4d; --red:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:26px 30px 4px;max-width:1060px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1060px;margin:0 auto;padding:8px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:16px;color:var(--green)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .hint{font-size:12.5px;color:var(--muted)}
+
+  .demo{display:grid;grid-template-columns:420px 1fr;gap:18px}
+  @media (max-width:900px){ .demo{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+
+  .panel{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .panel b{font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px}
+  .bits{display:flex;gap:6px}
+  .bit{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;
+       display:flex;align-items:center;justify-content:center;font-size:13px;background:#fff}
+  .bit.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+  .stack{font-size:12.5px;max-height:150px;overflow:auto}
+  .stack div{padding:2px 0;border-bottom:1px dashed #eee7da}
+  .memo{font-size:12.5px;max-height:130px;overflow:auto}
+  .memo div{padding:2px 0}
+  .say{font-size:13.5px;min-height:96px;background:#fbf6ea;border:1px solid #eadfc6;
+       border-radius:8px;padding:10px 12px}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;
+         font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;margin-left:6px}
+  .win{background:#e3f2ea;color:var(--green)}
+  .lose{background:#fbe6e4;color:var(--red)}
+  .draw{background:#eee;color:#555}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Endgame DP · computing a forced win when five cells remain</h1>
+  <p style="margin:6px 0 0"><a href="05-残局DP.html">Chinese version →</a></p>
+  <p>One idea only: <b>when few cells remain, stop guessing — play every line to the end.</b><br>
+     Only a handful of stones, yet the recursion goes five plies deep and visits 23 positions. <b>Step through it with “Next”.</b></p>
+</header>
+
+<div class="wrap">
+
+  <section class="card">
+    <h2>1. What “endgame” means here</h2>
+    <p>Only <b>five empty cells</b> remain (the numbered tan circles). Everything else is settled, so <b>play happens in those five cells only</b>.</p>
+    <p>Such a position has a pleasant property: <b>the possibilities are finite</b> — at most 5×4×3×2×1 = 120 orders of play.
+       So we can <b>evaluate them all</b> and reach a verdict: <b>black wins / black loses / draw</b>.</p>
+    <p class="hint">How it differs from the other stages: search stops at a depth and approximates with a score; here we go all the way and obtain the truth.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Watch it compute</h2>
+    <div class="demo">
+      <div>
+        <svg id="board" viewBox="0 0 420 420"></svg>
+        <p class="hint" style="margin-top:6px">● black　○ white　<span style="color:#c08a2e">1–5</span> cell numbers</p>
+      </div>
+      <div>
+        <div class="panel">
+          <b>Current state (empty-cell mask: 1 = still empty)</b>
+          <div class="bits" id="bits"></div>
+          <div class="hint" id="turn" style="margin-top:6px"></div>
+        </div>
+        <div class="panel">
+          <b>Recursion stack (deeper below)</b>
+          <div class="stack" id="stack"></div>
+        </div>
+        <div class="panel">
+          <b>Memo (solved once, kept)</b>
+          <div class="memo" id="memo"></div>
+        </div>
+        <div class="say" id="say"></div>
+        <div class="ctl">
+          <button id="prev">Back</button>
+          <button id="next" class="primary">Next</button>
+          <button id="reset">Restart</button>
+        </div>
+        <div class="hint" id="counter" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3. Three rules decide everything, whatever the cell count</h2>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <tr><td style="padding:6px 8px;border-bottom:1px solid #eee7da;width:34%"><b>(1) one move makes five</b></td>
+          <td style="padding:6px 8px;border-bottom:1px solid #eee7da">→ <b>win</b> at once</td></tr>
+      <tr><td style="padding:6px 8px;border-bottom:1px solid #eee7da"><b>(2) a move leaves the opponent losing</b></td>
+          <td style="padding:6px 8px;border-bottom:1px solid #eee7da">→ <b>win</b></td></tr>
+      <tr><td style="padding:6px 8px;border-bottom:1px solid #eee7da"><b>(3) every move leaves the opponent winning</b></td>
+          <td style="padding:6px 8px;border-bottom:1px solid #eee7da">→ <b>loss</b></td></tr>
+      <tr><td style="padding:6px 8px"><b>(4) otherwise</b></td>
+          <td style="padding:6px 8px">→ <b>draw</b> (neither can win)</td></tr>
+    </table>
+    <p class="hint">Note rule 2: I do not need to win myself — a move that forces the opponent into a lost position is enough.</p>
+  </section>
+
+  <section class="card">
+    <h2>4. Why it cannot loop forever</h2>
+    <p>Every move removes one empty cell, so <b>the mask only shrinks</b>. A quantity that never grows cannot cycle, so the recursion must stop.</p>
+    <p>That is the precondition for DP: <b>states are strictly ordered</b> — what operations research calls stages.</p>
+    <h2 style="margin-top:18px">5. What the memo saves</h2>
+    <p>The same position can be reached by <b>different paths</b> (“play 1 then 2” versus “play 2 then 1”).
+       Solve it once, store it, and read it back next time — that is <b>memoisation</b>.</p>
+    <p class="hint">The “Memo” panel on the right grows one line at a time — those are stored answers.</p>
+  </section>
+
+</div>
+
+<script>
+// ============ 1. 固定局面 ============
+const SIZE = 7, EMPTY = 0, BLACK = 1, WHITE = 2;
+const BLACK_STONES = [[3,3],[3,4],[3,5],[5,5]];
+const WHITE_STONES = [[3,0],[5,1],[5,2]];
+const EMPTIES = [[3,1],[3,2],[3,6],[1,1],[5,0]];   // numbered 0..4
+
+const WIN = 1, DRAW = 0, LOSE = -1;
+const DIRS = [[0,1],[1,0],[1,1],[1,-1]];
+
+function makeBoard(){
+  const b = [];
+  for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(EMPTY));
+  BLACK_STONES.forEach(([r,c])=> b[r][c]=BLACK);
+  WHITE_STONES.forEach(([r,c])=> b[r][c]=WHITE);
+  return b;
+}
+const other = p => p === BLACK ? WHITE : BLACK;
+
+// 状态 key = 整个局面 + 轮到谁。
+// 不能只用"哪些格子空着"：同样两个空位被填上，先填后填会让颜色不同。
+const stateKey = (b, turn) => b.map(r => r.join('')).join('') + ':' + turn;
+
+// ============ 2. 判五连 ============
+function countSide(b, r, c, dr, dc, p){
+  let n = 0; r += dr; c += dc;
+  while(r>=0 && r<SIZE && c>=0 && c<SIZE && b[r][c]===p){ n++; r+=dr; c+=dc; }
+  return n;
+}
+function hasFiveAt(b, r, c, p){
+  if(b[r][c] !== p) return false;
+  for(const [dr,dc] of DIRS){
+    if(1 + countSide(b,r,c,dr,dc,p) + countSide(b,r,c,-dr,-dc,p) >= 5) return true;
+  }
+  return false;
+}
+
+// ============ 3. 求解，并把每一步记下来 ============
+function buildDemo(){
+  const board = makeBoard();
+  const steps = [];
+  const memo = {};
+  const path = [];
+  const stats = { states: 0, hits: 0 };
+
+  const snap = () => board.map(r => r.slice());
+  function emit(ev){
+    steps.push(Object.assign({
+      board: snap(),
+      path: path.map(x => ({mask: x.mask, turn: x.turn})),
+    }, ev));
+  }
+
+  function solve(mask, turn, depth){
+    const mkey = stateKey(board, turn);
+    emit({type:'enter', mask, turn, depth});
+
+    if(memo[mkey] !== undefined){
+      stats.hits++;
+      emit({type:'memo', mask, turn, depth, value: memo[mkey], mkey});
+      return memo[mkey];
+    }
+    stats.states++;
+
+    if(mask === 0){
+      memo[mkey] = DRAW;
+      emit({type:'return', mask, turn, depth, value: DRAW, mkey, why:'no empty cells left'});
+      return DRAW;
+    }
+
+    path.push({mask, turn});
+    let best = LOSE, anyDraw = false, done = false;
+
+    for(let i=0;i<EMPTIES.length;i++){
+      if(!(mask & (1<<i))) continue;
+      const [r,c] = EMPTIES[i];
+
+      board[r][c] = turn;
+      emit({type:'try', mask, turn, depth, index:i});
+
+      if(hasFiveAt(board, r, c, turn)){
+        emit({type:'five', mask, turn, depth, index:i});
+        board[r][c] = EMPTY;
+        best = WIN; done = true;
+        break;
+      }
+
+      const sub = solve(mask & ~(1<<i), other(turn), depth+1);
+      board[r][c] = EMPTY;
+      emit({type:'reply', mask, turn, depth, index:i, sub});
+
+      if(sub === LOSE){ best = WIN; done = true; break; }
+      if(sub === DRAW) anyDraw = true;
+    }
+    path.pop();
+
+    if(!done) best = anyDraw ? DRAW : LOSE;
+    memo[mkey] = best;
+    emit({type:'return', mask, turn, depth, value: best, mkey});
+    return best;
+  }
+
+  const result = solve((1<<EMPTIES.length)-1, BLACK, 0);
+  emit({type:'done', result, mask:0, turn:null});
+  return {steps, stats, result};
+}
+
+// ============ 4. 画棋盘 ============
+const svg = document.getElementById('board');
+const NS = 'http://www.w3.org/2000/svg';
+const GAP = 56, PAD = 28;
+const px = i => PAD + i*GAP;
+
+function mk(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+function drawBoard(st){
+  svg.innerHTML = '';
+  const b = st ? st.board : makeBoard();
+
+  for(let i=0;i<SIZE;i++){
+    svg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(SIZE-1),y2:px(i),stroke:'#d8d0c2','stroke-width':1}));
+    svg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(SIZE-1),stroke:'#d8d0c2','stroke-width':1}));
+  }
+
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    if(b[r][c] === EMPTY) continue;
+    svg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:20,
+      fill: b[r][c]===BLACK ? '#2f2a24' : '#fdfcf8',
+      stroke:'#8b8375','stroke-width':1.4}));
+  }
+
+  const mask = st && st.mask !== undefined ? st.mask : (1<<EMPTIES.length)-1;
+  EMPTIES.forEach(([r,c], i) => {
+    const on = (mask >> i) & 1;
+    const g = mk('g',{opacity: on ? 1 : 0.28});
+    g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:19,fill:'#fdf3df',stroke:'#c08a2e','stroke-width':1.6}));
+    g.appendChild(mk('text',{x:px(c),y:px(r)+1,'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':15,fill:'#a8761f'}, String(i+1)));
+    if(st && st.highlight === i && on){
+      g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:25,fill:'none',stroke:'#b3261e','stroke-width':2.5}));
+    }
+    svg.appendChild(g);
+  });
+}
+
+// ============ 5. 解说 ============
+const fmt = v => v === WIN ? 'win' : v === LOSE ? 'loss' : 'draw';
+
+function narrate(raw){
+  let states = 0, hits = 0;
+  return raw.map(s => {
+    let say = '';
+    if(s.type === 'enter'){
+      say = `Enter a position: mask <code>${s.mask.toString(2).padStart(EMPTIES.length,'0')}</code>, <b>${s.turn===BLACK?'black':'white'}</b> to move (ply ${s.depth+1}).`;
+    } else if(s.type === 'memo'){
+      say = `This position was <b>solved before</b>; read the answer from the memo: <b>${fmt(s.value)}</b>. No further expansion.`;
+      hits++;
+    } else if(s.type === 'try'){
+      say = `Try cell <b>${s.index+1}</b>: place the stone, recurse on the opponent, then undo.`;
+    } else if(s.type === 'five'){
+      say = `Cell <b>${s.index+1}</b> makes <b>five</b> immediately, so this position is a win and the remaining moves are skipped.`;
+    } else if(s.type === 'reply'){
+      say = s.sub === LOSE ? `The opponent's layer says <b>loss</b> → <b>this move wins</b>, no need to try others.`
+          : s.sub === WIN  ? `The opponent's layer says <b>win</b> → this move fails, try the next cell.`
+          : `The opponent's layer says <b>draw</b> → keep it in mind in case nothing better appears.`;
+    } else if(s.type === 'return'){
+      states++;
+      say = `Verdict for this layer: <b>${fmt(s.value)}</b>${s.why ? ' ('+s.why+')' : ''}, stored in the memo.`;
+    } else if(s.type === 'done'){
+      say = `<b>Done: black ${fmt(s.result)}.</b> Exhaustively evaluated ${states} positions — that is the difference between “compute to the end” and “estimate a score”.`;
+    }
+    return Object.assign({}, s, {say, states, hits});
+  });
+}
+
+// ============ 6. 播放 ============
+const bitsEl = document.getElementById('bits');
+const turnEl = document.getElementById('turn');
+const stackEl = document.getElementById('stack');
+const memoEl = document.getElementById('memo');
+const sayEl = document.getElementById('say');
+const counterEl = document.getElementById('counter');
+
+const demo = buildDemo();
+let steps = narrate(demo.steps);
+
+// 每一步的"备忘录快照"
+(function(){
+  let snap = {};
+  for(const s of steps){
+    if(s.mkey) snap = Object.assign({}, snap, {[s.mkey]: {mask: s.mask, turn: s.turn, value: s.value}});
+    s.memoSoFar = Object.assign({}, snap);
+  }
+})();
+
+let idx = 0;
+
+function show(i){
+  idx = Math.max(0, Math.min(steps.length-1, i));
+  const st = steps[idx];
+
+  const view = Object.assign({}, st);
+  if(st.type === 'try' || st.type === 'five') view.highlight = st.index;
+  drawBoard(view);
+
+  const mask = st.mask !== undefined ? st.mask : (1<<EMPTIES.length)-1;
+  bitsEl.innerHTML = '';
+  for(let k=EMPTIES.length-1;k>=0;k--){
+    const on = (mask >> k) & 1;
+    const d = document.createElement('div');
+    d.className = 'bit' + (on ? ' on' : '');
+    d.textContent = String(k+1);
+    bitsEl.appendChild(d);
+  }
+
+  turnEl.textContent = st.turn ? ('To move: ' + (st.turn===BLACK ? 'black' : 'white')) : '';
+
+  stackEl.innerHTML = (st.path||[]).length
+    ? st.path.map((p,n)=>`<div>ply ${n+1}: mask ${p.mask.toString(2).padStart(EMPTIES.length,'0')}, ${p.turn===BLACK?'black':'white'} to move</div>`).join('')
+    : '<div class="hint">(empty)</div>';
+
+  const entries = Object.values(st.memoSoFar || {});
+  memoEl.innerHTML = entries.length
+    ? entries.map(e => `<div>mask ${e.mask.toString(2).padStart(EMPTIES.length,'0')} · ${e.turn===BLACK?'black':'white'} → ${fmt(e.value)}</div>`).join('')
+    : '<div class="hint">(nothing stored yet)</div>';
+
+  sayEl.innerHTML = st.say;
+  counterEl.textContent = `positions visited ${st.states||0}　memo hits ${st.hits||0}　step ${idx+1} / ${steps.length}`;
+}
+
+document.getElementById('next').onclick = ()=>{ if(idx<steps.length-1){ idx++; show(idx); } };
+document.getElementById('prev').onclick = ()=>{ if(idx>0){ idx--; show(idx); } };
+document.getElementById('reset').onclick = ()=>{ idx=0; show(0); };
+
+show(0);
+</script>
+</body>
+</html>

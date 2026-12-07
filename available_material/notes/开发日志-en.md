@@ -10,6 +10,14 @@
 
 ---
 
+### Step 22 · Endgame DP page (Chinese and English)
+
+- **Built**: `05-残局DP.html` plus `-en`, five sections, an interactive 117-step solve with the mask, the recursion stack and the memo shown side by side.
+- **Position**: 7×7 with five empty cells; black wins, the only winning move is cell 3, and the proof visits **23 positions** with 3 memo hits.
+- **Trap (important)**: the state key was first "which cells are empty" — **wrong**. With the same two cells filled, filling A then B versus B then A gives different colours and a different board. **The key must be the whole board.** After the fix it agrees with an independent Python solver.
+- **Second trap**: a search script reported "black wins" while brute-force enumeration of all 120 orders drew every time — that script had the same key bug.
+- **Verify**: `node scripts/check_demos.mjs` passes 10 pages; the page result matches the Python cross-check.
+
 ### Status · Where we stand after step 21
 
 - **Done**: stages 1–4 (skeleton, rules, search, frontend-backend integration) plus candidate quality (fatal points always kept, ordering by killing points created, cap shrinking as the board fills).

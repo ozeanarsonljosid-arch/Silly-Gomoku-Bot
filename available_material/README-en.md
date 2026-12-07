@@ -17,6 +17,14 @@ Everything the talk needs lives here. **This is not the final slide deck**; it i
 > Every file comes in a Chinese original and an -en English edition (html/, cards/, 
 otes/ alike).
 
+### `html/05-残局DP.html`
+
+**Exact endgame solving.** Five sections: what an endgame is → an interactive 117-step solve → the three rules → why it cannot loop → what memoisation saves.
+
+- Only **five empty cells**, yet proving "black wins" visits **23 positions**
+- Every step shows the empty-cell mask, the recursion stack and the memo at once
+- One subtlety is baked in: **the state key must be the whole board**, not merely "which cells are empty" (same cells, different order, different colours)
+
 ### `html/04-α-β剪枝.html`
 
 **The whole pruning story.** Eight sections: a job-hunting analogy → definitions of α and β → an interactive 16-step demo → the ordering experiment → the three lines of code → the numbers → three misconceptions → two questions.
