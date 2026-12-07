@@ -175,6 +175,38 @@ self.hash ^= _ZOBRIST[player][row][col]         # 撤销（同一个数，再异
       <button id="e5reset">重来</button>
     </div>
     <div class="say" id="e5say">按「下一步」。</div>
+
+    <h3 style="font-size:14px;margin:18px 0 6px">故事对应的代码（src/gomoku_dp/search.py）</h3>
+<pre># ① 查：这个局面算过吗？
+if self.use_tt:
+    cached = self.tt.get((game.hash, depth))
+    if cached is not None:
+        self.tt_hits += 1
+        return cached[0], cached[1]        # ← 第 5 步：抄到 800
+
+# ② 试各个走法 …… 直到 α ≥ β
+if self.use_pruning and alpha &gt;= beta:
+    self.cutoffs += 1
+    cut = True                             # ← 第 2 步：剪枝，答案不完整
+    break
+
+# ③ 存：只有"没被剪枝"的才存
+if self.use_tt <span class="hi">and not cut</span>:
+    self.tt[(game.hash, depth)] = (best_score, best_move)</pre>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">如果去掉那半句（第 3 步的错误写法）</h3>
+<pre># 错误写法：什么都不看，全存
+if self.use_tt:
+    self.tt[(game.hash, depth)] = (best_score, best_move)
+# 于是第 5 步抄到 800，第 7 步选错</pre>
+
+    <table>
+      <tr><th style="width:36%">故事里的步骤</th><th>对应的代码</th></tr>
+      <tr><td>第 2 步：试到 800 就剪</td><td><code>cut = True</code></td></tr>
+      <tr><td>第 3 步：错误地把 800 抄进去</td><td>删掉 <code>and not cut</code></td></tr>
+      <tr><td>第 5 步：第二次抄到 800</td><td><code>return cached[0], cached[1]</code></td></tr>
+      <tr><td>第 8 步：不抄就对了</td><td><code>and not cut</code></td></tr>
+    </table>
   </section>
 
 </div>

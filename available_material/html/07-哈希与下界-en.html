@@ -175,6 +175,38 @@ self.hash ^= _ZOBRIST[player][row][col]         # undo (same number, XOR again)<
       <button id="e5reset">Reset</button>
     </div>
     <div class="say" id="e5say">Press “Next step”.</div>
+
+    <h3 style="font-size:14px;margin:18px 0 6px">The code behind the story (src/gomoku_dp/search.py)</h3>
+<pre># (1) look up: has this position been solved?
+if self.use_tt:
+    cached = self.tt.get((game.hash, depth))
+    if cached is not None:
+        self.tt_hits += 1
+        return cached[0], cached[1]        # &lt;- step 5: copies 800
+
+# (2) try the moves ... until alpha &gt;= beta
+if self.use_pruning and alpha &gt;= beta:
+    self.cutoffs += 1
+    cut = True                             # &lt;- step 2: pruned, so incomplete
+    break
+
+# (3) store: only what was not pruned
+if self.use_tt <span class="hi">and not cut</span>:
+    self.tt[(game.hash, depth)] = (best_score, best_move)</pre>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">What the wrong version looks like (step 3)</h3>
+<pre># wrong: store everything, no questions asked
+if self.use_tt:
+    self.tt[(game.hash, depth)] = (best_score, best_move)
+# step 5 then copies 800, and step 7 picks the wrong move</pre>
+
+    <table>
+      <tr><th style="width:36%">step in the story</th><th>code</th></tr>
+      <tr><td>step 2: stops at 800</td><td><code>cut = True</code></td></tr>
+      <tr><td>step 3: wrongly stores it</td><td>dropping <code>and not cut</code></td></tr>
+      <tr><td>step 5: copies 800 again</td><td><code>return cached[0], cached[1]</code></td></tr>
+      <tr><td>step 8: no copy, no mistake</td><td><code>and not cut</code></td></tr>
+    </table>
   </section>
 
 </div>
