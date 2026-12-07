@@ -17,6 +17,12 @@
 - **Similar ideas**: checksums for "are these two datasets identical", anti-entropy with Merkle trees for locating differences, build systems hashing an input tree into an action key.
 - **One trap**: XOR cancels duplicates (two identical pieces XOR to zero) and ignores order — it fits sets and multisets, not sequences.
 
+### Step 41 · Turning the experiment into presentation material
+
+- **Output**: `available_material/presentation/experiment-1.md` (plus `-en`). One finished page: the headline "I expected depth to help; the data said no", three numbers, one explanation, one reflection.
+- **Structure**: headline → thirty-second setup → result table split by colour → why (depth amplifies evaluation error) → reflection ("trying harder" is not "being right") → three likely questions.
+- **Index**: the material README now lists both `experiments/` and `presentation/`.
+
 ### Step 40 · Win-rate experiment (depth 2 versus depth 3)
 
 - **Method**: `scripts/match.py`. Ten fixed openings played with each colour = 20 games; A = fixed depth 2, B = one second of iterative deepening (reaching depth 3); both share the evaluation, candidate generation and endgame solver.
