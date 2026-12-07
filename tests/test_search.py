@@ -340,9 +340,42 @@ def test_opponent_live_four_is_treated_as_lost():
     game.turn = WHITE
     game.rebuild_hash()
 
-    _, my_fours, opp_fours = evaluate_with_fours(game.board, WHITE)
+    _, my_fours, opp_fours, _, _ = evaluate_with_fours(game.board, WHITE)
     assert my_fours == 0
     assert opp_fours >= 2
 
     result = Searcher(depth=2).choose(game)
     assert result["score"] <= -WIN_SCORE / 2
+
+def test_counts_three_directions_for_a_fork():
+    """同一手形成的两个方向的三，要算成两个独立威胁（双活三）。"""
+    from gomoku_dp.evaluate import evaluate_with_fours
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    # ↘ 两子 (5,5)(6,6)；↙ 两子 (5,9)(6,8)；交点 (7,7) 落子后两向各成三
+    for rc in [(5, 5), (6, 6), (5, 9), (6, 8), (7, 7)]:
+        game.board[rc[0]][rc[1]] = BLACK
+    game.board[2][2] = WHITE
+    game.board[2][3] = WHITE
+
+    _, my_fours, _, _, opp_threes = evaluate_with_fours(game.board, WHITE)
+    assert my_fours == 0
+    assert opp_threes >= 2         # 黑棋两个方向都有三
+
+
+def test_double_three_is_scored_as_nearly_won():
+    """对方双活三时，叶子分必须是"快输了"的量级，而不是普通的负分。"""
+    from gomoku_dp.search import Searcher
+    from gomoku_dp.evaluate import WIN_SCORE
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for rc in [(5, 5), (6, 6), (5, 9), (6, 8), (7, 7)]:
+        game.board[rc[0]][rc[1]] = BLACK
+    game.board[2][2] = WHITE
+    game.turn = WHITE
+    game.rebuild_hash()
+
+    result = Searcher(depth=1).choose(game)
+    assert result["score"] <= -(WIN_SCORE // 2)

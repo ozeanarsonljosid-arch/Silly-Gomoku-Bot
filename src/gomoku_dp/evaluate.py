@@ -38,6 +38,26 @@ def iter_windows(board: list[list[int]]):
             yield [board[row + i][col - i] for i in range(WINDOW)]
 
 
+def iter_windows_with_dir(board: list[list[int]]):
+    """和 iter_windows 一样，但同时给出方向 (drow, dcol)。
+
+    数"双活三"时必须知道方向：同一个活三的两个窗口方向相同，
+    只有**不同方向**才算两个独立威胁。
+    """
+    for row in range(SIZE):
+        for col in range(SIZE - WINDOW + 1):
+            yield [board[row][col + i] for i in range(WINDOW)], (0, 1)
+    for col in range(SIZE):
+        for row in range(SIZE - WINDOW + 1):
+            yield [board[row + i][col] for i in range(WINDOW)], (1, 0)
+    for row in range(SIZE - WINDOW + 1):
+        for col in range(SIZE - WINDOW + 1):
+            yield [board[row + i][col + i] for i in range(WINDOW)], (1, 1)
+    for row in range(SIZE - WINDOW + 1):
+        for col in range(WINDOW - 1, SIZE):
+            yield [board[row + i][col - i] for i in range(WINDOW)], (1, -1)
+
+
 def score_for(board: list[list[int]], player: int) -> int:
     opponent = WHITE if player == BLACK else BLACK
     total = 0
@@ -75,7 +95,7 @@ def threat_score_for(board: list[list[int]], player: int) -> int:
 
 
 def evaluate_with_fours(board: list[list[int]], player: int) -> tuple[int, int, int]:
-    """一次扫描同时算三样：净分、我方"四"的窗口数、对方"四"的窗口数。
+    """一次扫描同时算五样：净分、我方四数、对方四数、我方"三的方向数"、对方"三的方向数"。
 
     为什么要数"四"：静态分**不知道轮到谁走**。
     双方都有活四时，谁的"四"分略高，评估就偏向谁——但真正说话的是先手：
@@ -84,28 +104,37 @@ def evaluate_with_fours(board: list[list[int]], player: int) -> tuple[int, int, 
     返回值 (net, my_fours, opp_fours)：
         my_fours  ≥ 1  → 我方有四点，下一手成五
         opp_fours ≥ 2  → 对方有活四/双四，堵不完
+        my_three_dirs  ≥ 2  → 两个不同方向都有三 = 双活三，下一手做活四，对手堵不完
     """
     opponent = WHITE if player == BLACK else BLACK
     mine = theirs = 0
     my_fours = opp_fours = 0
+    my_three_dirs: set[tuple[int, int]] = set()
+    opp_three_dirs: set[tuple[int, int]] = set()
 
-    for window in iter_windows(board):
+    for window, direction in iter_windows_with_dir(board):
         has_me = player in window
         has_opp = opponent in window
         if has_me and has_opp:
             continue
+
         if has_me:
             k = window.count(player)
             mine += THREAT_SCORE[k]
             if k == 4:
                 my_fours += 1
+            elif k == 3:
+                my_three_dirs.add(direction)
         elif has_opp:
             k = window.count(opponent)
             theirs += THREAT_SCORE[k]
             if k == 4:
                 opp_fours += 1
+            elif k == 3:
+                opp_three_dirs.add(direction)
 
-    return mine - theirs, my_fours, opp_fours
+    # 返回值里多带两个"三个方向数"：两个不同方向都有三 → 双活三/双三
+    return mine - theirs, my_fours, opp_fours, len(my_three_dirs), len(opp_three_dirs)
 
 
 def evaluate_patterns(board: list[list[int]], player: int) -> int:
