@@ -58,7 +58,7 @@ def route_post(path: str, body: dict) -> tuple[int, dict]:
             return 200, {"ok": True, "state": game.state()}
 
         # parts[2] == "ai-move"：让搜索挑一步
-        searcher = Searcher(depth=2)
+        searcher = Searcher(time_limit_ms=1000)   # 给电脑 1 秒思考时间
         result = searcher.choose(game)
         if result["row"] is None:
             return 400, {"ok": False, "error": "game_over"}

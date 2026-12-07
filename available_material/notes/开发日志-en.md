@@ -17,6 +17,14 @@
 - **Similar ideas**: checksums for "are these two datasets identical", anti-entropy with Merkle trees for locating differences, build systems hashing an input tree into an action key.
 - **One trap**: XOR cancels duplicates (two identical pieces XOR to zero) and ignores order — it fits sets and multisets, not sequences.
 
+### Step 39 · One second of thinking time for the AI
+
+- **Change**: `server.py` now calls `Searcher(time_limit_ms=1000)` instead of a fixed depth of 2.
+- **Measured**: 428 ms after 6 moves, 493 ms after 20, 433 ms after 40 — all reaching **depth 3** at about 1000 nodes.
+- **Why it does not use the full second**: depth 4 would take roughly four seconds, the predictor rejects it, so the search stops at depth 3 and the remaining budget goes unused.
+- **Side effect**: the API tests got slower (77 tests from 1.2 s to 3.1 s), since every ai-move really searches now.
+- **Next options**: accept it (stable and fast), add a hard deadline so the search can be interrupted, or run the win-rate experiment first to see whether depth 3 is worth anything.
+
 ### Step 38 · Iterative deepening with a time budget (stage 6, item 2)
 
 - **Built**: `Searcher(time_limit_ms=200)`. It deepens one ply at a time, timing each layer; before starting a new layer it predicts (previous layer x 4) and stops when that will not fit, keeping the last completed answer. Without a budget the old fixed-depth behaviour is unchanged.
