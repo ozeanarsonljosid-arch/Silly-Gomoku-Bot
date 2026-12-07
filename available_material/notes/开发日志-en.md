@@ -10,6 +10,15 @@
 
 ---
 
+### Step 23 · Exact endgame solver (endgame.py)
+
+- **Added**: `src/gomoku_dp/endgame.py` — `EndgameSolver`, exhaustive search with memoisation, returning (verdict, best move, states visited).
+- **State key**: the values on the empty cells plus whose turn. **Not "which cells are empty"** — the same set of cells can carry different colours (the trap from step 22).
+- **Wired into search**: at leaves with ≤ 10 empty cells the exact value is used (±WIN_SCORE or 0); when the current position has ≤ 10 empty cells the solver's move is returned directly with `depth` = 0.
+- **API**: `ai-move` now returns `ai.verdict` (1 win / 0 draw / −1 loss), null when the solver did not run.
+- **Measured**: worst 12-empty case **2180 states / 18 ms**; a 20-move position takes 61 ms with or without the endgame solver (no overhead).
+- **Tests**: +6, including **60 random positions cross-checked against brute force** — **70 passing**.
+
 ### Step 22 · Endgame DP page (Chinese and English)
 
 - **Built**: `05-残局DP.html` plus `-en`, five sections, an interactive 117-step solve with the mask, the recursion stack and the memo shown side by side.
