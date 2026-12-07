@@ -10,6 +10,13 @@
 
 ---
 
+### Step 37 · Page 07 section 1 becomes a tree (and a UI rule is recorded)
+
+- **Request**: never use bar charts for game/search content again — draw a tree whenever it can be a tree.
+- **Change**: the A/B/C/D bars became a search tree — root plus four candidates, tried ones green, pruned ones grey and dashed with ✂ labelled “not tried”, and D's 900 in red to show “known but never computed”.
+- **Lesson**: a bar chart only shows magnitude; **it cannot show which branch was cut**, and that is exactly where pruning lives.
+- **Rule**: game and search material uses trees from now on; bar charts only for plain numeric comparisons such as timing tables.
+
 ### Step 36 · Page 07 gains a fifth section: what a wrong copy costs (eight-step story)
 
 - **Request**: an animation of the failure case.

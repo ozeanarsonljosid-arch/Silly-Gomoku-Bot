@@ -67,7 +67,7 @@
     </div>
     <div class="say" id="p1say">Press “Next step”.</div>
 
-    <div id="p1track" style="margin-top:12px"></div>
+    <svg id="p1tree" viewBox="0 0 380 230" style="margin-top:12px"></svg>
 
     <div class="keep" id="p1keep" style="display:none"></div>
     <div class="stop" id="p1stop" style="display:none"></div>
@@ -238,38 +238,72 @@ const STEPS = [
   {say:'So the cache would record <b>800</b>. But D is truly <b>900</b> — it was never tried.', tried:['A'], stop:true, wrong:true},
 ];
 
-const trackEl = document.getElementById('p1track');
 const sayEl = document.getElementById('p1say');
 const keepEl = document.getElementById('p1keep');
 const stopEl = document.getElementById('p1stop');
+const KEEP_TEXT = 'What we hold is <b>800</b> — meaning "<b>at least 800</b>", not "exactly 800".';
+const STOP_TEXT = 'The truth is <b>900</b> (inside D). Copying 800 as the answer is wrong.';
 let p1i = 0;
 
 function renderP1(){
   const st = STEPS[p1i];
-  trackEl.innerHTML = '';
+  const svg = document.getElementById('p1tree');
+  const NS2 = 'http://www.w3.org/2000/svg';
+  const mk2 = (n, a, txt) => {
+    const e = document.createElementNS(NS2, n);
+    for(const k in a) e.setAttribute(k, a[k]);
+    if(txt !== undefined) e.textContent = txt;
+    return e;
+  };
+
+  const ROOT = {x:190, y:28, r:20};
+  const CHILD = {};
+  MOVES.forEach((m,i)=>{ CHILD[m.name] = {x: 52 + i*92, y: 130, r:17}; });
+
+  svg.innerHTML = '';
   for(const m of MOVES){
+    const c = CHILD[m.name];
     const tried = st.tried.includes(m.name);
     const skipped = st.stop && !tried;
-    const div = document.createElement('div');
-    div.style.cssText = `display:flex;align-items:center;gap:10px;margin:6px 0;
-      opacity:${skipped ? 0.35 : 1}`;
-    const width = (m.value / 1000) * 60 + 12;
-    div.innerHTML =
-      `<b style="width:18px">${m.name}</b>
-       <div style="flex:1;background:#f1ece1;border-radius:6px;height:24px;position:relative">
-         <div style="width:${width}%;height:100%;border-radius:6px;
-              background:${skipped ? '#ddd' : (tried ? '#f6d9a8' : '#cfe3d8')}"></div>
-       </div>
-       <span style="width:44px;text-align:right;font-size:12.5px">${m.value}</span>
-       <span style="width:56px;font-size:11.5px;color:#b3261e">${skipped ? '✂ skipped' : ''}</span>`;
-    trackEl.appendChild(div);
+    svg.appendChild(mk2('line',{x1:ROOT.x, y1:ROOT.y+ROOT.r, x2:c.x, y2:c.y-c.r,
+      stroke: skipped ? '#dddddd' : (tried ? '#1f5c4d' : '#c9c1b2'),
+      'stroke-width': tried ? 2.2 : 1.4,
+      'stroke-dasharray': skipped ? '4 4' : 'none'}));
+    if(skipped){
+      svg.appendChild(mk2('text',{x:(ROOT.x+c.x)/2, y:(ROOT.y+c.y)/2-2,
+        'text-anchor':'middle','font-size':14,fill:'#b3261e'}, '\u2702'));
+    }
   }
+
+  svg.appendChild(mk2('circle',{cx:ROOT.x, cy:ROOT.y, r:ROOT.r, fill:'#fff',
+    stroke: st.stop ? '#c08a2e' : '#1f5c4d', 'stroke-width': st.stop ? 3.4 : 2}));
+  svg.appendChild(mk2('text',{x:ROOT.x, y:ROOT.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':12}, 'position'));
+
+  for(const m of MOVES){
+    const c = CHILD[m.name];
+    const tried = st.tried.includes(m.name);
+    const skipped = st.stop && !tried;
+    svg.appendChild(mk2('circle',{cx:c.x, cy:c.y, r:c.r, fill:'#fff',
+      stroke: skipped ? '#dddddd' : (tried ? '#1f5c4d' : '#c9c1b2'),
+      'stroke-width': tried ? 3 : 1.5,
+      opacity: skipped ? 0.45 : 1}));
+    svg.appendChild(mk2('text',{x:c.x, y:c.y+1,'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':12, fill: skipped ? '#aaa' : '#2b2b2b'}, m.name));
+    svg.appendChild(mk2('text',{x:c.x, y:c.y+c.r+15,'text-anchor':'middle','font-size':11,
+      fill: skipped ? '#b3261e' : (tried ? '#1f5c4d' : '#7a7166')}, String(m.value)));
+    if(skipped){
+      svg.appendChild(mk2('text',{x:c.x, y:c.y+c.r+29,'text-anchor':'middle','font-size':10,
+        fill:'#b3261e'}, 'not tried'));
+    }
+  }
+
   sayEl.innerHTML = st.say;
   keepEl.style.display = st.stop ? 'block' : 'none';
   stopEl.style.display = st.wrong ? 'block' : 'none';
-  if(st.stop) keepEl.innerHTML = `What we hold is <b>800</b> — meaning “<b>at least 800</b>”, not “exactly 800”.`;
-  if(st.wrong) stopEl.innerHTML = `The truth is <b>900</b> (inside D). Copying 800 as the answer is wrong.`;
+  if(st.stop) keepEl.innerHTML = KEEP_TEXT;
+  if(st.wrong) stopEl.innerHTML = STOP_TEXT;
 }
+
 document.getElementById('p1next').onclick = ()=>{ if(p1i < STEPS.length-1){ p1i++; renderP1(); } };
 document.getElementById('p1reset').onclick = ()=>{ p1i = 0; renderP1(); };
 renderP1();
