@@ -58,8 +58,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
+        # 前端在 5173，后端在 8000 —— 浏览器默认不信任"跨端口"的请求。
+        # 这一行是后端在说："我允许任何来源来问我。"
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(payload)
+
+    def do_OPTIONS(self) -> None:
+        """浏览器的"预检"：真正发 POST 之前，先问一句"我能发吗"。
+
+        带 JSON 的 POST 一定会触发预检，不回它，浏览器就直接拦掉。
+        """
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.end_headers()
 
     def do_GET(self) -> None:
         status, body = route(self.path)

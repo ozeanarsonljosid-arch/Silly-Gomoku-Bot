@@ -1,7 +1,5 @@
-// 画一个 15×15 的棋盘，并接收点击。
-//
-// 注意：现在点击只做"预览"——棋子画在本地，还没有发给后端。
-// 等后端能收落子了，这段预览会被换成"发请求 → 用后端返回的棋盘重画"。
+// 棋盘前端：只负责"画"和"把意图发给后端"。
+// 规则、轮到谁、有没有赢——全部由后端决定，前端一个字都不判断。
 
 const SIZE = 15;   // 15 条横线、15 条竖线
 const CELL = 40;   // 相邻两条线之间 40 像素
@@ -12,6 +10,9 @@ const STAR_POINTS = [
   [3, 3], [3, 11], [11, 3], [11, 11], [7, 7],
 ];
 
+const API = "http://127.0.0.1:8000";
+const GAME_ID = "demo"; // 先固定一局，刷新页面还是同一局
+
 const canvas = document.getElementById("board");
 const statusEl = document.getElementById("status");
 const ctx = canvas.getContext("2d");
@@ -19,16 +20,25 @@ const ctx = canvas.getContext("2d");
 // 坐标换算交给 geom.js（纯函数，有自动测试）
 const geo = makeGeometry({ size: SIZE, cell: CELL, margin: MARGIN });
 
-// 画布尺寸由上面三个常量算出来，不再在 HTML 里写死一遍
 canvas.width = MARGIN * 2 + CELL * (SIZE - 1);
 canvas.height = canvas.width;
 
+// 后端返回的 state 存在这里；画的时候照它画，前端不自己记棋局
+let state = null;
+
+// 错误码 → 人话（后端只给机器看的代号，翻译是前端的事）
+const MESSAGES = {
+  occupied: "这格已经有棋子了",
+  out_of_range: "下到棋盘外面了",
+  bad_request: "坐标不对",
+  bad_json: "请求格式不对",
+  not_found: "接口地址不对",
+};
+
 function drawGrid() {
-  // 1) 木头底色（同时把上一帧擦掉）
   ctx.fillStyle = "#e8c38a";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 2) 15 条横线 + 15 条竖线，一次画完再统一 stroke
   ctx.strokeStyle = "#6b4a2f";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -40,7 +50,6 @@ function drawGrid() {
   }
   ctx.stroke();
 
-  // 3) 五个星位
   ctx.fillStyle = "#6b4a2f";
   for (const [row, col] of STAR_POINTS) {
     ctx.beginPath();
@@ -49,18 +58,60 @@ function drawGrid() {
   }
 }
 
-function drawStone(row, col, color) {
+function drawStone(row, col, fill, stroke) {
   ctx.beginPath();
   ctx.arc(geo.linePos(col), geo.linePos(row), CELL * 0.42, 0, Math.PI * 2);
-  ctx.fillStyle = color;
+  ctx.fillStyle = fill;
   ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
 }
 
-let preview = null; // { row, col }，只是本地预览，不是真实棋局
+function drawStones(board) {
+  for (let row = 0; row < SIZE; row++) {
+    for (let col = 0; col < SIZE; col++) {
+      if (board[row][col] === 1) drawStone(row, col, "#26241f");
+      else if (board[row][col] === 2) drawStone(row, col, "#faf8f4", "#8a8378");
+    }
+  }
+}
 
 function render() {
   drawGrid();
-  if (preview) drawStone(preview.row, preview.col, "rgba(40, 35, 30, 0.45)");
+  if (state) drawStones(state.board);
+}
+
+// 把"我想下这里"发给后端，然后照后端返回的棋盘重画
+async function sendMove(row, col) {
+  statusEl.textContent = "发送中…";
+
+  let response;
+  try {
+    response = await fetch(`${API}/games/${GAME_ID}/moves`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ row, col }),
+    });
+  } catch (err) {
+    // fetch 只有在"根本没连上"时才会抛异常（比如后端没开）
+    statusEl.textContent = "连不上后端：8000 那个窗口开了吗？";
+    return;
+  }
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    statusEl.textContent = MESSAGES[data.error] || data.error;
+    return;
+  }
+
+  state = data.state;
+  render();
+  const side = state.turn === 1 ? "黑" : "白";
+  statusEl.textContent = `你下了 (${row}, ${col})，现在轮到${side}方`;
 }
 
 canvas.addEventListener("click", (event) => {
@@ -75,15 +126,12 @@ canvas.addEventListener("click", (event) => {
     return;
   }
 
-  preview = cell;
-  render();
-  statusEl.textContent =
-    `row=${cell.row}, col=${cell.col} · 将来要发 ${JSON.stringify({ row: cell.row, col: cell.col })}`;
+  sendMove(cell.row, cell.col);
 });
 
 try {
   render();
-  statusEl.textContent = "点交叉点试试（本地预览，还没发给后端）";
+  statusEl.textContent = "点交叉点试试（棋子位置由后端决定）";
 } catch (err) {
   statusEl.textContent = `出错了：${err.message}`;
   statusEl.style.color = "#b3261e";
