@@ -12,6 +12,14 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Discussion · Should the candidate parameters be randomised? (raised by the user)
+
+- **Idea**: let `CANDIDATE_RADIUS` / `MAX_CANDIDATES` take random values in a range, tightening as the move count grows.
+- **Assessment**: the *adaptive* instinct is right; *random* is the wrong mechanism.
+- **Randomising breaks three things**: ① the differential test — pruned and unpruned search must agree, which is impossible with different candidate sets; ② reproducibility — the same position gives a different move on a second click, so bugs cannot be reproduced; ③ latency jitter — 20 ms one move, 400 ms the next.
+- **Three better substitutes**: ① a **deterministic schedule** (cap tightens with move count, still reproducible); ② **random tie-breaking** (pick randomly among equal-scoring moves — variety without losing strength); ③ **difficulty levels** (depth 1/2/3 with cap 12/24/40).
+- **Pending**: implement whichever the user picks.
+
 ### Discussion · What "heuristic" actually means
 
 - **Definition**: a **cheap but imperfect proxy** standing in for an **expensive but true answer**. No optimality guarantee — only "something good enough, fast enough".
