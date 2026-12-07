@@ -1,5 +1,7 @@
 # 素材库 `available_material`
 
+> English version: [README-en.md](README-en.md)
+
 Pre 要用的原料都放这里。**这不是最终 PPT**，而是可以直接搬进幻灯片、讲稿或现场演示的东西。
 
 | 目录 | 放什么 | 特点 |

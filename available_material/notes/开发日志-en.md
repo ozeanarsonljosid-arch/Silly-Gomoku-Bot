@@ -1,0 +1,227 @@
+# Development log
+
+> 中文版：[开发日志.md](开发日志.md)
+
+> Purpose: what each step did, which traps we hit, which numbers came out.
+> This is raw material for the talk (the slides are built in stage 8).
+>
+> **Rule: every conversation round updates this file** — explanation-only rounds too.
+> At most five lines per entry, newest at the top.
+
+---
+
+## 2026-12-07 · Material library and teaching
+
+### Step 15 · Rebuilding the evaluation page as a lesson
+
+- **Feedback**: the previous version was a tool, not a lesson — no easy-to-hard path, no exercise.
+- **Change**: rules and the scoring table at the top; body ordered empty board → one stone → two stones → open three → closed three → jump four; a final "L-shaped three" exercise.
+- **Numbers (identical to Python)**: empty 0; one stone 20 (20 windows); two stones 72; open three 667 (3×200+2×10+47×1); closed three 256 (1×200+…); jump four 20 683.
+- **Exercise design**: L-shaped three at (7,7)(7,8)(8,7) = **156**, because it has **zero three-stone windows** (12 two-stone, 36 one-stone). Same three stones, four times less than an open three.
+- **Teaching point**: the score depends on "can these stones line up", not on "how many stones".
+
+### Step 14 · Evaluation walkthrough page
+
+- **Context**: the user said the confusing part is the evaluation, not the search.
+- **What was built**: `html/03-估值算法.html`, ten preset positions stepping through "enumerate 572 → look up → accumulate", with a per-count breakdown and a comparison table.
+- **Conclusion**: splitting one number into "how much each of the 84 windows contributes" removes the mystery.
+- **Numbers** (page verified against Python): one stone 20 windows / 20 points; open three 52 / 667; closed three 48 / 256; jump three 478; jump four 20 683; open four 40 482; five 1 040 497.
+- **Teaching point**: **same shape, one end blocked → effective windows 52 → 48, score 667 → 256**. The difference is not "value per stone" but "how many windows can still grow".
+
+### Step 13 · Evaluation rework: threat weights
+
+- **Trigger**: the user pointed out that `●●○●` (broken three), `●●●○●` and `●●○●●` (broken fours) are all deadly, and "contiguous runs" scoring cannot see any of them.
+- **Tried a pattern table** (`011110` style strings): semantically right but **slow** (743 µs) and the same stones matched several patterns, falsely triggering the "four-three combo" bonus (a jump four scored 61 000).
+- **Settled on**: back to 5-cell windows, but with threat weights — `0 / 1 / 10 / 200 / 20000 / 1000000`. **A four-stone window is worth 20 000**, so jump threes and jump fours are covered naturally.
+- **Numbers**: evaluation **366 µs**; depth-2 search 16 ms / 55 nodes; open three 667, closed three 256, jump four 20k, open four 40k, five 1.04M.
+- **Behaviour verified**: open three → black blocks; jump three `●●○●` → black blocks (7,7). Both have tests.
+- **Still open** (stage 6): open vs closed three only 2.6×; **double three, four-three, double four** not weighted as combinations; overlines not judged separately.
+
+#### Appendix: deadly patterns (proposed by the user, extended here)
+
+| Shape | Name | Threat |
+|---|---|---|
+| `●●●●●` | five | already won |
+| `○●●●●○` | open four | both ends make five; cannot be blocked |
+| `×●●●●○` | rush four | five in one move; must block that end |
+| `●●●○●` / `●●○●●` | jump four | same, with one gap |
+| `○●●●○` | open three | if ignored, becomes an open four |
+| `●●○●` / `●○●●` | broken three | if ignored, becomes a four |
+| two open threes | double three | only one can be blocked → usually lost |
+| open three + rush four | four-three | two threats, cannot answer both |
+| two rush fours | double four | same |
+
+### Step 12 · Pattern evaluation (version B)
+
+- **Trigger**: watching the demo, the user said "an open three that is not blocked is death — nobody plays like that"; window scoring really cannot tell an open three from a closed one.
+- **What was built**: `pattern_score_for()` walked contiguous runs in four directions and scored by length plus open ends: open four 100 000 / rush four 10 000 / open three 1 000 / closed three 100 / open two 100. Search switched to it.
+- **Conclusion**: **same length, "both ends open" is worth ten times "one end open"** — that single rule buys the "answer the threat" behaviour.
+- **Numbers**: evaluation 349 µs → 61 µs (**5.7× faster and stronger**); depth-2 search 231 ms → **7 ms / 106 nodes**; against an open three the engine now blocks (7,8).
+- **Trap (still open)**: in `02-棋盘搜索演示.html` black's candidate list was hard-coded and **did not include the blocking points**, so it could not block even if it wanted to — a demo-script problem, not an evaluation problem.
+
+### Discussion · "Why is (7,7) the best move? Show me the arithmetic" (asked by the user)
+
+- **Question**: four candidates and one number on screen, with no way to see where the number came from.
+- **Answer in three layers**:
+  ① **Leaf**: after white blocks (7,7), white scores 366 = three "3-stone windows" × 200 + 66 of small stuff; black drops from **1161 to 50** (the 4-stone window `(7,3)(7,4)(7,5)(7,6)(7,7)` is void the moment a white stone enters it).
+  ② **Opponent layer**: black's three replies leave white 248 / 299 / **200**; black takes the minimum → the move is worth 200.
+  ③ **Our layer**: of white's four candidates, the other three lose to black's (7,7) making five → **−1 000 000**. Take the maximum → play (7,7).
+- **The most valuable line**: search earns its keep almost entirely by **avoiding −∞**; 200 vs 248 is meaningless, the evaluation cannot tell them apart.
+- **Note to future self**: in the talk, **work one number out live**, otherwise the audience stalls on "why is that the best".
+
+### Step 11 · Search demo on a real board
+
+- **What was built**: `html/02-棋盘搜索演示.html` — board / search tree / evaluation detail / narration on one screen, 20 steps for one depth-2 search.
+- **Conclusion**: an abstract tree cannot explain "where the score comes from"; **the board, the stone, and the window highlight must be side by side** before an audience believes the number.
+- **Numbers**: a rush-four position (left end blocked) with four white candidates; only **6 leaves** evaluated and **3 prunes**; blocking scores 200, not blocking −∞.
+- **Traps**: ① when counting "remaining candidates" during a prune, exclude **occupied points**, otherwise the count is one too high; ② the prune narration must use the `minVal` of that moment, otherwise the page prints `undefined`.
+
+### Step 10 · Material library + alpha-beta animation
+
+- **What was built**: `available_material/{html,cards,notes}`; a single-file HTML animating alpha-beta in 12 steps; moved the card and this log into the library.
+- **Conclusion**: **teaching material must be ready to walk on stage** — a number, a comparison, or a figure; if it has none, it does not go in.
+- **Numbers**: 8 leaves, only 5 evaluated; autoplay 1.5 s per step ≈ 18 s, one demo slot.
+- **TODO**: the plan mentions `docs/learning/` and `docs/presentation/`, but material now lives in `available_material/` — **paths out of sync, to be reconciled**.
+
+### Discussion · "An unblocked open four is already a loss" (raised by the user)
+
+- **The user's point**: when the bot decides, black has already moved; an open four that is not blocked is as dead as five in a row.
+- **Conclusion**: correct. An open four is a double threat; white can block only one end. **The exception is white having a move that makes five first.**
+- **Output**: this, together with double three, four-three, broken three, and open/closed confusion, went into the README section on the evaluation's blind spots.
+
+### Discussion · Is backtracking the skeleton of the search
+
+- **Conclusion**: yes, but only the skeleton. Three layers stack:
+  **backtracking** (try → recurse → undo) + **negamax** (the opponent optimises too, so negate) + **alpha-beta** (branch-and-bound style pruning).
+- **Stage line**: backtracking guarantees "no misses", alpha-beta guarantees "not slow", negamax guarantees "correct".
+- **Extension**: the stage-5 endgame DP is the same skeleton plus memoisation. **Backtracking → search → DP are one line.**
+
+### Discussion · Alpha-beta did not land → change the analogy
+
+- **Problem**: the first explanation mixed recursion and pruning; the listener fell behind.
+- **Fix**: teach recursion alone first (with a printed call trace), then explain alpha-beta with a job-hunting analogy — a standing offer of 8000 (alpha), a company that says "we cap at 5000" (beta), **so you stop interviewing**.
+- **Output**: `html/01-搜索树动画.html`, 12 visible steps.
+
+---
+
+## 2026-12-07 · Coding (steps 1–9)
+
+### Step 9 · Search: negamax + alpha-beta　`81f52ce`
+
+- **What was built**: candidates (one cell around existing stones, at most 24) → negamax recursion → alpha-beta pruning; the AI endpoint switched from random to search.
+- **Conclusion**: search = **backtracking (skeleton) + negamax (scoring) + branch and bound (pruning)**, three layers.
+- **Numbers**: depth 2, unpruned 601 nodes / 231 ms; pruned 72 nodes / 20 ms. **Identical score (1073).**
+- **Trap**: search must be able to undo, so `Game.undo()` came first; history has to carry `previous_status`, otherwise undoing a winning move leaves the game stuck as finished.
+
+### Step 8 · Evaluation: 5-cell windows　`c08bd9b`
+
+- **What was built**: split the board into **572 windows of length 5**, score each by how many of my stones it holds.
+- **Conclusion**: the weights `0/1/10/100/1000/100000` are **hand-set feel**; a four is worth ten times a three because it is one move from winning.
+- **Numbers**: one evaluation **375 µs** (two passes, 1144 windows); one stone 20 (it sits in 20 windows); three in a row 367; open four 2282; five 102 297.
+- **Trap**: this evaluation **cannot tell an open three from a closed one** and does not know whose turn it is — recorded as a README TODO.
+
+### Step 7 · Win detection: naive first, fast second　`9334838` → `30c9a1d`
+
+- **What was built**: the naive full-board scan first (4 directions × 225 cells), then the local check around the placed stone, with the naive version as the oracle.
+- **Conclusion**: **a new five must pass through the stone just played**, so checking locally is enough (a mathematical argument, not laziness).
+- **Numbers**: naive **23.5 µs**, fast **1.1 µs**, measured **20.8×**; comparison counts suggest 140×.
+- **Trap**: theory says 140×, measurement says 21× — the scan skips empty cells with one comparison, and the constant factor shrinks the gap. **Measure.**
+
+### Step 6 · The computer replies, and a refresh no longer loses stones　`12b44e7`
+
+- **What was built**: `GET /games/{id}` so the page fetches state on load; `POST /ai-move` so the engine plays. Back then the AI was **a random empty cell**.
+- **Conclusion**: **state exists once, on the server**. The lost stones after refresh happened because the frontend believed it owned the game.
+- **Trap**: the frontend's `await` order was wrong and the engine could move before the player's move finished.
+
+### Step 5 · First real integration　`e989158` → `8f65eda`
+
+- **What was built**: the backend validates moves (out of range / occupied / wrong type); the frontend sends a real `fetch` and redraws whatever board the backend returns.
+- **Conclusion**: **the frontend no longer keeps a game state**, it only renders.
+- **Trap**: CORS. 5173 and 8000 are different origins, and a JSON POST triggers an `OPTIONS` preflight; without an answer the browser cuts it off.
+
+### Step 4 · Mapping a click to coordinates　`b942747`
+
+- **What was built**: pixels → row/col in `geom.js` (a pure function, 7 JS tests), a preview stone on click, and the first API contract.
+- **Conclusion**: **two coordinate systems** (screen pixels vs board coordinates) may convert in exactly one place, and tests must pin it down.
+- **Trap**: the canvas can be scaled by CSS, so the event coordinates must be multiplied by `canvas.width / rect.width`.
+
+### Step 3 · Empty board　`6036269`
+
+- **What was built**: `index.html` / `style.css` / `board.js`, a 15×15 empty board on port 5173.
+- **Conclusion**: structure / style / behaviour in three files; the canvas size is computed from constants, never written twice.
+- **Trap**: the browser cached the old JS and kept showing white. Added `?v=N` and an on-page error reporter.
+
+### Steps 1–2 · Backend heartbeat + test skeleton　`406e7df`
+
+- **What was built**: a 55-line stdlib backend answering `/health`, plus `pyproject.toml` configured for pytest.
+- **Conclusion**: **separate what can be computed from what needs a network** (`route()` is pure), so tests finish in 0.02 s.
+- **Trap**: `python src/gomoku_dp/server.py` and `python -m ...` resolve imports differently; added a compatibility shim.
+
+---
+
+## 2026-12-06 · Planning
+
+### Plan v0.3 signed off　`af485f5` → `3704ff5`
+
+- **What was built**: read v0.2 (a six-week team plan), rewrote it as a one-person plan, in Chinese and English, then rebalanced towards algorithms.
+- **Conclusion**: the frontend dropped from "a full application" to "**just enough of a visual layer**"; the three saved days went to experiments (stage 7).
+- **Numbers**: algorithms and experiments 80% / frontend and integration 20%; 9.5 weeks; 8 stages.
+- **Quotable** (from the plan): **cutting a feature costs you a piece; cutting validation costs you the knowledge of whether the rest is crooked.**
+
+### Six rounds of reading the plan
+
+- Round 1: what is delivered, why the engine splits in two regimes
+- Round 2: frontend/backend split, ports, contract
+- Round 3: why the eight stages are ordered that way (dependencies)
+- Round 4: the L1–L5 separation skills
+- Round 5: the six-field task card, and the working rhythm
+- Round 6: what to cut, the default assumptions, the glossary
+
+---
+
+## Material pool (ready for slides or Q&A)
+
+### 1. Numbers you can quote
+
+| Number | Where it goes |
+|---|---|
+| 3²²⁵ ≈ 10¹⁰⁷ positions; the observable universe has ~10⁸⁰ atoms | why full-board DP is infeasible (opening) |
+| 572 windows | how evaluation works |
+| 23.5 µs → 1.1 µs (20.8×) | optimisation needs measurement |
+| 601 nodes / 231 ms → 72 nodes / 20 ms | the value of alpha-beta |
+| 46 tests | how correctness is guaranteed |
+
+### 2. Lines worth quoting
+
+- Cutting a feature costs you a piece; **cutting validation costs you the knowledge of whether the rest is crooked**.
+- **The evaluation function is intuition; search exists to correct it.**
+- **Get it right first, then get it fast** — optimisation without tests is gambling.
+- **The dumb version is not a failure; it is the best testing tool you have.**
+- Every optimisation needs **accounting**: pruning 90% of the candidates means admitting you might miss a move.
+
+### 3. Traps we actually hit (ready answers for "what was hard?")
+
+1. Windows PowerShell execution policy blocked an unsigned script → switched to `.cmd`
+2. An old process held the port, so the new code never ran (returned 501) → `netstat` to find the PID, then kill it
+3. The browser's CORS preflight went unanswered → backend learned `OPTIONS`
+4. The server root was already `web/`, so `/web/index.html` 404'd
+5. Refreshing lost stones → state was not on the server
+6. The browser cached old JS → `?v=N`
+
+### 4. Before/after tables
+
+| Comparison | Data |
+|---|---|
+| full scan vs local check | 4500 comparisons → 32; measured 20.8× |
+| unpruned vs alpha-beta | 601 nodes → 72; 231 ms → 20 ms; identical answer |
+| approximate search vs exact endgame | to be produced in stage 5 |
+
+### 5. Predicted questions (audience and examiner)
+
+| Question | 30-second answer |
+|---|---|
+| **Why is this move the best? How is the score computed?** | Three layers: leaves score by 5-cell windows → opponent layer takes the minimum → our layer takes the maximum. Working through the 1161→50 step live is the most convincing. |
+| The evaluation is crude — does it work? | No, which is why there is search, and why the endgame is solved exactly. Evaluation is intuition; search corrects it. |
+| Can pruning cut away the right answer? | No. `alpha ≥ beta` is a **provable** condition, and a differential test requires the pruned and unpruned versions to agree. |
+| Why not solve the whole board? | 3²²⁵ ≈ 10¹⁰⁷ positions; the universe has 10⁸⁰ atoms. It cannot be done, hence the two regimes. |
+| Why no Renju, no AlphaZero? | The scope is written into the plan: first prove that "exact endgame + approximate search + experiments" holds together. |

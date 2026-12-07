@@ -1,0 +1,74 @@
+# Material library `available_material`
+
+> 中文版：[README.md](README.md)
+
+Everything the talk needs lives here. **This is not the final slide deck**; it is material that can be dropped straight into slides, a script, or a live demo.
+
+| Directory | Contents | Shape |
+|---|---|---|
+| `html/` | Visualisations you can run live | single file, double-click, no network |
+| `cards/` | Principle cards: intuition → formalisation → pseudocode → code mapping → complexity | one algorithm per card |
+| `notes/` | Development log: what each step did, the key numbers, the traps | newest first |
+
+---
+
+## What is here
+
+### `html/03-估值算法.html`
+
+**From 0 points to 40 000.** The page is a path from easy to hard:
+
+1. **Rules + scoring table** (0/1/10/200/20000/1000000) at the top
+2. **Scenario 1** empty board → 0
+3. **Scenario 2** one stone at the centre → 20 (it sits in 20 windows)
+4. **Scenario 3** two stones in a row → 72
+5. **Scenario 4** open three → 667 (**with a per-window walkthrough**)
+6. **Scenario 5** closed three (left end blocked) → 256, for comparison
+7. **Scenario 6** jump four → 20 683
+8. **Exercise**: what is an L-shaped three worth? (answer 156, expandable working)
+
+**One sentence carries the talk**: the score is not "how many stones", it is "how many windows can still grow".
+
+### `html/02-棋盘搜索演示.html`
+
+**Search on a real board.** Position: black has (7,3)–(7,6) four in a row, the left end is blocked by white, so (7,7) is the only saving point.
+
+Four things on one screen:
+
+1. **Board**: the stone being tried, the stone just played (red ring), and which 5-cell windows produced the score (gold highlight)
+2. **Search tree**: root → four white candidates → black's replies (pruned branches drawn dashed with ✂)
+3. **Narration**: why each step happens, when alpha updates, why pruning is safe
+4. **Numbers**: leaf scores, the conclusion per candidate, the alpha floor
+
+**Three beats for the talk:**
+
+> Beat 1 (board): white is facing a rush four; only (7,7) saves it.
+> Beat 2 (arithmetic): after white blocks, black's three replies leave white 248 / 299 / 200 — black picks 200, so the move is worth 200.
+> Beat 3 (pruning): if white plays elsewhere, black's first reply makes five, −∞. **Worse than the 200 floor, so the remaining replies are skipped.** Four candidates, six leaves evaluated.
+
+### `html/01-搜索树动画.html`
+
+**Alpha-beta in miniature.** An abstract 8-leaf tree in 12 steps, used to **explain the idea first** (no board involved).
+
+- Arrow keys step through
+- "Autoplay" runs at 1.5 s per step
+
+**Suggested order**: 01 (concept), then 02 (real board). Together about three minutes — one demo slot.
+
+### `cards/01-胜负判定-en.md`
+
+The win-detection card: why four directions suffice, why "check only the placed stone" is correct, and the complexity of the naive and fast versions.
+
+### `notes/开发日志-en.md`
+
+Timeline from the planning stage to step 15, plus the material pool (numbers to quote, quotable lines, a trap list, comparison tables).
+
+---
+
+## How to add material
+
+- A new visualisation → `html/`, named `NN-topic.html`
+- A new algorithm explanation → `cards/`, one per algorithm, keep it short
+- A new trap or a new number → append to the matching section of `notes/开发日志-en.md`
+
+**Rule: material must be ready to walk on stage** — a number, a comparison, or a figure. If it has none of the three, it belongs in `notes`, not `html`.

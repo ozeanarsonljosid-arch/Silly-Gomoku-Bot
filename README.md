@@ -1,5 +1,7 @@
 # Gomoku DP
 
+> English version: [README-en.md](README-en.md)
+
 课程项目：五子棋 AI + 精确残局动态规划。
 
 ## 目标
