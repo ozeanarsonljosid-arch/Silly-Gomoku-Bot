@@ -4,6 +4,8 @@
 胜负判定、五连检测留给第 2 关——那时会有专门的测试盯它。
 """
 
+import random
+
 SIZE = 15
 
 EMPTY = 0
@@ -41,6 +43,28 @@ class Game:
         self.board[row][col] = self.turn
         self.history.append((row, col, self.turn))
         self.turn = WHITE if self.turn == BLACK else BLACK
+
+    def legal_moves(self) -> list[tuple[int, int]]:
+        """所有还能下的位置。棋盘是 15×15，最多 225 个。"""
+        return [
+            (row, col)
+            for row in range(SIZE)
+            for col in range(SIZE)
+            if self.board[row][col] == EMPTY
+        ]
+
+    def play_random(self, rng: random.Random | None = None) -> tuple[int, int]:
+        """最笨的 AI：在合法位置里闭眼挑一个。
+
+        它存在的意义只是"把回合走下去"，让整个流程先转起来。
+        第 3 关会把它换成真正的搜索。
+        """
+        moves = self.legal_moves()
+        if not moves:
+            raise IllegalMove("game_over", "棋盘满了")
+        row, col = (rng or random).choice(moves)
+        self.play(row, col)
+        return row, col
 
     def state(self) -> dict:
         """给前端的完整状态。前端不自己维护棋局，只照着这个画。"""

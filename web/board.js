@@ -11,7 +11,7 @@ const STAR_POINTS = [
 ];
 
 const API = "http://127.0.0.1:8000";
-const GAME_ID = "demo"; // 先固定一局，刷新页面还是同一局
+const GAME_ID = "demo";
 
 const canvas = document.getElementById("board");
 const statusEl = document.getElementById("status");
@@ -33,6 +33,7 @@ const MESSAGES = {
   bad_request: "坐标不对",
   bad_json: "请求格式不对",
   not_found: "接口地址不对",
+  game_over: "棋局已经结束",
 };
 
 function drawGrid() {
@@ -84,7 +85,39 @@ function render() {
   if (state) drawStones(state.board);
 }
 
-// 把"我想下这里"发给后端，然后照后端返回的棋盘重画
+const OFFLINE = "连不上后端：8000 那个窗口开了吗？";
+
+// 页面一打开，先问后端"现在棋盘什么样"——所以刷新不会丢子
+async function loadState() {
+  const response = await fetch(`${API}/games/${GAME_ID}`);
+  const data = await response.json();
+  state = data.state;
+  render();
+}
+
+async function aiMove() {
+  statusEl.textContent = "电脑在想…";
+
+  let response;
+  try {
+    response = await fetch(`${API}/games/${GAME_ID}/ai-move`, { method: "POST" });
+  } catch (err) {
+    statusEl.textContent = OFFLINE;
+    return;
+  }
+
+  const data = await response.json();
+  if (!response.ok) {
+    statusEl.textContent = MESSAGES[data.error] || data.error;
+    return;
+  }
+
+  state = data.state;
+  render();
+  const { row, col } = data.last_move;
+  statusEl.textContent = `电脑下了 (${row}, ${col})，轮到你了`;
+}
+
 async function sendMove(row, col) {
   statusEl.textContent = "发送中…";
 
@@ -96,13 +129,11 @@ async function sendMove(row, col) {
       body: JSON.stringify({ row, col }),
     });
   } catch (err) {
-    // fetch 只有在"根本没连上"时才会抛异常（比如后端没开）
-    statusEl.textContent = "连不上后端：8000 那个窗口开了吗？";
+    statusEl.textContent = OFFLINE;
     return;
   }
 
   const data = await response.json();
-
   if (!response.ok) {
     statusEl.textContent = MESSAGES[data.error] || data.error;
     return;
@@ -110,8 +141,7 @@ async function sendMove(row, col) {
 
   state = data.state;
   render();
-  const side = state.turn === 1 ? "黑" : "白";
-  statusEl.textContent = `你下了 (${row}, ${col})，现在轮到${side}方`;
+  await aiMove();
 }
 
 canvas.addEventListener("click", (event) => {
@@ -129,10 +159,14 @@ canvas.addEventListener("click", (event) => {
   sendMove(cell.row, cell.col);
 });
 
-try {
+(async function boot() {
   render();
-  statusEl.textContent = "点交叉点试试（棋子位置由后端决定）";
-} catch (err) {
-  statusEl.textContent = `出错了：${err.message}`;
-  statusEl.style.color = "#b3261e";
-}
+  statusEl.textContent = "正在读取棋局…";
+  try {
+    await loadState();
+    statusEl.textContent = "点交叉点落子（你执黑先行）";
+  } catch (err) {
+    statusEl.textContent = OFFLINE;
+    statusEl.style.color = "#b3261e";
+  }
+})();

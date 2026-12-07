@@ -28,24 +28,44 @@ def route(path: str) -> tuple[int, dict]:
     """GET：把网址变成 (状态码, 响应内容)。纯函数，方便测试。"""
     if path == "/health":
         return 200, {"ok": True, "service": "gomoku-dp", "version": "0.1.0"}
+
+    # GET /games/{id} —— 页面一打开就来问"现在棋盘什么样"
+    parts = [p for p in path.split("/") if p]
+    if len(parts) == 2 and parts[0] == "games":
+        game = GAMES.setdefault(parts[1], Game())
+        return 200, {"ok": True, "state": game.state()}
+
     return 404, {"ok": False, "error": "not_found", "path": path}
 
 
 def route_post(path: str, body: dict) -> tuple[int, dict]:
-    """POST /games/{gameId}/moves：落子。
+    """POST：落子 或 让电脑走一步。
 
     参数用显式的 body / GAMES，而不是从请求里直接读——
     这样测试可以自己造一局棋，不依赖服务器。
     """
     parts = [p for p in path.split("/") if p]  # "/games/abc/moves" -> ["games","abc","moves"]
 
-    if len(parts) == 3 and parts[0] == "games" and parts[2] == "moves":
+    if len(parts) == 3 and parts[0] == "games" and parts[2] in ("moves", "ai-move"):
         game = GAMES.setdefault(parts[1], Game())
+
+        if parts[2] == "moves":
+            try:
+                game.play(body.get("row"), body.get("col"))
+            except IllegalMove as exc:
+                return 400, {"ok": False, "error": exc.code}
+            return 200, {"ok": True, "state": game.state()}
+
+        # parts[2] == "ai-move"
         try:
-            game.play(body.get("row"), body.get("col"))
+            row, col = game.play_random()
         except IllegalMove as exc:
             return 400, {"ok": False, "error": exc.code}
-        return 200, {"ok": True, "state": game.state()}
+        return 200, {
+            "ok": True,
+            "last_move": {"row": row, "col": col},
+            "state": game.state(),
+        }
 
     return 404, {"ok": False, "error": "not_found", "path": path}
 

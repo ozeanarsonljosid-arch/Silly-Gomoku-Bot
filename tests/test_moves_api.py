@@ -54,3 +54,26 @@ def test_unknown_path_is_404():
     status, body = server.route_post("/nope", {})
     assert status == 404
     assert body["error"] == "not_found"
+
+def test_get_state_creates_a_fresh_game():
+    status, body = server.route("/games/brand-new")
+    assert status == 200
+    assert body["ok"] is True
+    assert body["state"]["turn"] == 1
+    assert len(body["state"]["board"]) == 15
+
+
+def test_ai_move_returns_last_move_and_new_state():
+    status, body = server.route_post("/games/g2/ai-move", {})
+    assert status == 200
+    assert body["ok"] is True
+    row, col = body["last_move"]["row"], body["last_move"]["col"]
+    assert body["state"]["board"][row][col] == 1
+    assert body["state"]["turn"] == 2
+
+
+def test_two_ai_moves_alternate_colour():
+    server.route_post("/games/g3/ai-move", {})
+    _, body = server.route_post("/games/g3/ai-move", {})
+    row, col = body["last_move"]["row"], body["last_move"]["col"]
+    assert body["state"]["board"][row][col] == 2

@@ -52,3 +52,27 @@ def test_state_has_the_three_fields_the_contract_promises():
     assert len(state["board"]) == 15
     assert len(state["board"][0]) == 15
     assert state["status"] == "playing"
+
+def test_legal_moves_is_225_on_empty_board():
+    assert len(Game().legal_moves()) == 225
+
+
+def test_play_random_picks_a_legal_cell_and_switches_turn():
+    import random
+
+    game = Game()
+    row, col = game.play_random(random.Random(42))
+    assert game.board[row][col] == BLACK
+    assert game.turn == WHITE
+    assert len(game.legal_moves()) == 224
+
+
+def test_play_random_never_reuses_a_cell():
+    import random
+
+    game = Game()
+    rng = random.Random(7)
+    seen = set()
+    for _ in range(30):
+        seen.add(game.play_random(rng))
+    assert len(seen) == 30

@@ -21,28 +21,31 @@ paths:
                 type: object
                 required: [ok, service]
                 properties:
-                  ok:
-                    type: boolean
-                    enum: [true]
-                  service:
-                    type: string
-                    example: gomoku-dp
-                  version:
-                    type: string
-                    example: 0.1.0
+                  ok: {type: boolean, enum: [true]}
+                  service: {type: string, example: gomoku-dp}
+                  version: {type: string, example: 0.1.0}
+
+  /games/{gameId}:
+    get:
+      summary: 取当前棋局（页面打开时第一件事就是问它）
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: 当前状态；这个 gameId 没见过就顺手开一局新的
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameState"
 
   /games/{gameId}/moves:
     post:
-      summary: 在指定位置落子
+      summary: 在指定位置落子（人类玩家）
       description: |
         后端是权威：它会判断这步合不合法、有没有五连、是否轮到这一方。
         前端只是把“我想下这里”这个意图发过来，不自己判断。
       parameters:
-        - name: gameId
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/GameId"
       requestBody:
         required: true
         content:
@@ -63,57 +66,94 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /games/{gameId}/ai-move:
+    post:
+      summary: 让电脑走一步
+      description: |
+        当前实现是最笨的随机落子，只为把回合走下去。
+        第 3 关会换成正经的搜索算法，接口形状不变——这就是契约的价值。
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: 电脑走了一步
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiMoveResult"
+        "400":
+          description: 棋盘已满
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
 components:
+  parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema:
+        type: string
+
   schemas:
     Move:
       type: object
       required: [row, col]
       additionalProperties: false
       properties:
-        row:
+        row: {type: integer, minimum: 0, maximum: 14}
+        col: {type: integer, minimum: 0, maximum: 14}
+
+    BoardState:
+      type: object
+      required: [board, turn, status]
+      properties:
+        board:
+          description: 15 行 × 15 列；0 = 空，1 = 黑，2 = 白
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+              enum: [0, 1, 2]
+        turn:
+          description: 轮到谁；1 = 黑，2 = 白
           type: integer
-          minimum: 0
-          maximum: 14
-        col:
-          type: integer
-          minimum: 0
-          maximum: 14
+          enum: [1, 2]
+        status:
+          type: string
+          enum: [playing, black_win, white_win, draw]
 
     GameState:
       type: object
       required: [ok, state]
       properties:
-        ok:
-          type: boolean
-          enum: [true]
+        ok: {type: boolean, enum: [true]}
         state:
+          $ref: "#/components/schemas/BoardState"
+
+    AiMoveResult:
+      type: object
+      required: [ok, last_move, state]
+      properties:
+        ok: {type: boolean, enum: [true]}
+        last_move:
           type: object
-          required: [board, turn, status]
+          required: [row, col]
           properties:
-            board:
-              description: 15 行 × 15 列；0 = 空，1 = 黑，2 = 白
-              type: array
-              items:
-                type: array
-                items:
-                  type: integer
-                  enum: [0, 1, 2]
-            turn:
-              description: 轮到谁；1 = 黑，2 = 白
-              type: integer
-              enum: [1, 2]
-            status:
-              type: string
-              enum: [playing, black_win, white_win, draw]
+            row: {type: integer}
+            col: {type: integer}
+        state:
+          $ref: "#/components/schemas/BoardState"
 
     Error:
       type: object
       required: [ok, error]
       properties:
-        ok:
-          type: boolean
-          enum: [false]
+        ok: {type: boolean, enum: [false]}
         error:
           type: string
           description: 机器可读的错误代号，前端自己翻译成人话
-          example: not_found
+          example: occupied
