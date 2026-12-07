@@ -10,6 +10,14 @@
 
 ---
 
+### Status · Where we stand after step 21
+
+- **Done**: stages 1–4 (skeleton, rules, search, frontend-backend integration) plus candidate quality (fatal points always kept, ordering by killing points created, cap shrinking as the board fills).
+- **Numbers**: `pytest` **64 passed**; a midgame move takes ~50 ms over ~100 nodes; pruning cut 601 nodes to 72.
+- **Material**: one card, four topic pages (both languages), a bilingual log.
+- **Not done**: the exact endgame DP (stage 5), transposition table and time control (stage 6), win-rate experiments (stage 7), the presentation (stage 8).
+- **Next**: stage 5 — with ≤ 12 empty cells, a memoised DP returns win/draw/loss, cross-checked against brute force.
+
 ## 2026-12-07 · Material library and teaching
 
 ### Step 21 · Candidate ordering by counting killing points
