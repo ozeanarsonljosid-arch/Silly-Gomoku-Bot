@@ -21,6 +21,12 @@ from gomoku_dp.search import Searcher
 HOST = "127.0.0.1"  # 只监听本机，外面的机器访问不到
 PORT = 8000         # 门牌号；前端将来用 5173
 
+# 电脑思考的预算与深度上限。
+# 深度 5 实测约 10 秒一步（每深一层贵约 20 倍），所以预算给到 12 秒；
+# 想让它在别处跑得快，改这两个数就行（测试里会被调小）。
+AI_TIME_MS = 12000
+AI_MAX_DEPTH = 5
+
 # 内存里存对局：{game_id: Game}。重启就没了，够用。
 GAMES: dict[str, Game] = {}
 
@@ -62,7 +68,7 @@ def route_post(path: str, body: dict) -> tuple[int, dict]:
             return 200, {"ok": True, "state": game.state()}
 
         # parts[2] == "ai-move"：让搜索挑一步
-        searcher = Searcher(time_limit_ms=2500, max_depth=6)   # 上限 6 层，实际到几层看时间
+        searcher = Searcher(time_limit_ms=AI_TIME_MS, max_depth=AI_MAX_DEPTH)
         result = searcher.choose(game)
         if result["row"] is None:
             return 400, {"ok": False, "error": "game_over"}
