@@ -33,7 +33,7 @@ def random_games(count: int, plies: int, seed: int) -> list[Game]:
 
 
 def bench(game: Game) -> tuple[float, float]:
-    row, col, player = game.history[-1]
+    row, col, player = game.history[-1][:3]
     loops = 200
 
     start = time.perf_counter()

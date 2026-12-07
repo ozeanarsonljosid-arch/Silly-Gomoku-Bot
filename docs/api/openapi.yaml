@@ -136,7 +136,7 @@ components:
 
     AiMoveResult:
       type: object
-      required: [ok, last_move, state]
+      required: [ok, last_move, ai, state]
       properties:
         ok: {type: boolean, enum: [true]}
         last_move:
@@ -145,6 +145,14 @@ components:
           properties:
             row: {type: integer}
             col: {type: integer}
+        ai:
+          description: 这次思考的统计，方便前端显示"电脑想了想"
+          type: object
+          required: [depth, nodes, score]
+          properties:
+            depth: {type: integer, description: 往前看了几层}
+            nodes: {type: integer, description: 算了多少个局面}
+            score: {type: integer, description: 这个局面的评估分}
         state:
           $ref: "#/components/schemas/BoardState"
 

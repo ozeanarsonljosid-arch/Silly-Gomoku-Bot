@@ -16,6 +16,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from gomoku_dp.game import Game, IllegalMove
+from gomoku_dp.search import Searcher
 
 HOST = "127.0.0.1"  # 只监听本机，外面的机器访问不到
 PORT = 8000         # 门牌号；前端将来用 5173
@@ -56,14 +57,19 @@ def route_post(path: str, body: dict) -> tuple[int, dict]:
                 return 400, {"ok": False, "error": exc.code}
             return 200, {"ok": True, "state": game.state()}
 
-        # parts[2] == "ai-move"
-        try:
-            row, col = game.play_random()
-        except IllegalMove as exc:
-            return 400, {"ok": False, "error": exc.code}
+        # parts[2] == "ai-move"：让搜索挑一步
+        result = Searcher(depth=2).choose(game)
+        if result["row"] is None:
+            return 400, {"ok": False, "error": "game_over"}
+        game.play(result["row"], result["col"])
         return 200, {
             "ok": True,
-            "last_move": {"row": row, "col": col},
+            "last_move": {"row": result["row"], "col": result["col"]},
+            "ai": {
+                "depth": result["depth"],
+                "nodes": result["nodes"],
+                "score": result["score"],
+            },
             "state": game.state(),
         }
 

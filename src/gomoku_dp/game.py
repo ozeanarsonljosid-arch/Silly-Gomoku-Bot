@@ -33,7 +33,7 @@ class Game:
         self.board = [[EMPTY] * SIZE for _ in range(SIZE)]
         self.turn = BLACK
         self.status = "playing"
-        self.history: list[tuple[int, int, int]] = []
+        self.history: list[tuple[int, int, int, str]] = []
 
     def play(self, row: int, col: int) -> None:
         if not (isinstance(row, int) and isinstance(col, int)):
@@ -45,8 +45,9 @@ class Game:
         if self.board[row][col] != EMPTY:
             raise IllegalMove("occupied", "这个位置已经有棋子")
 
+        previous_status = self.status
         self.board[row][col] = self.turn
-        self.history.append((row, col, self.turn))
+        self.history.append((row, col, self.turn, previous_status))
 
         # 刚落下的这一方有没有连成五子？（只看落点周围，O(1)）
         if self._has_five_at(row, col, self.turn):
@@ -60,6 +61,19 @@ class Game:
 
         self.turn = WHITE if self.turn == BLACK else BLACK
 
+    def undo(self) -> None:
+        """撤销最后一手。
+
+        搜索要反复"下一手、算分、撤回"，所以撤销必须能精确还原：
+        棋盘、轮到谁、对局状态，三样都要回去。
+        """
+        if not self.history:
+            raise IllegalMove("nothing_to_undo", "没有可撤销的落子")
+
+        row, col, player, previous_status = self.history.pop()
+        self.board[row][col] = EMPTY
+        self.turn = player
+        self.status = previous_status
     def _line_length(self, row: int, col: int, drow: int, dcol: int, player: int) -> int:
         """从 (row,col) 出发，沿 (drow,dcol) 连续同色棋子的个数（含起点）。"""
         length = 0

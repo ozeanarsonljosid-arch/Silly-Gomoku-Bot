@@ -164,3 +164,25 @@ def test_fast_check_agrees_with_naive_scan_on_random_games():
             checked += 1
 
     assert checked > 100, "样本太少，对拍没意义"
+
+def test_undo_restores_board_turn_and_status():
+    game = Game()
+    game.play(7, 7)
+    game.play(7, 8)
+    game.undo()
+    assert game.board[7][8] == 0
+    assert game.turn == 2
+    assert game.status == "playing"
+    game.undo()
+    assert game.board[7][7] == 0
+    assert game.turn == 1
+    assert game.history == []
+
+
+def test_undo_restores_playing_after_a_win():
+    game = Game()
+    _play(game, [(7, 0), (0, 0), (7, 1), (0, 1), (7, 2), (0, 2), (7, 3), (0, 3), (7, 4)])
+    assert game.status == "black_win"
+    game.undo()
+    assert game.status == "playing"
+    assert game.turn == 1
