@@ -10,6 +10,13 @@
 
 ---
 
+### Discussion · Where else incremental (Zobrist) hashing is used
+
+- **Essence**: an **incrementally maintainable fingerprint of a set** — a small change updates it in O(1), and it can be undone.
+- **Same technique**: transposition tables and repetition detection in chess engines (threefold repetition, superko in Go), rollback netcode state checks (desync detection).
+- **Similar ideas**: checksums for "are these two datasets identical", anti-entropy with Merkle trees for locating differences, build systems hashing an input tree into an action key.
+- **One trap**: XOR cancels duplicates (two identical pieces XOR to zero) and ignores order — it fits sets and multisets, not sequences.
+
 ### Step 37 · Page 07 section 1 becomes a tree (and a UI rule is recorded)
 
 - **Request**: never use bar charts for game/search content again — draw a tree whenever it can be a tree.
