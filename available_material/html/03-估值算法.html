@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>估值算法 · 一个局面怎么变成分数</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --green:#1f5c4d; --gold:#c08a2e; --red:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 4px}
+  h1{margin:0;font-size:19px;letter-spacing:.5px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13px;line-height:1.7}
+  .grid{display:grid;grid-template-columns:500px 1fr;gap:16px;padding:14px 28px 10px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+  canvas{display:block;width:100%;height:auto;border-radius:6px}
+  h3{margin:2px 0 10px;font-size:13px;color:var(--green);letter-spacing:.5px}
+
+  .rules{font-size:13px;line-height:1.85}
+  .rules code{background:#f3efe6;padding:1px 5px;border-radius:4px;font-size:12px}
+  .table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  .table th,.table td{border-bottom:1px solid #eee7da;padding:5px 6px;text-align:right}
+  .table th:first-child,.table td:first-child{text-align:left}
+  .table tr.hit td{background:#fdf3df;font-weight:700}
+
+  .window-card{margin-top:12px;background:#fbf6ea;border:1px solid #eadfc6;
+               border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.8;min-height:96px}
+  .big{font-size:22px;font-weight:700;color:var(--green)}
+  .bad{color:var(--red);font-weight:700}
+
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;
+         font-size:13px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.on{background:var(--green);color:#fff;border-color:var(--green)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .counter{font-size:12px;color:var(--muted);margin-left:auto}
+
+  .summary{margin:0 28px 28px;background:#fff;border:1px solid var(--line);
+           border-radius:10px;padding:14px 16px}
+  .summary table{width:100%;border-collapse:collapse;font-size:13px}
+  .summary th,.summary td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee7da}
+  .summary td:last-child,.summary th:last-child{text-align:right}
+  .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>估值算法 · 一个局面怎么变成分数</h1>
+  <p>搜索的叶子必须能比较，所以每个局面都要有一个数字。这个页面把"数字怎么来的"逐步摊开。<br>
+     下面所有分数，和你项目里 <code>evaluate.py</code> 的 <code>evaluate_patterns()</code> 是同一套规则。</p>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <h3>棋盘（当前窗口高亮）</h3>
+    <canvas id="board"></canvas>
+    <div class="controls">
+      <button id="prev">上一步</button>
+      <button id="next" class="on">下一步</button>
+      <button id="play">自动播放</button>
+      <button id="reset">从头</button>
+    </div>
+    <div class="counter" id="counter"></div>
+  </div>
+
+  <div class="card">
+    <h3>规则：三步</h3>
+    <div class="rules">
+      <b>①</b> 把棋盘切成 <b>572 个"长度 5 的窗口"</b>（横 165 + 竖 165 + 两条斜各 121）。<br>
+      <b>②</b> 每个窗口：<br>
+      &nbsp;&nbsp;&nbsp;· 里面有<b>对方子</b> → 这个窗口 <code>0 分</code>（永远长不成五连）<br>
+      &nbsp;&nbsp;&nbsp;· 没有对方子 → 数我方几颗，查表：
+      <code>0→0 &nbsp; 1→1 &nbsp; 2→10 &nbsp; 3→200 &nbsp; 4→20000 &nbsp; 5→1000000</code><br>
+      <b>③</b> 全加起来，就是这一方的<b>威胁分</b>；净分 = 我方 − 对方。
+    </div>
+
+    <div class="window-card" id="windowCard"></div>
+
+    <table class="table" id="breakdown">
+      <thead><tr><th>窗口里有几颗黑子</th><th>窗口数</th><th>每个分</th><th>小计</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div style="margin-top:10px;font-size:13px">
+      合计：<span class="big" id="total">0</span> 分
+    </div>
+  </div>
+</div>
+
+<div class="summary">
+  <h3>同一个形状，堵一头就掉一半——这就是"威胁"</h3>
+  <table id="compare">
+    <thead><tr><th>局面</th><th>分数</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="note">
+    为什么 4 颗子值 20000，而 3 颗只值 200？因为 <b>4 颗 = 下一手就成五</b>，3 颗只是"有希望"。
+    棋盘上差一手，价值差两个数量级。
+  </div>
+</div>
+
+<script>
+// ============ 1. 数据 ============
+const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
+const SCORE = {1:1, 2:10, 3:200, 4:20000, 5:1000000};
+
+const POSITIONS = [
+  {name:'空盘',                black:[],                                  white:[]},
+  {name:'一颗子（天元）',       black:[[7,7]],                             white:[]},
+  {name:'活三 ●●●',           black:[[7,5],[7,6],[7,7]],                 white:[]},
+  {name:'眠三（左端被堵）',     black:[[7,5],[7,6],[7,7]],                 white:[[7,4]]},
+  {name:'跳三 ●●○●',          black:[[7,5],[7,6],[7,8]],                 white:[]},
+  {name:'跳四 ●●●○●',         black:[[7,5],[7,6],[7,7],[7,9]],           white:[]},
+  {name:'跳四 ●●○●●',         black:[[7,5],[7,6],[7,8],[7,9]],           white:[]},
+  {name:'冲四（左端被堵）',     black:[[7,5],[7,6],[7,7],[7,8]],           white:[[7,4]]},
+  {name:'活四 ●●●●',          black:[[7,5],[7,6],[7,7],[7,8]],           white:[]},
+  {name:'五连',                black:[[7,5],[7,6],[7,7],[7,8],[7,9]],     white:[]},
+];
+
+// ============ 2. 窗口 ============
+function allWindows(){
+  const out = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r,c+i]); out.push(cells);
+  }
+  for(let c=0;c<SIZE;c++) for(let r=0;r<=SIZE-5;r++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c+i]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=4;c<SIZE;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c-i]); out.push(cells);
+  }
+  return out;
+}
+const WINDOWS = allWindows();
+
+function makeBoard(pos){
+  const b = [];
+  for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(EMPTY));
+  pos.black.forEach(([r,c])=> b[r][c]=BLACK);
+  pos.white.forEach(([r,c])=> b[r][c]=WHITE);
+  return b;
+}
+
+// 对某个局面，算出每个窗口的情况
+function analyze(pos){
+  const board = makeBoard(pos);
+  const rows = [];
+  for(const cells of WINDOWS){
+    let mine=0, theirs=0;
+    for(const [r,c] of cells){
+      if(board[r][c]===BLACK) mine++;
+      else if(board[r][c]===WHITE) theirs++;
+    }
+    if(theirs>0) continue;         // 有白子 → 作废
+    if(mine===0) continue;         // 没有黑子 → 贡献 0，不用展示
+    rows.push({cells, mine, score: SCORE[mine]});
+  }
+  rows.sort((a,b)=> b.score-a.score || b.mine-a.mine);
+
+  const byCount = {};
+  rows.forEach(w=>{ byCount[w.mine] = (byCount[w.mine]||0)+1; });
+  const total = rows.reduce((s,w)=> s + w.score, 0);
+
+  return {rows, byCount, total};
+}
+
+// ============ 3. 画棋盘 ============
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const CELL = 30, MARGIN = 24;
+canvas.width = MARGIN*2 + CELL*(SIZE-1);
+canvas.height = canvas.width;
+const px = i => MARGIN + i*CELL;
+
+function draw(binary, highlight){
+  ctx.fillStyle = '#e8c38a';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle = '#6b4a2f'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let i=0;i<SIZE;i++){
+    ctx.moveTo(px(0),px(i)); ctx.lineTo(px(SIZE-1),px(i));
+    ctx.moveTo(px(i),px(0)); ctx.lineTo(px(i),px(SIZE-1));
+  }
+  ctx.stroke();
+
+  for(const [r,c] of [[3,3],[3,11],[11,3],[11,11],[7,7]]){
+    ctx.beginPath(); ctx.arc(px(c),px(r),3,0,Math.PI*2);
+    ctx.fillStyle='#6b4a2f'; ctx.fill();
+  }
+
+  if(highlight){
+    ctx.beginPath();
+    highlight.forEach(([r,c],k)=>{
+      if(k===0) ctx.moveTo(px(c),px(r)); else ctx.lineTo(px(c),px(r));
+    });
+    ctx.strokeStyle = 'rgba(192,138,46,.55)';
+    ctx.lineWidth = CELL*0.66;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v = binary[r][c];
+    if(v===EMPTY) continue;
+    ctx.beginPath();
+    ctx.arc(px(c),px(r), CELL*0.42, 0, Math.PI*2);
+    ctx.fillStyle = v===BLACK ? '#26241f' : '#faf8f4';
+    ctx.fill();
+    if(v===WHITE){ ctx.strokeStyle='#8a8378'; ctx.lineWidth=1; ctx.stroke(); }
+  }
+}
+
+// ============ 4. 界面 ============
+let posIndex = 2;        // 默认"活三"
+let step = 0;
+let analysis = null;
+let timer = null;
+
+const windowCard = document.getElementById('windowCard');
+const counterEl = document.getElementById('counter');
+const totalEl = document.getElementById('total');
+const tbody = document.querySelector('#breakdown tbody');
+
+function renderBreakdown(){
+  tbody.innerHTML = '';
+  for(const k of [5,4,3,2,1]){
+    const n = analysis.byCount[k] || 0;
+    if(!n) continue;
+    const tr = document.createElement('tr');
+    if(step < analysis.rows.length && analysis.rows[step].mine === k) tr.className = 'hit';
+    tr.innerHTML = `<td>${k} 颗</td><td>${n}</td><td>${SCORE[k]}</td><td>${n*SCORE[k]}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function showStep(){
+  const total = analysis.rows.length;
+  const board = makeBoard(POSITIONS[posIndex]);
+
+  if(total === 0){
+    draw(board, null);
+    windowCard.innerHTML = '这个局面还没有任何黑子，<b>所有窗口都是 0 分</b>。';
+    counterEl.textContent = '没有需要计算的窗口';
+    totalEl.textContent = '0';
+    renderBreakdown();
+    return;
+  }
+
+  const w = analysis.rows[Math.min(step, total-1)];
+  draw(board, w.cells);
+
+  const list = w.cells.map(([r,c])=>`(${r},${c})`).join('  ');
+  windowCard.innerHTML =
+    `<b>窗口 ${Math.min(step,total-1)+1} / ${total}</b>：${list}<br>` +
+    `里面有 <b>${w.mine}</b> 颗黑子、没有白子 → 查表 <b>${w.mine} 颗 = ${w.score} 分</b>`;
+
+  counterEl.textContent = `已看 ${Math.min(step+1,total)} / ${total} 个有效窗口`;
+
+  // 累加到当前为止
+  let running = 0;
+  for(let i=0;i<=Math.min(step,total-1);i++) running += analysis.rows[i].score;
+  totalEl.textContent = running.toLocaleString();
+
+  renderBreakdown();
+}
+
+function loadPosition(i){
+  stop();
+  posIndex = i;
+  analysis = analyze(POSITIONS[i]);
+  step = 0;
+  document.querySelectorAll('.posbtn').forEach((b,idx)=>{
+    b.className = 'posbtn' + (idx===i ? ' on' : '');
+  });
+  showStep();
+}
+
+function stop(){
+  if(timer){ clearInterval(timer); timer = null; document.getElementById('play').textContent='自动播放'; }
+}
+
+// ============ 5. 对比表 ============
+const compareBody = document.querySelector('#compare tbody');
+POSITIONS.forEach((p, i)=>{
+  const a = analyze(p);
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${p.name}</td><td>${a.total.toLocaleString()}</td>`;
+  compareBody.appendChild(tr);
+
+  const btn = document.createElement('button');
+  btn.className = 'posbtn' + (i===posIndex ? ' on' : '');
+  btn.textContent = p.name;
+  btn.onclick = ()=> loadPosition(i);
+  document.querySelector('.summary .note').before(btn);
+});
+
+// ============ 6. 控制 ============
+document.getElementById('next').onclick = ()=>{ stop(); if(step < analysis.rows.length-1){ step++; showStep(); } };
+document.getElementById('prev').onclick = ()=>{ stop(); if(step > 0){ step--; showStep(); } };
+document.getElementById('reset').onclick = ()=>{ stop(); step = 0; showStep(); };
+document.getElementById('play').onclick = ()=>{
+  if(timer){ stop(); return; }
+  document.getElementById('play').textContent = '暂停';
+  timer = setInterval(()=>{
+    if(step >= analysis.rows.length-1){ stop(); return; }
+    step++; showStep();
+  }, 450);
+};
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='ArrowRight') document.getElementById('next').click();
+  if(e.key==='ArrowLeft') document.getElementById('prev').click();
+});
+
+loadPosition(posIndex);
+</script>
+</body>
+</html>
