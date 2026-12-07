@@ -10,6 +10,14 @@
 
 ---
 
+### Step 34 · New page: bounds and hashing (07)
+
+- **Context**: the user still did not see why pruning gives a wrong number, asked for a dedicated section, plus “how did we fix it” and “how is the hash implemented”.
+- **Page**: `07-哈希与下界.html` and `-en`. Four sections: walking the mistake, why the number is only a bound (number line), the `and not cut` fix, and the hash (clickable board with a live 64-bit fingerprint).
+- **Interactive**: click to place stones and watch the fingerprint XOR along; undo XORs the same value back; one button demonstrates two routes over the same stones (black(1,1) → white(3,3) → black(1,3) and the reverse order) both yielding `1ba35cb6de3431d8`.
+- **Another error fixed**: the first draft claimed “play (1,1) then (1,3), reverse it and the fingerprint matches” — **the colours swap, so the position differs**, the same class of mistake as step 29. Replaced by a “same stones, different order” button.
+- **Verify**: `node scripts/check_demos.mjs` passes 14 pages; the two-route equality was checked by script.
+
 ### Step 33 · Section 5 now shows real boards
 
 - **Feedback**: section 5 only had abstract nodes (root/A/B/P) and no board, so “the same position” was invisible.

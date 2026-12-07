@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bounds and hashing · two easy things to get wrong</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --green:#1f5c4d; --red:#b3261e; --black:#2f2a24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+  header{padding:24px 30px 4px;max-width:1000px}
+  h1{margin:0;font-size:21px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1000px;margin:0 auto;padding:8px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15.5px;color:var(--green)}
+  .hint{font-size:12.5px;color:var(--muted)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  pre{background:#2b2b2b;color:#eee;padding:11px 13px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.55}
+  pre .hi{color:#e8c38a;font-weight:700}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
+         font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .say{font-size:13.5px;min-height:64px;background:#fbf6ea;border:1px solid #eadfc6;
+       border-radius:8px;padding:9px 12px;margin-top:10px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:880px){ .two{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
+  .num{font-family:Consolas,monospace;font-size:12.5px;word-break:break-all}
+  .keep{background:#e3f2ea;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px}
+  .stop{background:#fbe6e4;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Bounds and hashing · two easy things to get wrong</h1>
+  <p style="margin:6px 0 0"><a href="07-哈希与下界.html">Chinese version →</a></p>
+  <p>First: <b>why a pruned score is not the answer</b>, and what we did about it.<br>
+     Second: <b>how a position gets a fingerprint</b> (hashing) — clickable.</p>
+</header>
+
+<div class="wrap">
+
+  <!-- 1 -->
+  <section class="card">
+    <h2>1. Walk the mistake once</h2>
+    <p>A position where black has four candidates, with their <b>true scores</b>:</p>
+    <table>
+      <tr><th>candidate</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>true value</td><td>800</td><td>500</td><td>300</td><td><b>900</b></td></tr>
+    </table>
+    <p>So the position is truly worth <b>900</b> (the maximum).</p>
+    <p>But the parent asks one thing: <b>“is it better than 600?”</b> (written <code>β = 600</code>).</p>
+
+    <div class="ctl">
+      <button id="p1next" class="primary">Next step</button>
+      <button id="p1reset">Reset</button>
+    </div>
+    <div class="say" id="p1say">Press “Next step”.</div>
+
+    <div id="p1track" style="margin-top:12px"></div>
+
+    <div class="keep" id="p1keep" style="display:none"></div>
+    <div class="stop" id="p1stop" style="display:none"></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="card">
+    <h2>2. Why that number is wrong</h2>
+    <p>When pruning stops, all we hold is one sentence:</p>
+    <p style="font-size:15px;text-align:center"><b>“at least 800”</b></p>
+    <div style="height:56px;border-bottom:2px solid var(--line);position:relative;margin:26px 10px 0">
+      <div style="position:absolute;left:80%;transform:translateX(-50%);text-align:center">
+        <div style="font-size:12px;color:var(--green);font-weight:700">800</div>
+        <div style="width:2px;height:10px;background:var(--green);margin:0 auto"></div>
+      </div>
+      <div style="position:absolute;left:90%;transform:translateX(-50%);text-align:center">
+        <div style="font-size:12px;color:var(--red);font-weight:700">900</div>
+        <div style="width:2px;height:10px;background:var(--red);margin:0 auto"></div>
+      </div>
+      <div style="position:absolute;left:80%;top:18px;font-size:11.5px;color:var(--muted);white-space:nowrap">
+        ← we know it is here or further right, not which
+      </div>
+    </div>
+    <p style="margin-top:14px">The <b>true 900</b> sits to the right — inside branch D, which was never tried.</p>
+    <p>Copy 800 down as “it is 800” and the next reader decides on a false number.</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="card">
+    <h2>3. What we did about it</h2>
+    <p>One rule: <b>if it was not finished, it is not copied.</b></p>
+<pre>if self.use_tt <span class="hi">and not cut</span>:
+    self.tt[(game.hash, depth)] = (best_score, best_move)</pre>
+    <table>
+      <tr><th>case</th><th><code>cut</code></th><th>what the score is</th><th>store?</th></tr>
+      <tr><td>every move was tried</td><td>False</td><td><b>the true value</b></td><td>✅ store</td></tr>
+      <tr><td>stopped early on α ≥ β</td><td>True</td><td>a lower bound</td><td>❌ skip</td></tr>
+    </table>
+    <p style="margin-top:10px"><b>Why does “finished” mean “exact”?</b> Because finishing means the maximum over all moves was really taken, with nothing left out.</p>
+    <p><b>The price</b>: fewer hits, since only a small subset is stored — but it is <b>never wrong</b>.</p>
+  </section>
+
+  <!-- 4 -->
+  <section class="card">
+    <h2>4. How the hash works</h2>
+    <p>To “recognise the same position” you give every position a <b>fingerprint</b>. Three steps:</p>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">Step 1: build a table of random numbers</h3>
+    <p>One random 64-bit number for every cell and every colour:</p>
+<pre>_ZOBRIST[colour][row][col]   # 15x15x3 random numbers</pre>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">Step 2: the fingerprint is the XOR of the stones' numbers</h3>
+    <p>An empty board is 0. Each stone XORs its number in:</p>
+<pre>self.hash ^= _ZOBRIST[self.turn][row][col]      # place
+self.hash ^= _ZOBRIST[player][row][col]         # undo (same number, XOR again)</pre>
+    <p><b>XOR twice = no XOR at all</b>, so undo needs no inverse operation — just repeat it.</p>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">Step 3: click it</h3>
+    <p class="hint">A 5x5 demo follows; the real code uses 15x15 with the same principle. Click an empty point and watch the fingerprint change.</p>
+
+    <div class="two">
+      <div>
+        <svg id="hzBoard" viewBox="0 0 300 300"></svg>
+        <p class="hint" style="text-align:center">click a point to place a stone, colours alternate</p>
+      </div>
+      <div>
+        <div class="hint">the position's fingerprint (64-bit, hexadecimal)</div>
+        <div class="num" id="hzHash" style="background:#f3efe6;border-radius:6px;padding:10px;margin-top:4px">0000000000000000</div>
+        <div class="hint" style="margin-top:10px">last operation</div>
+        <div class="num" id="hzLog" style="font-size:12px;color:var(--muted);margin-top:2px">—</div>
+        <div class="ctl">
+          <button id="hzUndo">Undo one move</button>
+          <button id="hzReset">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctl" style="margin-top:12px">
+      <button id="hzDemo" class="primary">Demo: two routes, one fingerprint</button>
+    </div>
+    <p class="hint" style="margin-top:6px">It places the <b>same stones</b> (black, white, black) in two different orders and compares the fingerprints.</p>
+  </section>
+
+</div>
+
+<script>
+// ============ 通用 ============
+const NS = 'http://www.w3.org/2000/svg';
+const BLACK = 1, WHITE = 2, EMPTY = 0;
+function mk(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+// ============ 一、走一遍 ============
+const MOVES = [
+  {name:'A', value:800},
+  {name:'B', value:500},
+  {name:'C', value:300},
+  {name:'D', value:900},
+];
+const BETA = 600, TRUTH = 900;
+
+const STEPS = [
+  {say:'This level is to move, with the window β = 600 from its parent. <b>It only asks: better than 600?</b>', tried:[], stop:false},
+  {say:'Try A → <b>800</b>. 800 ≥ 600, good enough.', tried:['A'], stop:false},
+  {say:'<b>Prune!</b> B, C and D are never tried. What remains in hand is 800.', tried:['A'], stop:true},
+  {say:'So the cache would record <b>800</b>. But D is truly <b>900</b> — it was never tried.', tried:['A'], stop:true, wrong:true},
+];
+
+const trackEl = document.getElementById('p1track');
+const sayEl = document.getElementById('p1say');
+const keepEl = document.getElementById('p1keep');
+const stopEl = document.getElementById('p1stop');
+let p1i = 0;
+
+function renderP1(){
+  const st = STEPS[p1i];
+  trackEl.innerHTML = '';
+  for(const m of MOVES){
+    const tried = st.tried.includes(m.name);
+    const skipped = st.stop && !tried;
+    const div = document.createElement('div');
+    div.style.cssText = `display:flex;align-items:center;gap:10px;margin:6px 0;
+      opacity:${skipped ? 0.35 : 1}`;
+    const width = (m.value / 1000) * 60 + 12;
+    div.innerHTML =
+      `<b style="width:18px">${m.name}</b>
+       <div style="flex:1;background:#f1ece1;border-radius:6px;height:24px;position:relative">
+         <div style="width:${width}%;height:100%;border-radius:6px;
+              background:${skipped ? '#ddd' : (tried ? '#f6d9a8' : '#cfe3d8')}"></div>
+       </div>
+       <span style="width:44px;text-align:right;font-size:12.5px">${m.value}</span>
+       <span style="width:56px;font-size:11.5px;color:#b3261e">${skipped ? '✂ skipped' : ''}</span>`;
+    trackEl.appendChild(div);
+  }
+  sayEl.innerHTML = st.say;
+  keepEl.style.display = st.stop ? 'block' : 'none';
+  stopEl.style.display = st.wrong ? 'block' : 'none';
+  if(st.stop) keepEl.innerHTML = `What we hold is <b>800</b> — meaning “<b>at least 800</b>”, not “exactly 800”.`;
+  if(st.wrong) stopEl.innerHTML = `The truth is <b>900</b> (inside D). Copying 800 as the answer is wrong.`;
+}
+document.getElementById('p1next').onclick = ()=>{ if(p1i < STEPS.length-1){ p1i++; renderP1(); } };
+document.getElementById('p1reset').onclick = ()=>{ p1i = 0; renderP1(); };
+renderP1();
+
+// ============ 四、哈希演示（BigInt + 线性同余） ============
+const N = 5;
+const MASK64 = (1n << 64n) - 1n;
+
+function makeRng(seed){
+  let s = BigInt(seed) & MASK64;
+  return () => {
+    s = (s * 6364136223846793005n + 1442695040888963407n) & MASK64;
+    return s;
+  };
+}
+
+const rng = makeRng(20261207n);
+const ZOB = [];
+for(let p=0;p<3;p++){
+  const plane = [];
+  for(let r=0;r<N;r++){
+    const row = [];
+    for(let c=0;c<N;c++) row.push(rng());
+    plane.push(row);
+  }
+  ZOB.push(plane);
+}
+
+let hzBoard = [];
+let hzHash = 0n;
+let hzTurn = BLACK;
+let hzHistory = [];
+
+function hzReset(){
+  hzBoard = [];
+  for(let r=0;r<N;r++) hzBoard.push(new Array(N).fill(EMPTY));
+  hzHash = 0n; hzTurn = BLACK; hzHistory = [];
+  document.getElementById('hzLog').textContent = '—';
+  hzDraw();
+}
+
+function hzHex(v){ return v.toString(16).padStart(16, '0'); }
+
+function hzDraw(){
+  const svg = document.getElementById('hzBoard');
+  const GAP = 54, PAD = 30;
+  const px = i => PAD + i*GAP;
+  svg.innerHTML = '';
+  for(let i=0;i<N;i++){
+    svg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(N-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    svg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(N-1),stroke:'#dcd4c6','stroke-width':1}));
+  }
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+    if(hzBoard[r][c] === EMPTY){
+      const g = mk('g',{style:'cursor:pointer'});
+      g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:17,fill:'transparent'}));
+      g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:3,fill:'#d8d0c2'}));
+      g.addEventListener('click', ()=> hzPlay(r,c));
+      svg.appendChild(g);
+    } else {
+      svg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:19,
+        fill: hzBoard[r][c]===BLACK ? '#2f2a24' : '#fdfcf8',
+        stroke:'#8b8375','stroke-width':1.3}));
+    }
+  }
+  document.getElementById('hzHash').textContent = hzHex(hzHash);
+}
+
+function hzPlay(r,c){
+  if(hzBoard[r][c] !== EMPTY) return;
+  hzBoard[r][c] = hzTurn;
+  const piece = ZOB[hzTurn][r][c];
+  hzHash = hzHash ^ piece;
+  hzHistory.push({r,c,p:hzTurn});
+  document.getElementById('hzLog').innerHTML =
+    `${hzTurn===BLACK?'black':'white'} plays (${r},${c})　XOR <span style="color:var(--gold)">${hzHex(piece)}</span>`;
+  hzTurn = hzTurn === BLACK ? WHITE : BLACK;
+  hzDraw();
+}
+
+function hzUndo(){
+  const last = hzHistory.pop();
+  if(!last) return;
+  hzBoard[last.r][last.c] = EMPTY;
+  const piece = ZOB[last.p][last.r][last.c];
+  hzHash = hzHash ^ piece;
+  hzTurn = last.p;
+  document.getElementById('hzLog').innerHTML =
+    `undo (${last.r},${last.c})　XOR the same number again <span style="color:var(--gold)">${hzHex(piece)}</span> → restored`;
+  hzDraw();
+}
+
+function hashOf(stones){
+  let h = 0n;
+  for(const [r,c,p] of stones) h = h ^ ZOB[p][r][c];
+  return h;
+}
+
+document.getElementById('hzDemo').onclick = ()=>{
+  const routeA = [[1,1,BLACK],[3,3,WHITE],[1,3,BLACK]];
+  const routeB = [[1,3,BLACK],[3,3,WHITE],[1,1,BLACK]];
+  const hA = hashOf(routeA), hB = hashOf(routeB);
+
+  // 屏幕上摆出最终局面（两条路是一样的）
+  hzReset();
+  for(const [r,c,p] of routeB) hzBoard[r][c] = p;
+  hzHash = hB;
+  hzHistory = routeB.map(([r,c,p])=>({r,c,p}));
+  hzTurn = WHITE;   // after black, white, black it is white's turn
+  hzDraw();
+
+  document.getElementById('hzLog').innerHTML =
+    `route 1 black(1,1) → white(3,3) → black(1,3): <span style="color:var(--green)">${hzHex(hA)}</span><br>` +
+    `route 2 black(1,3) → white(3,3) → black(1,1): <span style="color:var(--green)">${hzHex(hB)}</span><br>` +
+    `<b>${hA === hB ? 'identical ✅' : 'different ❌'}</b>`;
+};
+
+document.getElementById('hzUndo').onclick = hzUndo;
+document.getElementById('hzReset').onclick = hzReset;
+hzReset();
+</script>
+</body>
+</html>

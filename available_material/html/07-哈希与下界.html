@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>下界与哈希 · 两件容易搞错的事</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --green:#1f5c4d; --red:#b3261e; --black:#2f2a24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+  header{padding:24px 30px 4px;max-width:1000px}
+  h1{margin:0;font-size:21px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1000px;margin:0 auto;padding:8px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15.5px;color:var(--green)}
+  .hint{font-size:12.5px;color:var(--muted)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  pre{background:#2b2b2b;color:#eee;padding:11px 13px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.55}
+  pre .hi{color:#e8c38a;font-weight:700}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
+         font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .say{font-size:13.5px;min-height:64px;background:#fbf6ea;border:1px solid #eadfc6;
+       border-radius:8px;padding:9px 12px;margin-top:10px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:880px){ .two{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
+  .num{font-family:Consolas,monospace;font-size:12.5px;word-break:break-all}
+  .keep{background:#e3f2ea;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px}
+  .stop{background:#fbe6e4;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>下界与哈希 · 两件容易搞错的事</h1>
+  <p style="margin:6px 0 0"><a href="07-哈希与下界-en.html">English version →</a></p>
+  <p>第一件：<b>剪枝拿到的分数为什么不是真答案</b>，我们怎么解决的。<br>
+     第二件：<b>怎么给一个局面算编号</b>（哈希），可以点着玩。</p>
+</header>
+
+<div class="wrap">
+
+  <!-- 一 -->
+  <section class="card">
+    <h2>一、先把这个错误走一遍</h2>
+    <p>一个局面，黑棋有 4 个候选。它们各自的<b>真实分数</b>：</p>
+    <table>
+      <tr><th>候选</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><td>真值</td><td>800</td><td>500</td><td>300</td><td><b>900</b></td></tr>
+    </table>
+    <p>所以这个局面的 <b>真值 = 900</b>（取最大的）。</p>
+    <p>但上一层只问一句：<b>「它比 600 好吗？」</b>（这叫 <code>β = 600</code>）</p>
+
+    <div class="ctl">
+      <button id="p1next" class="primary">下一步</button>
+      <button id="p1reset">重来</button>
+    </div>
+    <div class="say" id="p1say">按「下一步」。</div>
+
+    <div id="p1track" style="margin-top:12px"></div>
+
+    <div class="keep" id="p1keep" style="display:none"></div>
+    <div class="stop" id="p1stop" style="display:none"></div>
+  </section>
+
+  <!-- 二 -->
+  <section class="card">
+    <h2>二、为什么它就是错的</h2>
+    <p>剪枝停下时，我们手里只有一句话：</p>
+    <p style="font-size:15px;text-align:center"><b>「至少 800」</b></p>
+    <div style="height:56px;border-bottom:2px solid var(--line);position:relative;margin:26px 10px 0">
+      <div style="position:absolute;left:80%;transform:translateX(-50%);text-align:center">
+        <div style="font-size:12px;color:var(--green);font-weight:700">800</div>
+        <div style="width:2px;height:10px;background:var(--green);margin:0 auto"></div>
+      </div>
+      <div style="position:absolute;left:90%;transform:translateX(-50%);text-align:center">
+        <div style="font-size:12px;color:var(--red);font-weight:700">900</div>
+        <div style="width:2px;height:10px;background:var(--red);margin:0 auto"></div>
+      </div>
+      <div style="position:absolute;left:80%;top:18px;font-size:11.5px;color:var(--muted);white-space:nowrap">
+        ← 我们知道「在这里或更右」，但不知道是哪一个
+      </div>
+    </div>
+    <p style="margin-top:14px">而 <b>真值 900</b> 就在右边——它在 D 那支里，而 D 从来没被试过。</p>
+    <p>把 800 当成"就是 800"抄给别人，别人就会拿一个假数字做决定。</p>
+  </section>
+
+  <!-- 三 -->
+  <section class="card">
+    <h2>三、我们怎么解决的</h2>
+    <p>办法只有一句话：<b>没试完的，不抄。</b></p>
+<pre>if self.use_tt <span class="hi">and not cut</span>:
+    self.tt[(game.hash, depth)] = (best_score, best_move)</pre>
+    <table>
+      <tr><th>情况</th><th><code>cut</code></th><th>这个分数是什么</th><th>存不存</th></tr>
+      <tr><td>所有走法都试完了</td><td>False</td><td><b>真值</b></td><td>✅ 存</td></tr>
+      <tr><td>中途 α≥β 提前停</td><td>True</td><td>下界（至少这么多）</td><td>❌ 不存</td></tr>
+    </table>
+    <p style="margin-top:10px"><b>为什么"试完 = 真值"？</b> 因为试完了就是真的取了所有走法的最大值，没有遗漏。</p>
+    <p><b>代价</b>：命中率低（只存了一小部分），但<b>绝不会抄错</b>。</p>
+  </section>
+
+  <!-- 四 -->
+  <section class="card">
+    <h2>四、哈希怎么实现</h2>
+    <p>要"认出同一个局面"，就得给每个局面算一个<b>编号</b>。方法分三步：</p>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">第 1 步：准备一张随机数表</h3>
+    <p>每个格子 × 每种颜色，配一个随机的 64 位数：</p>
+<pre>_ZOBRIST[颜色][行][列]   # 15×15×3 个随机数</pre>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">第 2 步：局面的编号 = 所有棋子的数异或起来</h3>
+    <p>空棋盘是 0。每落一颗子，就把对应那个数异或进去：</p>
+<pre>self.hash ^= _ZOBRIST[self.turn][row][col]      # 落子
+self.hash ^= _ZOBRIST[player][row][col]         # 撤销（同一个数，再异或一次）</pre>
+    <p><b>异或两次 = 没异或</b>，所以撤销不需要"反算"，只要再做一次同样的操作。</p>
+
+    <h3 style="font-size:14px;margin:16px 0 6px">第 3 步：点着看</h3>
+    <p class="hint">下面是一个 5×5 的演示（真实的代码用 15×15，原理一模一样）。点空格落子，看编号怎么变。</p>
+
+    <div class="two">
+      <div>
+        <svg id="hzBoard" viewBox="0 0 300 300"></svg>
+        <p class="hint" style="text-align:center">点格子落子，黑白交替</p>
+      </div>
+      <div>
+        <div class="hint">当前局面的编号（64 位，十六进制）</div>
+        <div class="num" id="hzHash" style="background:#f3efe6;border-radius:6px;padding:10px;margin-top:4px">0000000000000000</div>
+        <div class="hint" style="margin-top:10px">最近一次操作</div>
+        <div class="num" id="hzLog" style="font-size:12px;color:var(--muted);margin-top:2px">—</div>
+        <div class="ctl">
+          <button id="hzUndo">撤销一手</button>
+          <button id="hzReset">清空</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctl" style="margin-top:12px">
+      <button id="hzDemo" class="primary">演示：两条路、同一个编号</button>
+    </div>
+    <p class="hint" style="margin-top:6px">它会用两种不同的顺序摆出<b>同一组棋子</b>（黑、白、黑），比较两次算出的编号。</p>
+  </section>
+
+</div>
+
+<script>
+// ============ 通用 ============
+const NS = 'http://www.w3.org/2000/svg';
+const BLACK = 1, WHITE = 2, EMPTY = 0;
+function mk(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+// ============ 一、走一遍 ============
+const MOVES = [
+  {name:'A', value:800},
+  {name:'B', value:500},
+  {name:'C', value:300},
+  {name:'D', value:900},
+];
+const BETA = 600, TRUTH = 900;
+
+const STEPS = [
+  {say:'轮到这一层走棋，上一层给的窗口是 β = 600。<b>只关心：比 600 好吗？</b>', tried:[], stop:false},
+  {say:'试 A → <b>800</b>。800 ≥ 600，够好了。', tried:['A'], stop:false},
+  {say:'<b>剪枝！</b> B、C、D 都不试了。手里握着 800。', tried:['A'], stop:true},
+  {say:'于是缓存里会写下 <b>800</b>。但 D 的真值是 <b>900</b>——它从来没被试过。', tried:['A'], stop:true, wrong:true},
+];
+
+const trackEl = document.getElementById('p1track');
+const sayEl = document.getElementById('p1say');
+const keepEl = document.getElementById('p1keep');
+const stopEl = document.getElementById('p1stop');
+let p1i = 0;
+
+function renderP1(){
+  const st = STEPS[p1i];
+  trackEl.innerHTML = '';
+  for(const m of MOVES){
+    const tried = st.tried.includes(m.name);
+    const skipped = st.stop && !tried;
+    const div = document.createElement('div');
+    div.style.cssText = `display:flex;align-items:center;gap:10px;margin:6px 0;
+      opacity:${skipped ? 0.35 : 1}`;
+    const width = (m.value / 1000) * 60 + 12;
+    div.innerHTML =
+      `<b style="width:18px">${m.name}</b>
+       <div style="flex:1;background:#f1ece1;border-radius:6px;height:24px;position:relative">
+         <div style="width:${width}%;height:100%;border-radius:6px;
+              background:${skipped ? '#ddd' : (tried ? '#f6d9a8' : '#cfe3d8')}"></div>
+       </div>
+       <span style="width:44px;text-align:right;font-size:12.5px">${m.value}</span>
+       <span style="width:56px;font-size:11.5px;color:#b3261e">${skipped ? '✂ 没试' : ''}</span>`;
+    trackEl.appendChild(div);
+  }
+  sayEl.innerHTML = st.say;
+  keepEl.style.display = st.stop ? 'block' : 'none';
+  stopEl.style.display = st.wrong ? 'block' : 'none';
+  if(st.stop) keepEl.innerHTML = `手里拿到的是 <b>800</b> —— 但它是「<b>至少 800</b>」，不是"就是 800"。`;
+  if(st.wrong) stopEl.innerHTML = `真值是 <b>900</b>（在 D 那支里）。把 800 当答案抄走，就错了。`;
+}
+document.getElementById('p1next').onclick = ()=>{ if(p1i < STEPS.length-1){ p1i++; renderP1(); } };
+document.getElementById('p1reset').onclick = ()=>{ p1i = 0; renderP1(); };
+renderP1();
+
+// ============ 四、哈希演示（BigInt + 线性同余） ============
+const N = 5;
+const MASK64 = (1n << 64n) - 1n;
+
+function makeRng(seed){
+  let s = BigInt(seed) & MASK64;
+  return () => {
+    s = (s * 6364136223846793005n + 1442695040888963407n) & MASK64;
+    return s;
+  };
+}
+
+const rng = makeRng(20261207n);
+const ZOB = [];
+for(let p=0;p<3;p++){
+  const plane = [];
+  for(let r=0;r<N;r++){
+    const row = [];
+    for(let c=0;c<N;c++) row.push(rng());
+    plane.push(row);
+  }
+  ZOB.push(plane);
+}
+
+let hzBoard = [];
+let hzHash = 0n;
+let hzTurn = BLACK;
+let hzHistory = [];
+
+function hzReset(){
+  hzBoard = [];
+  for(let r=0;r<N;r++) hzBoard.push(new Array(N).fill(EMPTY));
+  hzHash = 0n; hzTurn = BLACK; hzHistory = [];
+  document.getElementById('hzLog').textContent = '—';
+  hzDraw();
+}
+
+function hzHex(v){ return v.toString(16).padStart(16, '0'); }
+
+function hzDraw(){
+  const svg = document.getElementById('hzBoard');
+  const GAP = 54, PAD = 30;
+  const px = i => PAD + i*GAP;
+  svg.innerHTML = '';
+  for(let i=0;i<N;i++){
+    svg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(N-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    svg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(N-1),stroke:'#dcd4c6','stroke-width':1}));
+  }
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+    if(hzBoard[r][c] === EMPTY){
+      const g = mk('g',{style:'cursor:pointer'});
+      g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:17,fill:'transparent'}));
+      g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:3,fill:'#d8d0c2'}));
+      g.addEventListener('click', ()=> hzPlay(r,c));
+      svg.appendChild(g);
+    } else {
+      svg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:19,
+        fill: hzBoard[r][c]===BLACK ? '#2f2a24' : '#fdfcf8',
+        stroke:'#8b8375','stroke-width':1.3}));
+    }
+  }
+  document.getElementById('hzHash').textContent = hzHex(hzHash);
+}
+
+function hzPlay(r,c){
+  if(hzBoard[r][c] !== EMPTY) return;
+  hzBoard[r][c] = hzTurn;
+  const piece = ZOB[hzTurn][r][c];
+  hzHash = hzHash ^ piece;
+  hzHistory.push({r,c,p:hzTurn});
+  document.getElementById('hzLog').innerHTML =
+    `${hzTurn===BLACK?'黑':'白'} 落在 (${r},${c})　异或 <span style="color:var(--gold)">${hzHex(piece)}</span>`;
+  hzTurn = hzTurn === BLACK ? WHITE : BLACK;
+  hzDraw();
+}
+
+function hzUndo(){
+  const last = hzHistory.pop();
+  if(!last) return;
+  hzBoard[last.r][last.c] = EMPTY;
+  const piece = ZOB[last.p][last.r][last.c];
+  hzHash = hzHash ^ piece;
+  hzTurn = last.p;
+  document.getElementById('hzLog').innerHTML =
+    `撤销 (${last.r},${last.c})　再异或同一个数 <span style="color:var(--gold)">${hzHex(piece)}</span> → 还原`;
+  hzDraw();
+}
+
+function hashOf(stones){
+  let h = 0n;
+  for(const [r,c,p] of stones) h = h ^ ZOB[p][r][c];
+  return h;
+}
+
+document.getElementById('hzDemo').onclick = ()=>{
+  const routeA = [[1,1,BLACK],[3,3,WHITE],[1,3,BLACK]];
+  const routeB = [[1,3,BLACK],[3,3,WHITE],[1,1,BLACK]];
+  const hA = hashOf(routeA), hB = hashOf(routeB);
+
+  // 屏幕上摆出最终局面（两条路是一样的）
+  hzReset();
+  for(const [r,c,p] of routeB) hzBoard[r][c] = p;
+  hzHash = hB;
+  hzHistory = routeB.map(([r,c,p])=>({r,c,p}));
+  hzTurn = WHITE;   // 黑白黑三步之后，轮到白
+  hzDraw();
+
+  document.getElementById('hzLog').innerHTML =
+    `路线一 黑(1,1)→白(3,3)→黑(1,3)：<span style="color:var(--green)">${hzHex(hA)}</span><br>` +
+    `路线二 黑(1,3)→白(3,3)→黑(1,1)：<span style="color:var(--green)">${hzHex(hB)}</span><br>` +
+    `<b>${hA === hB ? '两次完全相同 ✅' : '不同 ❌'}</b>`;
+};
+
+document.getElementById('hzUndo').onclick = hzUndo;
+document.getElementById('hzReset').onclick = hzReset;
+hzReset();
+</script>
+</body>
+</html>

@@ -17,6 +17,15 @@ Everything the talk needs lives here. **This is not the final slide deck**; it i
 > Every file comes in a Chinese original and an -en English edition (html/, cards/, 
 otes/ alike).
 
+### `html/07-哈希与下界.html`
+
+**Two easy things to get wrong, explained on their own.** Four sections:
+
+- 1. Walk the “pruned to 800 while the truth is 900” mistake step by step (A gives 800 ≥ β=600, prune, three branches never tried)
+- 2. Why that number is wrong: 800 means “at least 800”, and the truth may lie further right
+- 3. **The fix**: `and not cut` — nothing unfinished is copied; fewer hits, never wrong
+- 4. **How hashing works**: a random table, XOR in, XOR again to undo — with a clickable board showing the 64-bit fingerprint live, plus a one-click demo of two routes producing the same fingerprint
+
 ### `html/06-置换表.html`
 
 **Should a solved position be copied?** Four sections: two routes reaching one position → the memo → **a pruned score is not the answer** → the numbers.
