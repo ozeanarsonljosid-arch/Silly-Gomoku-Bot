@@ -10,3 +10,5 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 # 缓存放进 .scratch（已被 gitignore），避免往仓库根目录写东西
 cache_dir = ".scratch/pytest_cache"
+# 这个仓库放在同步盘上，缓存写不进去，干脆关掉（省得每次报警告）
+addopts = "-p no:cacheprovider"

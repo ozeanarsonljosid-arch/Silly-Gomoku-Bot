@@ -1,39 +1,83 @@
-"""只回答一个健康检查的最小后端。
+"""最小后端：健康检查 + 落子。
 
-这一步刻意不装任何第三方库：只为了让"8000 端口上有个程序在跑"这件事先成立。
-后面所有功能，都长在这个架子上。
+所有"判断"都在这里——前端只负责画，不负责规则。
 """
 
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+# 允许两种启动方式都行：
+#   python -m gomoku_dp.server      （当作包，pytest 也走这条）
+#   python src\gomoku_dp\server.py  （当脚本，直接双击/命令行跑）
+if __package__ in (None, ""):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from gomoku_dp.game import Game, IllegalMove
+
 HOST = "127.0.0.1"  # 只监听本机，外面的机器访问不到
 PORT = 8000         # 门牌号；前端将来用 5173
 
+# 内存里存对局：{game_id: Game}。重启就没了，够用。
+GAMES: dict[str, Game] = {}
+
 
 def route(path: str) -> tuple[int, dict]:
-    """把网址变成 (状态码, 响应内容)。
-
-    这是一个"纯函数"：不碰网络、不碰文件，所以测试可以直接调用它。
-    把"能测的部分"和"要联网的部分"分开，是后面所有代码的固定写法。
-    """
+    """GET：把网址变成 (状态码, 响应内容)。纯函数，方便测试。"""
     if path == "/health":
         return 200, {"ok": True, "service": "gomoku-dp", "version": "0.1.0"}
+    return 404, {"ok": False, "error": "not_found", "path": path}
+
+
+def route_post(path: str, body: dict) -> tuple[int, dict]:
+    """POST /games/{gameId}/moves：落子。
+
+    参数用显式的 body / GAMES，而不是从请求里直接读——
+    这样测试可以自己造一局棋，不依赖服务器。
+    """
+    parts = [p for p in path.split("/") if p]  # "/games/abc/moves" -> ["games","abc","moves"]
+
+    if len(parts) == 3 and parts[0] == "games" and parts[2] == "moves":
+        game = GAMES.setdefault(parts[1], Game())
+        try:
+            game.play(body.get("row"), body.get("col"))
+        except IllegalMove as exc:
+            return 400, {"ok": False, "error": exc.code}
+        return 200, {"ok": True, "state": game.state()}
+
     return 404, {"ok": False, "error": "not_found", "path": path}
 
 
 class Handler(BaseHTTPRequestHandler):
     """每来一个 HTTP 请求，这个类就被调用一次。"""
 
-    def do_GET(self) -> None:
-        status, body = route(self.path)
+    def _send(self, status: int, body: dict) -> None:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
-
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
+
+    def do_GET(self) -> None:
+        status, body = route(self.path)
+        self._send(status, body)
+
+    def do_POST(self) -> None:
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        try:
+            body = json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            self._send(400, {"ok": False, "error": "bad_json"})
+            return
+        if not isinstance(body, dict):
+            self._send(400, {"ok": False, "error": "bad_json"})
+            return
+
+        status, payload = route_post(self.path, body)
+        self._send(status, payload)
 
     def log_message(self, format: str, *args) -> None:
         # 默认日志太长，换成一行，方便你对着终端看每个请求
