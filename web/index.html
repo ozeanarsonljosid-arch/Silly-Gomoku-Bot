@@ -9,6 +9,10 @@
 <body>
   <main>
     <h1>五子棋</h1>
+    <div style="margin:6px 0 10px;font-size:14px">
+      <label style="margin-right:14px"><input type="radio" name="side" value="1" checked /> 我执黑（先行）</label>
+      <label><input type="radio" name="side" value="2" /> 我执白（电脑先行）</label>
+    </div>
     <!-- 宽高不写死，由 board.js 按格子数算出来 -->
     <canvas id="board" aria-label="15 乘 15 空棋盘"></canvas>
     <p id="status">棋盘 15×15 · 还没接后端</p>
@@ -28,6 +32,6 @@
   <!-- geom.js 必须先加载：board.js 要用里面的 makeGeometry -->
   <script src="geom.js?v=1"></script>
   <!-- 加 ?v= 是为了让浏览器别用旧缓存；改了 js 就把它 +1 -->
-  <script src="board.js?v=6"></script>
+  <script src="board.js?v=7"></script>
 </body>
 </html>

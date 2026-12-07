@@ -11,7 +11,8 @@ const STAR_POINTS = [
 ];
 
 const API = "http://127.0.0.1:8000";
-const GAME_ID = "demo";
+let myColor = 1;            // 1 = 黑，2 = 白（和后端一致）
+let gameId = "demo";        // 换边就换一局，避免接着上一局的残局
 
 const canvas = document.getElementById("board");
 const statusEl = document.getElementById("status");
@@ -34,6 +35,7 @@ const MESSAGES = {
   bad_json: "请求格式不对",
   not_found: "接口地址不对",
   game_over: "棋局已经结束",
+  not_your_turn: "现在不是你的回合",
 };
 
 function drawGrid() {
@@ -96,7 +98,7 @@ const RESULTS = {
 
 // 页面一打开，先问后端"现在棋盘什么样"——所以刷新不会丢子
 async function loadState() {
-  const response = await fetch(`${API}/games/${GAME_ID}`);
+  const response = await fetch(`${API}/games/${gameId}`);
   const data = await response.json();
   state = data.state;
   render();
@@ -107,7 +109,7 @@ async function aiMove() {
 
   let response;
   try {
-    response = await fetch(`${API}/games/${GAME_ID}/ai-move`, { method: "POST" });
+    response = await fetch(`${API}/games/${gameId}/ai-move`, { method: "POST" });
   } catch (err) {
     statusEl.textContent = OFFLINE;
     return;
@@ -134,10 +136,10 @@ async function sendMove(row, col) {
 
   let response;
   try {
-    response = await fetch(`${API}/games/${GAME_ID}/moves`, {
+    response = await fetch(`${API}/games/${gameId}/moves`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ row, col }),
+      body: JSON.stringify({ row, col, player: myColor }),
     });
   } catch (err) {
     statusEl.textContent = OFFLINE;
@@ -165,6 +167,15 @@ canvas.addEventListener("click", (event) => {
   const px = (event.clientX - rect.left) * (canvas.width / rect.width);
   const py = (event.clientY - rect.top) * (canvas.height / rect.height);
 
+  if (!state || state.status !== "playing") {
+    statusEl.textContent = "这一局已经结束了";
+    return;
+  }
+  if (state.turn !== myColor) {
+    statusEl.textContent = "现在不是你的回合，等电脑走完";
+    return;
+  }
+
   const cell = geo.pixelToCell(px, py);
   if (!cell) {
     statusEl.textContent = "没点到交叉点附近，再试一次";
@@ -174,14 +185,39 @@ canvas.addEventListener("click", (event) => {
   sendMove(cell.row, cell.col);
 });
 
-(async function boot() {
+async function startGame() {
+  gameId = myColor === 1 ? "demo" : "demo-white";
+  state = null;
   render();
   statusEl.textContent = "正在读取棋局…";
+  statusEl.style.color = "";
+
   try {
     await loadState();
-    statusEl.textContent = "点交叉点落子（你执黑先行）";
   } catch (err) {
     statusEl.textContent = OFFLINE;
     statusEl.style.color = "#b3261e";
+    return;
   }
-})();
+
+  if (state.status !== "playing") {
+    statusEl.textContent = RESULTS[state.status] || state.status;
+    return;
+  }
+
+  // 轮到电脑 → 让它先走
+  if (state.turn !== myColor) {
+    await aiMove();
+  } else {
+    statusEl.textContent = myColor === 1 ? "你执黑，点交叉点落子" : "你执白，等电脑先走";
+  }
+}
+
+document.querySelectorAll('input[name="side"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    myColor = Number(radio.value);
+    startGame();
+  });
+});
+
+startGame();

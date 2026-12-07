@@ -77,3 +77,23 @@ def test_two_ai_moves_alternate_colour():
     _, body = server.route_post("/games/g3/ai-move", {})
     row, col = body["last_move"]["row"], body["last_move"]["col"]
     assert body["state"]["board"][row][col] == 2
+
+# ---------- 选边：不是你的回合要拒绝 ----------
+
+def test_move_rejected_when_it_is_not_that_players_turn():
+    from gomoku_dp.server import GAMES, route_post
+
+    GAMES.pop("turncheck", None)
+    # 黑棋先走；白方来点 → 拒绝
+    status, body = route_post("/games/turncheck/moves", {"row": 7, "col": 7, "player": 2})
+    assert status == 400
+    assert body["error"] == "not_your_turn"
+
+
+def test_move_accepted_for_the_player_whose_turn_it_is():
+    from gomoku_dp.server import GAMES, route_post
+
+    GAMES.pop("turnok", None)
+    status, body = route_post("/games/turnok/moves", {"row": 7, "col": 7, "player": 1})
+    assert status == 200
+    assert body["state"]["board"][7][7] == 1

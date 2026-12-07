@@ -51,6 +51,10 @@ def route_post(path: str, body: dict) -> tuple[int, dict]:
         game = GAMES.setdefault(parts[1], Game())
 
         if parts[2] == "moves":
+            # 前端会带上"我是哪一方"；对不上就拒绝（防止点错、并发串台）
+            player = body.get("player")
+            if player is not None and player != game.turn:
+                return 400, {"ok": False, "error": "not_your_turn"}
             try:
                 game.play(body.get("row"), body.get("col"))
             except IllegalMove as exc:
