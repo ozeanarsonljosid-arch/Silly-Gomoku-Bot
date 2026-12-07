@@ -77,14 +77,27 @@
   <!-- 二 -->
   <section class="card">
     <h2>二、抄下来（小抄本）</h2>
-    <p>同一个局面出现第二次时，不必重算，直接抄答案。</p>
+    <p>左边就是第一节最后那个<b>同一个局面</b>。右边是"小抄本"——记着<b>局面 → 分数</b>。</p>
+
+    <div class="two">
+      <div>
+        <svg id="s2board" viewBox="0 0 320 320"></svg>
+        <div class="hint" style="text-align:center">这个局面要打多少分？</div>
+      </div>
+      <div>
+        <div class="hint">小抄本</div>
+        <div id="memo" style="border:1px solid var(--line);border-radius:8px;min-height:96px;padding:8px;background:#fcfbf7"></div>
+      </div>
+    </div>
+
     <div class="ctl">
-      <button id="s2once">第一次遇到这个局面</button>
-      <button id="s2again">第二次遇到同一个局面</button>
+      <button id="s2once" class="primary">第一次遇到：算一遍</button>
+      <button id="s2again">第二次遇到：查小抄</button>
       <button id="s2reset">重来</button>
     </div>
-    <div class="say" id="s2say">点左边两个按钮，比较两次的代价。</div>
-    <p class="hint" id="s2stat">算过：0 次　抄过：0 次</p>
+
+    <div class="say" id="s2say">点「第一次」——它会扫 572 个窗口。</div>
+    <p class="hint" id="s2stat">已扫窗口：0 / 572　本次花费：0 µs</p>
   </section>
 
   <!-- 三 -->
@@ -203,33 +216,86 @@ document.getElementById('s1reset').onclick = ()=>{ step1=0; render1(); };
 render1();
 
 // ============ 二、小抄 ============
+const s2board = document.getElementById('s2board');
+const memoEl = document.getElementById('memo');
 const s2say = document.getElementById('s2say');
 const s2stat = document.getElementById('s2stat');
-let computed = 0, copied = 0, hasCache = false;
+
+// 第一节最后收敛出来的那个局面
+const S2_STONES = [
+  {r:2,c:2,p:BLACK}, {r:2,c:4,p:BLACK}, {r:4,c:4,p:WHITE},
+];
+const S2_VALUE = 590;
+const S2_FINGERPRINT = '3F2A';
+const WINDOWS = 572;
+
+let s2memo = null, s2busy = false, s2timer = null;
+
+function renderS2Board(){ drawBoard(s2board, S2_STONES, null); }
+
+function renderMemo(){
+  if(!s2memo){
+    memoEl.innerHTML = '<div class="hint">（空的）</div>';
+    return;
+  }
+  memoEl.innerHTML =
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;
+                 border-bottom:1px dashed #eee7da;padding:4px 0">
+       <span>局面 <code>${s2memo.fp}</code></span>
+       <b style="color:var(--green)">${s2memo.value}</b>
+     </div>
+     <div class="hint" style="margin-top:6px">下次遇到同一串编号，直接抄这个数</div>`;
+}
+
+function setStat(scanned, cost){
+  s2stat.textContent = `已扫窗口：${scanned} / ${WINDOWS}　本次花费：${cost} µs`;
+}
+
+function reset2(){
+  if(s2timer) clearInterval(s2timer);
+  s2timer = null; s2busy = false; s2memo = null;
+  renderMemo(); renderS2Board();
+  setStat(0, 0);
+  s2say.innerHTML = '点「第一次」——它会扫 572 个窗口。';
+}
 
 document.getElementById('s2once').onclick = ()=>{
-  computed++;
-  hasCache = true;
-  s2say.innerHTML = `算了一遍：<b>366 µs</b>（要遍历 572 个窗口）。` +
-                    `<span class="hint">顺手把答案和这个局面的"身份"记进小抄本。</span>`;
-  update2();
+  if(s2busy) return;
+  s2busy = true;
+  let scanned = 0;
+  s2say.innerHTML = `正在扫窗口……<span class="hint">每个窗口数一数里面有几颗我方子、几颗对方子。</span>`;
+  s2timer = setInterval(()=>{
+    scanned += Math.ceil(WINDOWS / 18);
+    if(scanned >= WINDOWS){
+      clearInterval(s2timer); s2timer = null;
+      scanned = WINDOWS;
+      setStat(scanned, 366);
+      s2memo = {fp: S2_FINGERPRINT, value: S2_VALUE};
+      renderMemo();
+      s2say.innerHTML = `扫完 ${WINDOWS} 个窗口 → 分数 <b>${S2_VALUE}</b>，花费 <b>366 µs</b>。` +
+                        `<br>顺手把这个局面的<b>编号</b>和答案写进小抄本。`;
+      s2busy = false;
+      return;
+    }
+    setStat(scanned, Math.round(scanned / WINDOWS * 366));
+  }, 40);
 };
+
 document.getElementById('s2again').onclick = ()=>{
-  if(!hasCache){
+  if(s2busy) return;
+  if(!s2memo){
     s2say.innerHTML = `小抄本还是空的。<span class="hint">先点「第一次」。</span>`;
     return;
   }
-  copied++;
-  s2say.innerHTML = `同一个局面又来了 → <b>直接抄，1 µs</b>。<span class="badge ok">省了 365 µs</span>`;
-  update2();
+  setStat(0, 1);
+  s2say.innerHTML = `同一个局面（编号 <code>${S2_FINGERPRINT}</code>）又来了 → ` +
+                    `<b>一个窗口都不用扫，直接抄 ${S2_VALUE}</b>，花费 1 µs。` +
+                    `<span class="badge ok">省了 365 µs</span>`;
 };
-document.getElementById('s2reset').onclick = ()=>{
-  computed = 0; copied = 0; hasCache = false; update2();
-  s2say.innerHTML = '点左边两个按钮，比较两次的代价。';
-};
-function update2(){ s2stat.textContent = `算过：${computed} 次　抄过：${copied} 次`; }
-update2();
 
+document.getElementById('s2reset').onclick = reset2;
+
+renderS2Board(); renderMemo(); setStat(0, 0);
 // ============ 三、树 + 棋盘 ============
 const S3_MOVES = [
   {name:'A', value:800, r:1, c:1},

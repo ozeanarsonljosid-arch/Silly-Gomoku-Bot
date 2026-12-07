@@ -10,6 +10,13 @@
 
 ---
 
+### Step 31 · Section 2 rebuilt as board plus memo
+
+- **Feedback**: section 2 (the memo) was equally unreadable — only two buttons and microsecond figures, **no position and no visible memo**.
+- **Change**: the board holds the position section 1 converged on; the right-hand panel is the memo (fingerprint → score). “First visit” **runs a counter from 0 to 572 windows** and writes an entry; the second visit scans nothing.
+- **Side effect**: it introduces the idea of a position **fingerprint**, which is exactly what the hash provides later.
+- **Verify**: `node scripts/check_demos.mjs` passes 12 pages; the memo-hit path was checked by script (text and panel contents).
+
 ### Step 30 · Section 3 rebuilt as board plus search tree
 
 - **Feedback**: bar charts do not show a *tree*; the user asked for a tree diagram with a board.

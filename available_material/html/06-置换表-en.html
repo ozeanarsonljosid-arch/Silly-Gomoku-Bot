@@ -77,14 +77,27 @@
   <!-- 2 -->
   <section class="card">
     <h2>2. Copying it down (the memo)</h2>
-    <p>When the same position appears a second time, no need to recompute — copy the answer.</p>
+    <p>On the left is <b>the same position</b> section 1 converged on. On the right is the memo — it records <b>position → score</b>.</p>
+
+    <div class="two">
+      <div>
+        <svg id="s2board" viewBox="0 0 320 320"></svg>
+        <div class="hint" style="text-align:center">what is this position worth?</div>
+      </div>
+      <div>
+        <div class="hint">the memo</div>
+        <div id="memo" style="border:1px solid var(--line);border-radius:8px;min-height:96px;padding:8px;background:#fcfbf7"></div>
+      </div>
+    </div>
+
     <div class="ctl">
-      <button id="s2once">First time we meet this position</button>
-      <button id="s2again">Second time we meet it</button>
+      <button id="s2once" class="primary">First visit: compute</button>
+      <button id="s2again">Second visit: read the memo</button>
       <button id="s2reset">Reset</button>
     </div>
-    <div class="say" id="s2say">Press the two buttons to compare the cost of each visit.</div>
-    <p class="hint" id="s2stat">computed: 0　copied: 0</p>
+
+    <div class="say" id="s2say">Press “First visit” — it will scan 572 windows.</div>
+    <p class="hint" id="s2stat">windows scanned: 0 / 572　cost: 0 µs</p>
   </section>
 
   <!-- 3 -->
@@ -202,34 +215,86 @@ document.getElementById('s1next').onclick = ()=>{ if(step1<3){ step1++; render1(
 document.getElementById('s1reset').onclick = ()=>{ step1=0; render1(); };
 render1();
 
-// ============ 二、小抄 ============
+// ============ 2. the memo ============
+const s2board = document.getElementById('s2board');
+const memoEl = document.getElementById('memo');
 const s2say = document.getElementById('s2say');
 const s2stat = document.getElementById('s2stat');
-let computed = 0, copied = 0, hasCache = false;
 
-document.getElementById('s2once').onclick = ()=>{
-  computed++;
-  hasCache = true;
-  s2say.innerHTML = `Computed once: <b>366 µs</b> (all 572 windows).` +
-                    `<span class="hint">The answer and the position's “identity” go into the memo.</span>`;
-  update2();
-};
-document.getElementById('s2again').onclick = ()=>{
-  if(!hasCache){
-    s2say.innerHTML = `The memo is still empty. <span class="hint">Press “First time” first.</span>`;
+const S2_STONES = [
+  {r:2,c:2,p:BLACK}, {r:2,c:4,p:BLACK}, {r:4,c:4,p:WHITE},
+];
+const S2_VALUE = 590;
+const S2_FINGERPRINT = '3F2A';
+const WINDOWS = 572;
+
+let s2memo = null, s2busy = false, s2timer = null;
+
+function renderS2Board(){ drawBoard(s2board, S2_STONES, null); }
+
+function renderMemo(){
+  if(!s2memo){
+    memoEl.innerHTML = '<div class="hint">(empty)</div>';
     return;
   }
-  copied++;
-  s2say.innerHTML = `The same position again → <b>copied in 1 µs</b>. <span class="badge ok">saved 365 µs</span>`;
-  update2();
-};
-document.getElementById('s2reset').onclick = ()=>{
-  computed = 0; copied = 0; hasCache = false; update2();
-  s2say.innerHTML = 'Press the two buttons to compare the cost of each visit.';
-};
-function update2(){ s2stat.textContent = `computed: ${computed}　copied: ${copied}`; }
-update2();
+  memoEl.innerHTML =
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;
+                 border-bottom:1px dashed #eee7da;padding:4px 0">
+       <span>position <code>${s2memo.fp}</code></span>
+       <b style="color:var(--green)">${s2memo.value}</b>
+     </div>
+     <div class="hint" style="margin-top:6px">next time this fingerprint shows up, copy the number</div>`;
+}
 
+function setStat(scanned, cost){
+  s2stat.textContent = `windows scanned: ${scanned} / ${WINDOWS}　cost: ${cost} µs`;
+}
+
+function reset2(){
+  if(s2timer) clearInterval(s2timer);
+  s2timer = null; s2busy = false; s2memo = null;
+  renderMemo(); renderS2Board();
+  setStat(0, 0);
+  s2say.innerHTML = 'Press “First visit” — it will scan 572 windows.';
+}
+
+document.getElementById('s2once').onclick = ()=>{
+  if(s2busy) return;
+  s2busy = true;
+  let scanned = 0;
+  s2say.innerHTML = `Scanning windows…<span class="hint">each window counts my stones and the opponent's.</span>`;
+  s2timer = setInterval(()=>{
+    scanned += Math.ceil(WINDOWS / 18);
+    if(scanned >= WINDOWS){
+      clearInterval(s2timer); s2timer = null;
+      scanned = WINDOWS;
+      setStat(scanned, 366);
+      s2memo = {fp: S2_FINGERPRINT, value: S2_VALUE};
+      renderMemo();
+      s2say.innerHTML = `Scanned all ${WINDOWS} windows → score <b>${S2_VALUE}</b>, taking <b>366 µs</b>.` +
+                        `<br>The position's <b>fingerprint</b> and the answer go into the memo.`;
+      s2busy = false;
+      return;
+    }
+    setStat(scanned, Math.round(scanned / WINDOWS * 366));
+  }, 40);
+};
+
+document.getElementById('s2again').onclick = ()=>{
+  if(s2busy) return;
+  if(!s2memo){
+    s2say.innerHTML = `The memo is still empty. <span class="hint">Press “First visit” first.</span>`;
+    return;
+  }
+  setStat(0, 1);
+  s2say.innerHTML = `The same position (fingerprint <code>${S2_FINGERPRINT}</code>) is back → ` +
+                    `<b>not a single window is scanned; the answer ${S2_VALUE} is copied</b>, costing 1 µs.` +
+                    `<span class="badge ok">saved 365 µs</span>`;
+};
+
+document.getElementById('s2reset').onclick = reset2;
+
+renderS2Board(); renderMemo(); setStat(0, 0);
 // ============ 3. tree + board ============
 const S3_MOVES = [
   {name:'A', value:800, r:1, c:1},
