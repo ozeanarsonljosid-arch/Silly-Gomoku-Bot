@@ -17,6 +17,15 @@ Everything the talk needs lives here. **This is not the final slide deck**; it i
 > Every file comes in a Chinese original and an -en English edition (html/, cards/, 
 otes/ alike).
 
+### `html/06-置换表.html`
+
+**Should a solved position be copied?** Four sections: two routes reaching one position → the memo → **a pruned score is not the answer** → the numbers.
+
+- Section 1 walks `B-A → W-X → B-C` and `B-C → W-X → B-A` until the two boards coincide
+- Section 2: 366 µs to compute, 1 µs to copy
+- **Section 3 (the point)**: drag the β threshold. At β ≤ 800 the search prunes after A and would store 800 while the truth is 900; from β ≥ 850 on it stores 900
+- Section 4: our real numbers (depth 2 zero hits, depth 3 nine hits, pruning off 3447 hits and −25%)
+
 ### `html/05-残局DP.html`
 
 **How the endgame is solved.** Four sections: the question → an interactive 66-step walk → the three rules → why it takes milliseconds.

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Transposition table · should a solved position be copied?</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --green:#1f5c4d; --red:#b3261e; --black:#2f2a24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+  header{padding:24px 30px 4px;max-width:1040px}
+  h1{margin:0;font-size:21px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1040px;margin:0 auto;padding:8px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15.5px;color:var(--green)}
+  .hint{font-size:12.5px;color:var(--muted)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:880px){ .two{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
+         font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .say{font-size:13.5px;min-height:60px;background:#fbf6ea;border:1px solid #eadfc6;
+       border-radius:8px;padding:9px 12px;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
+  .bar{height:26px;background:#f1ece1;border-radius:6px;position:relative;margin:4px 0}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#cfe3d8}
+  .bar b{position:absolute;right:8px;top:0;line-height:26px;font-size:12px;font-weight:600}
+  .bar.used i{background:#f6d9a8}
+  .bar.truth i{background:#e3f2ea}
+  .badge{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;margin-left:6px}
+  .ok{background:#e3f2ea;color:var(--green)}
+  .bad{background:#fbe6e4;color:var(--red)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Transposition table · should a solved position be copied?</h1>
+  <p style="margin:6px 0 0"><a href="06-置换表.html">Chinese version →</a></p>
+  <p>Four things: why positions repeat → how to copy them → <b>what must not be copied</b> → what we measured.</p>
+</header>
+
+<div class="wrap">
+
+  <!-- 1 -->
+  <section class="card">
+    <h2>1. Two routes, one position</h2>
+    <p>Black plays twice with a white move in between. What happens if black <b>swaps the order</b> of those two moves?</p>
+    <div class="two">
+      <div>
+        <div class="hint">route 1: B-A → W-X → B-C</div>
+        <svg id="b1" viewBox="0 0 320 320"></svg>
+      </div>
+      <div>
+        <div class="hint">route 2: B-C → W-X → B-A</div>
+        <svg id="b2" viewBox="0 0 320 320"></svg>
+      </div>
+    </div>
+    <div class="ctl">
+      <button id="s1next" class="primary">Step</button>
+      <button id="s1reset">Reset</button>
+    </div>
+    <div class="say" id="s1say">Press “Step” and both routes advance together.</div>
+    <p class="hint">At the end the <b>two boards are identical</b>, and it is white's turn in both.</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="card">
+    <h2>2. Copying it down (the memo)</h2>
+    <p>When the same position appears a second time, no need to recompute — copy the answer.</p>
+    <div class="ctl">
+      <button id="s2once">First time we meet this position</button>
+      <button id="s2again">Second time we meet it</button>
+      <button id="s2reset">Reset</button>
+    </div>
+    <div class="say" id="s2say">Press the two buttons to compare the cost of each visit.</div>
+    <p class="hint" id="s2stat">computed: 0　copied: 0</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="card">
+    <h2>3. The trap: <span style="color:var(--red)">a pruned score is not the answer</span></h2>
+    <p>The position has four moves with these true values (<b>D = 900 is the best</b>). The parent only asks:
+       “is it better than <span id="betaLabel">600</span>?”</p>
+    <div id="moves"></div>
+
+    <div class="ctl">
+      <label class="hint" style="align-self:center">parent's threshold β =</label>
+      <input id="beta" type="range" min="0" max="1000" step="50" value="600" style="flex:1;max-width:320px">
+      <button id="s3run" class="primary">Search</button>
+      <button id="s3reset">Reset</button>
+    </div>
+
+    <div class="say" id="s3say">Drag the slider to change the threshold, then press “Search”.</div>
+
+    <table>
+      <tr><th style="width:34%">Item</th><th>Value</th></tr>
+      <tr><td>score found</td><td id="foundVal">—</td></tr>
+      <tr><td>the position's <b>true value</b></td><td><b>900</b></td></tr>
+      <tr><td>copy it into the memo?</td><td id="storeVal">—</td></tr>
+    </table>
+    <p class="hint">Try a threshold of <b>950</b>: nothing gets pruned, so what you store is the truth.</p>
+  </section>
+
+  <!-- 4 -->
+  <section class="card">
+    <h2>4. What we measured</h2>
+    <table>
+      <tr><th>Case</th><th>Nodes</th><th>Time</th><th>Hits</th></tr>
+      <tr><td>depth 2 (pruning on)</td><td>162</td><td>71 ms</td><td><b>0</b></td></tr>
+      <tr><td>depth 3 (pruning on)</td><td>886</td><td>407 → <b>410 ms</b></td><td>9</td></tr>
+      <tr><td>depth 3 (pruning off)</td><td>12 720</td><td>5538 → <b>4136 ms</b></td><td>3 447</td></tr>
+    </table>
+    <p>Conclusion: <b>pruning and the transposition table save the same duplicated work.</b> Used together, the second adds almost nothing.</p>
+    <p class="hint">Depth 2 hits nothing because there is only one move each — no repetition can occur (section 1 needs three plies to converge).</p>
+  </section>
+
+</div>
+
+<script>
+// ============ 通用 ============
+const NS = 'http://www.w3.org/2000/svg';
+const SIZE = 7, EMPTY = 0, BLACK = 1, WHITE = 2;
+
+function mk(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+function drawBoard(svg, stones, highlight){
+  const GAP = 40, PAD = 24;
+  const px = i => PAD + i*GAP;
+  svg.innerHTML = '';
+  for(let i=0;i<SIZE;i++){
+    svg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(SIZE-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    svg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(SIZE-1),stroke:'#dcd4c6','stroke-width':1}));
+  }
+  for(const {r,c,p} of stones){
+    svg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:15,
+      fill: p===BLACK ? '#2f2a24' : '#fdfcf8', stroke:'#8b8375','stroke-width':1.3}));
+  }
+  if(highlight){
+    svg.appendChild(mk('circle',{cx:px(highlight.c),cy:px(highlight.r),r:20,
+      fill:'none',stroke:'#b3261e','stroke-width':2.2}));
+  }
+}
+
+// ============ 一、两条路线 ============
+const ROUTE1 = [
+  {r:2,c:2,p:BLACK,label:'B-A'},
+  {r:4,c:4,p:WHITE,label:'W-X'},
+  {r:2,c:4,p:BLACK,label:'B-C'},
+];
+const ROUTE2 = [
+  {r:2,c:4,p:BLACK,label:'B-C'},
+  {r:4,c:4,p:WHITE,label:'W-X'},
+  {r:2,c:2,p:BLACK,label:'B-A'},
+];
+const b1 = document.getElementById('b1');
+const b2 = document.getElementById('b2');
+const s1say = document.getElementById('s1say');
+let step1 = 0;
+
+function render1(){
+  const s1 = ROUTE1.slice(0, step1);
+  const s2 = ROUTE2.slice(0, step1);
+  drawBoard(b1, s1, step1 > 0 ? ROUTE1[step1-1] : null);
+  drawBoard(b2, s2, step1 > 0 ? ROUTE2[step1-1] : null);
+  if(step1 === 0){
+    s1say.innerHTML = 'Two empty boards, the same starting point.';
+  } else if(step1 < 3){
+    s1say.innerHTML = `Ply ${step1}: route 1 plays <b>${ROUTE1[step1-1].label}</b>, route 2 plays <b>${ROUTE2[step1-1].label}</b>.` +
+                      `<span class="hint">(the boards differ in the middle)</span>`;
+  } else {
+    s1say.innerHTML = `<b>Done: both boards are identical.</b> Black on (2,2) and (2,4), white on (4,4), white to move in both.` +
+                      `<span class="badge ok">this is “the same position”</span>`;
+  }
+}
+document.getElementById('s1next').onclick = ()=>{ if(step1<3){ step1++; render1(); } };
+document.getElementById('s1reset').onclick = ()=>{ step1=0; render1(); };
+render1();
+
+// ============ 二、小抄 ============
+const s2say = document.getElementById('s2say');
+const s2stat = document.getElementById('s2stat');
+let computed = 0, copied = 0, hasCache = false;
+
+document.getElementById('s2once').onclick = ()=>{
+  computed++;
+  hasCache = true;
+  s2say.innerHTML = `Computed once: <b>366 µs</b> (all 572 windows).` +
+                    `<span class="hint">The answer and the position's “identity” go into the memo.</span>`;
+  update2();
+};
+document.getElementById('s2again').onclick = ()=>{
+  if(!hasCache){
+    s2say.innerHTML = `The memo is still empty. <span class="hint">Press “First time” first.</span>`;
+    return;
+  }
+  copied++;
+  s2say.innerHTML = `The same position again → <b>copied in 1 µs</b>. <span class="badge ok">saved 365 µs</span>`;
+  update2();
+};
+document.getElementById('s2reset').onclick = ()=>{
+  computed = 0; copied = 0; hasCache = false; update2();
+  s2say.innerHTML = 'Press the two buttons to compare the cost of each visit.';
+};
+function update2(){ s2stat.textContent = `computed: ${computed}　copied: ${copied}`; }
+update2();
+
+// ============ 三、剪枝的陷阱 ============
+const MOVES = [
+  {name:'A', value:800},
+  {name:'B', value:500},
+  {name:'C', value:300},
+  {name:'D', value:900},
+];
+const TRUTH = 900;
+const movesEl = document.getElementById('moves');
+const betaEl = document.getElementById('beta');
+const betaLabel = document.getElementById('betaLabel');
+const foundVal = document.getElementById('foundVal');
+const storeVal = document.getElementById('storeVal');
+const s3say = document.getElementById('s3say');
+
+let used = new Set(), cut = false, found = null, running = false;
+
+function render3(){
+  movesEl.innerHTML = '';
+  for(const m of MOVES){
+    const width = m.value / 1000 * 100;
+    const cls = used.has(m.name) ? 'bar used' : 'bar truth';
+    const div = document.createElement('div');
+    div.className = cls;
+    div.innerHTML = `<i style="width:${width}%"></i><b>${m.name} = ${m.value}</b>`;
+    movesEl.appendChild(div);
+  }
+}
+function reset3(){
+  used = new Set(); cut = false; found = null; running = false;
+  foundVal.textContent = '—'; storeVal.textContent = '—';
+  s3say.innerHTML = 'Drag the slider to change the threshold, then press “Search”.';
+  render3();
+}
+document.getElementById('s3run').onclick = ()=>{
+  reset3();
+  running = true;
+  const beta = Number(betaEl.value);
+  let msg = `threshold β = ${beta}. Trying A, B, C, D in order.<br>`;
+
+  for(const m of MOVES){
+    used.add(m.name);
+    found = (found === null) ? m.value : Math.max(found, m.value);
+    if(m.value >= beta){
+      cut = true;
+      msg += `Tried <b>${m.name}</b> for ${m.value}, already ≥ ${beta} → <b>prune</b>; the rest are skipped.`;
+      break;
+    }
+    msg += `Tried <b>${m.name}</b> for ${m.value}, below ${beta}; continue.<br>`;
+  }
+
+  render3();
+  foundVal.textContent = found + (cut ? ' (a lower bound)' : ' (exact)');
+
+  const wrong = cut && found < TRUTH;
+  storeVal.innerHTML = wrong
+    ? `<b style="color:var(--red)">would store ${found}, but the truth is ${TRUTH}</b>`
+    : `<b style="color:var(--green)">stores ${found}, matching the truth</b>`;
+
+  s3say.innerHTML = msg + (wrong
+    ? `<br><span class="badge bad">wrong because D was never tried, and D = 900</span>`
+    : `<br><span class="badge ok">safe to store here</span>`);
+};
+betaEl.oninput = ()=>{ betaLabel.textContent = betaEl.value; };
+document.getElementById('s3reset').onclick = reset3;
+reset3();
+</script>
+</body>
+</html>

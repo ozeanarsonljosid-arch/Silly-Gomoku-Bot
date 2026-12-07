@@ -10,6 +10,13 @@
 
 ---
 
+### Step 29 · A page on transpositions (both languages)
+
+- **Content**: `06-置换表.html` plus `-en`, four sections. The point is section 3 — **a pruned score is a bound, not the answer**.
+- **Interactive**: drag β to 600 or 800 and the search prunes after A, so storing 800 is wrong (truth is 900); from 850 upward it stores correctly.
+- **A mistake fixed while writing section 1**: my first example was “black A white B” versus “black B white A”, which **swaps the colours — not the same position at all**. The user caught it immediately. A valid example needs three plies: the same player's two moves swapped.
+- **The data agrees**: depth 2 hits nothing precisely because there is only one move each, matching “three plies are needed to converge”.
+
 ### Step 28 · Transposition table (result: nearly useless under the default settings)
 
 - **Built**: `Game.hash` as an incremental Zobrist hash (one XOR on play, one on undo); `Searcher.tt` keyed by (hash, remaining depth), storing only **unpruned, exact** values.
