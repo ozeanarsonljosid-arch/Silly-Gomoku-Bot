@@ -10,6 +10,14 @@
 
 ---
 
+### Plan · Stage 6 (speed) · awaiting confirmation
+
+- **Goal**: see deeper in the same amount of time without giving up correctness.
+- **Three items**: ① transposition table (never solve the same position twice); ② iterative deepening with a time budget (depth adapts); ③ a win-rate experiment (same openings, depth 2 versus depth 3).
+- **Acceptance**: each item reports nodes, time and win rate — "it feels faster" is not evidence.
+- **Out of scope**: no change to the evaluation or the candidate radius (both sit lower in the tech-debt list).
+- **Starts once the user confirms.**
+
 ### Step 26 · Rechecking "does the demo position already contain a five?"
 
 - **The user suspected** a five was already on the board. Recheck: **there is none**.
