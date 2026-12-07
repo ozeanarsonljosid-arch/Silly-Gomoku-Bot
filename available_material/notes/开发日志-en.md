@@ -10,6 +10,14 @@
 
 ---
 
+### Step 25 · Fixed "a five on the board, a detour in the code"
+
+- **The user spotted it**: the first animation step tries cell 1 while an immediate five sits on the board.
+- **Root cause**: `EndgameSolver.solve` returned the first move in iteration order that yields a win — **even when another move wins at once**. Result: a three-ply win instead of a one-ply win.
+- **Fix**: scan the root for "placing here makes five" and play it directly (new test `test_prefers_an_immediate_five`).
+- **The demo position changed too**: the old one had two one-move wins (cells 4 and 5), so no recursion to show. The new one has **no immediate five for either side**, black wins in **16 positions with 4 memo hits** over 52 steps — finally something to watch in the memo section.
+- **Tests**: 71 passing.
+
 ### Step 24 · The endgame page rebuilt (no masks)
 
 - **Feedback**: "I understand DP, but I cannot follow that animation", then "rebuild it all".

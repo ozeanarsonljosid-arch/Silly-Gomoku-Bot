@@ -127,3 +127,16 @@ def test_matches_brute_force_on_random_positions():
         assert got["result"] == expected, f"对不上：{cells}"
         checked += 1
     assert checked == 60
+
+def test_prefers_an_immediate_five():
+    """有一步成五时，必须直接下那一手，而不是绕远路的必胜走法。"""
+    board = _board(
+        black=[(6, 0), (4, 2), (3, 3), (2, 4)],     # 一条斜线，缺 (5,1)
+        white=[(2, 1)],
+    )
+    cells = [(2, 1), (5, 1), (4, 1)]
+    board[2][1] = EMPTY
+
+    got = solve(board, BLACK, cells=cells)
+    assert got["result"] == WIN
+    assert got["move"] == (5, 1)      # 直接成五的那一手

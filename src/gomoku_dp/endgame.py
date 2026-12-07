@@ -128,6 +128,16 @@ class EndgameSolver:
             memo[key] = DRAW if any_draw else LOSS   # ④ 和棋 / ③ 必败
             return memo[key]
 
+        # 先看有没有"一步成五"：有就直接下，别绕远路
+        for row, col in cells:
+            if board[row][col] != EMPTY:
+                continue
+            board[row][col] = player
+            wins_at_once = _makes_five(board, row, col, player)
+            board[row][col] = EMPTY
+            if wins_at_once:
+                return {"result": WIN, "move": (row, col), "states": 1, "hits": 0}
+
         result = outcome(player)
 
         # 到根节点找出"该走哪一手"：第一个能导致 result 的空位
