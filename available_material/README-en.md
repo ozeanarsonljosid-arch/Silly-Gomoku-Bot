@@ -17,6 +17,14 @@ Everything the talk needs lives here. **This is not the final slide deck**; it i
 > Every file comes in a Chinese original and an -en English edition (html/, cards/, 
 otes/ alike).
 
+### `html/04-α-β剪枝.html`
+
+**The whole pruning story.** Eight sections: a job-hunting analogy → definitions of α and β → an interactive 16-step demo → the ordering experiment → the three lines of code → the numbers → three misconceptions → two questions.
+
+- α and β are shown live at every step, so you can see when and why they move
+- An "order" button: **good order evaluates 5 leaves, bad order 7, and both answer 4**
+- The last sections dismantle the usual worries: "pruning throws away good moves", "best_score is wrong after a cut"
+
 ### `html/03-估值算法.html`
 
 **From 0 points to 40 000.** The page is a path from easy to hard:

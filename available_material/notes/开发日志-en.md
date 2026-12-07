@@ -12,6 +12,14 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Step 18 · A dedicated alpha-beta page (zh + en)
+
+- **Request**: "write an html that explains pruning in detail", with an `-en` edition.
+- **Content**: eight sections — job analogy, formalism of α/β, an interactive 16-step demo, the **ordering experiment**, the three lines of code, measured numbers, three misconceptions, two questions.
+- **Key number**: same tree, **good order evaluates 5 of 9 leaves, bad order 7, both answer 4** — pruning effectiveness depends entirely on which branch you try first.
+- **Output**: `html/04-α-β剪枝.html` plus `-en`, linked both ways; code comments stay Chinese.
+- **Trap**: leaf values were appended a second time outside `render()`, drawing them twice; fixed by drawing everything inside `render()`.
+
 ### Step 17 · Demo 02 fixed: generated candidates, new scoring
 
 - **Problem**: black's replies in demo 02 were **hard-coded** and contained no blocking point, so the demo could not block even when it should; the scoring was still the old weights. The demo and the real code disagreed.

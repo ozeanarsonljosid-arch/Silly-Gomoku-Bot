@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>α-β 剪枝 · 为什么可以少算却不改变答案</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --max:#1f5c4d; --min:#8c3b2e; --gold:#c08a2e; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:26px 30px 6px;max-width:1080px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1080px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:16px;color:var(--max)}
+  h3{margin:18px 0 6px;font-size:14px}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  pre{background:#2b2b2b;color:#eee;padding:12px 14px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.6}
+  pre .hi{color:#e8c38a;font-weight:700}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:860px){ .two{grid-template-columns:1fr} }
+
+  .demo{display:grid;grid-template-columns:1fr 340px;gap:16px}
+  @media (max-width:860px){ .demo{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  .edge{stroke:#c9c1b2;stroke-width:1.6}
+  .edge.pruned{stroke:#ccc;stroke-dasharray:4 4}
+  .n circle{fill:#fff;stroke:var(--line);stroke-width:1.5;transition:all .2s}
+  .n.max circle{stroke:var(--max);stroke-width:2.4}
+  .n.min circle{stroke:var(--min);stroke-width:2}
+  .n.active circle{stroke-width:4.5;filter:drop-shadow(0 0 6px rgba(192,138,46,.9))}
+  .n.pruned circle{opacity:.28}
+  .n text{text-anchor:middle;dominant-baseline:central;font-size:13px;fill:var(--ink)}
+  .n text.val{font-size:10px;fill:var(--muted)}
+  .cut{font-size:15px;fill:var(--red)}
+
+  .bounds{display:flex;gap:10px;margin:10px 0}
+  .bound{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:center}
+  .bound b{display:block;font-size:10.5px;color:var(--muted)}
+  .bound span{font-size:18px;font-weight:700}
+  .say{font-size:13.5px;line-height:1.8;min-height:120px;background:var(--soft);
+       border:1px solid #eadfc6;border-radius:8px;padding:10px 12px}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;
+         font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .badge{display:inline-block;font-size:11.5px;background:#fdf3df;color:#7a5a12;
+         border:1px solid #eadfc6;border-radius:999px;padding:1px 9px;margin-left:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>α-β 剪枝 · 为什么可以少算却不改变答案</h1>
+  <p style="margin:6px 0 0"><a href="04-α-β剪枝-en.html">English version →</a></p>
+  <p>这一页只讲一件事：<b>什么时候可以理直气壮地说"这条分支不用算了"</b>。<br>
+     下面每一句话都能在 <code>search.py</code> 的第 74–109 行找到对应。</p>
+</header>
+
+<div class="wrap">
+
+  <!-- 1. 类比 -->
+  <section class="card">
+    <h2>一、先讲个找工作的比方</h2>
+    <p>你手上已经有一个 offer，<b>月薪 8000</b>。</p>
+    <p>去面 B 公司。第一轮面试官就说：「我们这个岗位，<b>最多给 5000</b>。」</p>
+    <p>你还面不面后面三轮？<b>不面了。</b> 因为不管后面聊得多好，上限就是 5000，已经输给你手上的 8000。</p>
+    <p style="margin-top:12px">
+      <b>8000</b> = 你的保底，叫 <b>α</b>（alpha）<br>
+      <b>5000</b> = 这条线的天花板，叫 <b>β</b>（beta）<br>
+      <b>5000 &lt; 8000</b> = <code>alpha ≥ beta</code> → <b>停</b>
+    </p>
+    <p class="hint">搜索里的剪枝，就是这个判断。区别只是：棋里"面试官"是对手，他一定挑对你最不利的那条。</p>
+  </section>
+
+  <!-- 2. 形式化 -->
+  <section class="card">
+    <h2>二、把它写成式子</h2>
+    <div class="two">
+      <div>
+        <h3>α：我能保证的分数</h3>
+        <p>搜索过程中，<b>已经算完</b>的那些分支里最好的那个分数。<br>
+           它是<b>下界</b>——"我至少能拿到这么多"。</p>
+      </div>
+      <div>
+        <h3>β：对手给我的上限</h3>
+        <p>上层传下来的：<b>对手不会让我超过这个数</b>。<br>
+           它是<b>上界</b>——"我再好也好不过这个"。</p>
+      </div>
+    </div>
+    <h3>剪枝条件</h3>
+    <p style="font-size:15px"><code>alpha ≥ beta</code>　→　这条分支不用再算</p>
+    <p><b>为什么是"≥"而不是"&gt;"？</b> 相等时也没有意义：对手可以用那条线把你压到"正好等于保底"，而你已经有别的选择能拿到同样的分，没必要冒险。</p>
+    <h3>为什么这是"可证明"的，不是猜的</h3>
+    <p>因为 β 不是估计，是<b>对手主动选择的结果</b>：他一旦能找到一条把你压到 β 以下的路，他<b>一定</b>会走。<br>
+       所以"你在这条分支上最多拿 β"是<b>对手保证</b>的，不是我们乐观假设的。</p>
+  </section>
+
+  <!-- 3. 演示 -->
+  <section class="card">
+    <h2>三、看着它一步步剪</h2>
+    <p class="hint">根是 MAX（轮到你），下面三个 MIN（对手），每个 MIN 下面三片叶子（局面分）。</p>
+    <div class="demo">
+      <div><svg id="tree" viewBox="0 0 560 300"></svg></div>
+      <div>
+        <div class="bounds">
+          <div class="bound"><b>α 我的保底</b><span id="alpha">−∞</span></div>
+          <div class="bound"><b>β 上限</b><span id="beta">+∞</span></div>
+        </div>
+        <div class="say" id="say"></div>
+        <div class="ctl">
+          <button id="prev">上一步</button>
+          <button id="next" class="primary">下一步</button>
+          <button id="reset">重来</button>
+        </div>
+        <div class="ctl">
+          <button id="order">顺序：好的（先试容易剪的）</button>
+        </div>
+        <div class="hint" id="counter"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 顺序实验 -->
+  <section class="card">
+    <h2>四、剪枝效果取决于"先试哪个"</h2>
+    <p>同一棵树，只把 B 子树里叶子的<b>试算顺序</b>换一下，结果一样，但工作量差很多。</p>
+    <table>
+      <thead><tr><th>顺序</th><th>实际评估的叶子</th><th>剪掉</th></tr></thead>
+      <tbody>
+        <tr><td>好顺序（容易剪的先试）</td><td><b>5</b> / 9</td><td>4 片</td></tr>
+        <tr><td>坏顺序（难剪的先试）</td><td><b>7</b> / 9</td><td>2 片</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">点上面那个「顺序」按钮能看到两种情况的动画。这就是为什么真正的引擎要花力气做
+      <b>着法排序（move ordering）</b>——顺序越好，剪得越多，同样时间能看得更深。</p>
+  </section>
+
+  <!-- 5. 代码 -->
+  <section class="card">
+    <h2>五、代码里就是这三行</h2>
+<pre>def _negamax(self, game, depth, alpha, beta):
+    ...
+    for row, col in candidates(game.board):
+        game.play(row, col)
+        score, _ = self._negamax(game, depth-1, <span class="hi">-beta, -alpha</span>)   # ← 窗口翻转
+        game.undo()
+        score = -score
+        if score &gt; best_score: best_score, best_move = score, (row, col)
+        if score &gt; alpha:      alpha = score            # ← 更新保底
+        <span class="hi">if self.use_pruning and alpha &gt;= beta:</span>
+        <span class="hi">    self.cutoffs += 1</span>
+        <span class="hi">    break</span>                                  # ← 剪枝</pre>
+    <table>
+      <thead><tr><th>代码</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>alpha</code>, <code>beta</code> 作为参数</td><td>把"当前的保底和上限"带进子树</td></tr>
+        <tr><td><code>-beta, -alpha</code></td><td>换视角：我的保底 = 对手的上限</td></tr>
+        <tr><td><code>if score &gt; alpha: alpha = score</code></td><td>找到一个更好的，保底抬高</td></tr>
+        <tr><td><code>if alpha &gt;= beta: break</code></td><td>保底已经顶到上限 → 没人会选这条路</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">那个 <code>use_pruning</code> 开关是给测试用的：关掉它就是朴素 minimax，两版答案必须一致。</p>
+  </section>
+
+  <!-- 6. 数据 -->
+  <section class="card">
+    <h2>六、它到底省了多少</h2>
+    <table>
+      <thead><tr><th>版本</th><th>节点数</th><th>耗时</th><th>分数</th></tr></thead>
+      <tbody>
+        <tr><td>不剪枝</td><td>601</td><td>231 ms</td><td>1073</td></tr>
+        <tr><td>剪枝</td><td><b>72</b></td><td><b>20 ms</b></td><td><b>1073</b></td></tr>
+      </tbody>
+    </table>
+    <p><b>节点少 8 倍，速度快 11 倍，答案一个字没变。</b></p>
+    <p class="hint">理论上最好情况是 O(b<sup>d/2</sup>)（分支因子开平方，等于同时间看两倍深）；
+       实际能剪到多少，取决于着法顺序 —— 这就是第 4 节那个实验。</p>
+  </section>
+
+  <!-- 7. 误解 -->
+  <section class="card">
+    <h2>七、三个常见误解</h2>
+    <table>
+      <thead><tr><th>误解</th><th>实际</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>"剪枝会把好棋剪掉"</td>
+          <td>不会。被剪的分支<b>不可能被选中</b>——对手会主动把你压到比保底更差。</td>
+        </tr>
+        <tr>
+          <td>"跳出去以后 best_score 就不准了"</td>
+          <td>确实不准，但<b>没关系</b>：上一层有更好的选择，根本不会用这条分支的返回值。</td>
+        </tr>
+        <tr>
+          <td>"剪枝是启发式，和候选点剪枝一样"</td>
+          <td>完全不同。<b>候选点剪枝会漏棋</b>（根本不考虑某些点）；<b>α-β 不漏棋</b>，只跳过"算了也没用"的部分。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 8. 练习 -->
+  <section class="card">
+    <h2>八、两道题</h2>
+    <p><b>第 1 题</b>：如果根节点算完 A 得到 4 分，进入 B 子树后第一个叶子就是 <b>9</b>，会不会剪枝？</p>
+    <p style="color:var(--muted)">（答：<b>不会</b>。9 &gt; 4，对手还没找到能把你压到 4 以下的走法。要等到出现 ≤4 的叶子才剪。）</p>
+    <p style="margin-top:14px"><b>第 2 题</b>：把 <code>alpha</code> 和 <code>beta</code> 的初值都设成 <code>0</code>，会怎样？</p>
+    <p style="color:var(--muted)">（答：会<b>算错</b>。初值必须是 ±∞：0 是一个"假的保底/上限"，会让剪枝在不该剪的地方触发。）</p>
+  </section>
+
+</div>
+
+<script>
+// ============ 树的定义 ============
+const TREES = {
+  good: { A:[5,6,4], B:[3,9,8], C:[2,7,6] },
+  bad:  { A:[5,6,4], B:[9,8,3], C:[2,7,6] }
+};
+
+const POS = { root:{x:280,y:34,r:17} };
+["A","B","C"].forEach((k,i)=>{
+  POS[k] = {x: 90 + i*190, y: 132, r:16};
+  [0,1,2].forEach(j=>{
+    POS[k+":"+j] = {x: 90 + i*190 + (j-1)*42, y: 236, r:11};
+  });
+});
+
+const svg = document.getElementById('tree');
+const NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+// ============ 生成剧本 ============
+let steps = [], idx = 0, order = 'good';
+
+function buildSteps(orderKey){
+  const leaves = TREES[orderKey];
+  const out = [];
+  const state = { active:null, alpha:'−∞', beta:'+∞', vals:{}, pruned:[], evaluated:0 };
+  const snap = (extra)=> Object.assign({}, state, { vals:Object.assign({},state.vals),
+                                                    pruned:state.pruned.slice() }, extra);
+
+  out.push(snap({ say:'开始。α = −∞（还没有保底），β = +∞（对手还没设限）。', active:'root' }));
+
+  let alpha = -Infinity;
+  const mins = {};
+
+  for(const k of ['A','B','C']){
+    const vals = leaves[k];
+    let best = Infinity, cut = false;
+    state.active = k;
+    out.push(snap({ say:`进入 ${k} 子树（MIN 层，对手会挑<b>最小</b>的）。当前 β = ${alpha===-Infinity?'+∞':alpha}。` }));
+
+    for(let j=0;j<vals.length;j++){
+      state.active = k+':'+j;
+      state.evaluated++;
+      best = Math.min(best, vals[j]);
+      out.push(snap({ say:`看叶子 <b>${vals[j]}</b>。${k} 目前取最小 = <b>${best}</b>。` }));
+
+      if(best <= alpha){
+        cut = true;
+        const rest = [];
+        for(let t=j+1;t<vals.length;t++) rest.push(k+':'+t);
+        state.pruned = state.pruned.concat(rest);
+        out.push(snap({ say:`<b>剪枝！</b> ${best} ≤ 我的保底 ${alpha}。对手一定会选这条，` +
+                             `所以 ${k} 剩下的 ${rest.length} 片叶子<b>不用看了</b>。`, active:k }));
+        break;
+      }
+    }
+    mins[k] = best;
+    state.vals[k] = best;
+    out.push(snap({ say:`${k} 的结论：<b>${best}</b>${cut?'（上界，已被剪枝）':''}。` , active:k}));
+
+    if(best > alpha){
+      alpha = best;
+      state.alpha = alpha;
+      out.push(snap({ say:`我的保底抬高到 <b>α = ${alpha}</b>。之后任何分支只要 ≤ ${alpha}，直接剪。` }));
+    }
+  }
+
+  state.vals.root = Math.max(...['A','B','C'].map(k=>mins[k]));
+  state.active = 'root';
+  out.push(snap({ say:`比完了。根取 A/B/C 里最大的 → <b>${state.vals.root}</b>。` +
+                       `评估了 ${state.evaluated} 片叶子（共 9 片）。` }));
+  return out;
+}
+
+// ============ 渲染 ============
+function render(st){
+  svg.innerHTML = '';
+  const pruned = new Set(st.pruned);
+
+  // 边
+  for(const k of ['A','B','C']){
+    svg.appendChild(el('line',{x1:POS.root.x,y1:POS.root.y+POS.root.r,
+      x2:POS[k].x,y2:POS[k].y-POS[k].r, class:'edge'}));
+    for(let j=0;j<3;j++){
+      const id = k+':'+j;
+      svg.appendChild(el('line',{x1:POS[k].x,y1:POS[k].y+POS[k].r,
+        x2:POS[id].x,y2:POS[id].y-POS[id].r,
+        class:'edge' + (pruned.has(id)?' pruned':'')}));
+      if(pruned.has(id)){
+        const mid = {x:(POS[k].x+POS[id].x)/2, y:(POS[k].y+POS[id].y)/2};
+        svg.appendChild(el('text',{x:mid.x,y:mid.y-2,class:'cut'},'✂'));
+      }
+    }
+  }
+
+  // 节点
+  const node = (id, cls, label, value)=>{
+    const p = POS[id];
+    const g = el('g',{class:'n '+cls+(pruned.has(id)?' pruned':'')+(st.active===id?' active':'')});
+    g.appendChild(el('circle',{cx:p.x,cy:p.y,r:p.r}));
+    if(label) g.appendChild(el('text',{x:p.x,y:p.y},label));
+    if(value!==undefined) g.appendChild(el('text',{x:p.x,y:p.y+p.r+13,class:'val'},value));
+    svg.appendChild(g);
+  };
+
+  const leaves = TREES[order];
+  node('root','max','根', st.vals.root);
+  for(const k of ['A','B','C']){
+    node(k,'min',k, st.vals[k]);
+    for(let j=0;j<3;j++) node(k+':'+j,'leaf','', String(leaves[k][j]));
+  }
+}
+
+// ============ 控制 ============
+const sayEl = document.getElementById('say');
+const alphaEl = document.getElementById('alpha');
+const betaEl = document.getElementById('beta');
+const counterEl = document.getElementById('counter');
+const orderBtn = document.getElementById('order');
+
+function show(i){
+  idx = Math.max(0, Math.min(steps.length-1, i));
+  const st = steps[idx];
+  sayEl.innerHTML = st.say;
+  alphaEl.textContent = st.alpha;
+  betaEl.textContent = st.beta;
+  counterEl.textContent = `已评估叶子：${st.evaluated} / 9　步 ${idx+1} / ${steps.length}`;
+}
+
+function rebuild(){
+  steps = buildSteps(order);
+  idx = 0;
+  show(0);
+}
+
+document.getElementById('next').onclick = ()=> { if(idx<steps.length-1){ idx++; show(idx); } };
+document.getElementById('prev').onclick = ()=> { if(idx>0){ idx--; show(idx); } };
+document.getElementById('reset').onclick = ()=> { idx = 0; show(0); };
+orderBtn.onclick = ()=>{
+  order = order === 'good' ? 'bad' : 'good';
+  orderBtn.textContent = order === 'good' ? '顺序：好的（先试容易剪的）' : '顺序：坏的（难剪的先试）';
+  orderBtn.className = order === 'bad' ? 'on' : '';
+  rebuild();
+};
+
+rebuild();
+</script>
+</body>
+</html>

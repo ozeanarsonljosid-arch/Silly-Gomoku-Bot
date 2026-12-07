@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Alpha-beta pruning · how to skip work without changing the answer</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --max:#1f5c4d; --min:#8c3b2e; --gold:#c08a2e; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:26px 30px 6px;max-width:1080px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1080px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:16px;color:var(--max)}
+  h3{margin:18px 0 6px;font-size:14px}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  pre{background:#2b2b2b;color:#eee;padding:12px 14px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.6}
+  pre .hi{color:#e8c38a;font-weight:700}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:860px){ .two{grid-template-columns:1fr} }
+
+  .demo{display:grid;grid-template-columns:1fr 340px;gap:16px}
+  @media (max-width:860px){ .demo{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  .edge{stroke:#c9c1b2;stroke-width:1.6}
+  .edge.pruned{stroke:#ccc;stroke-dasharray:4 4}
+  .n circle{fill:#fff;stroke:var(--line);stroke-width:1.5;transition:all .2s}
+  .n.max circle{stroke:var(--max);stroke-width:2.4}
+  .n.min circle{stroke:var(--min);stroke-width:2}
+  .n.active circle{stroke-width:4.5;filter:drop-shadow(0 0 6px rgba(192,138,46,.9))}
+  .n.pruned circle{opacity:.28}
+  .n text{text-anchor:middle;dominant-baseline:central;font-size:13px;fill:var(--ink)}
+  .n text.val{font-size:10px;fill:var(--muted)}
+  .cut{font-size:15px;fill:var(--red)}
+
+  .bounds{display:flex;gap:10px;margin:10px 0}
+  .bound{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-align:center}
+  .bound b{display:block;font-size:10.5px;color:var(--muted)}
+  .bound span{font-size:18px;font-weight:700}
+  .say{font-size:13.5px;line-height:1.8;min-height:120px;background:var(--soft);
+       border:1px solid #eadfc6;border-radius:8px;padding:10px 12px}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;
+         font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .badge{display:inline-block;font-size:11.5px;background:#fdf3df;color:#7a5a12;
+         border:1px solid #eadfc6;border-radius:999px;padding:1px 9px;margin-left:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Alpha-beta pruning · how to skip work without changing the answer</h1>
+  <p style="margin:6px 0 0"><a href="04-α-β剪枝.html">Chinese version →</a></p>
+  <p>This page answers one question: <b>when is it legitimate to say "this branch needs no further work"?</b><br>
+     Every claim below maps to lines 74–109 of <code>search.py</code>.</p>
+</header>
+
+<div class="wrap">
+
+  <!-- 1. analogy -->
+  <section class="card">
+    <h2>1. A job-hunting analogy</h2>
+    <p>You already hold an offer at <b>8000 a month</b>.</p>
+    <p>You interview at company B. In round one they say: "for this role we cap at <b>5000</b>".</p>
+    <p>Do you sit through the remaining three rounds? <b>No.</b> However well they go, the cap is 5000, which already loses to your 8000.</p>
+    <p style="margin-top:12px">
+      <b>8000</b> = your floor, called <b>α</b> (alpha)<br>
+      <b>5000</b> = the ceiling of this line, called <b>β</b> (beta)<br>
+      <b>5000 &lt; 8000</b> = <code>alpha ≥ beta</code> → <b>stop</b>
+    </p>
+    <p class="hint">Pruning in search is exactly this decision. The only difference: in a game the "interviewer" is your opponent, and he will always pick the line worst for you.</p>
+  </section>
+
+  <!-- 2. formalism -->
+  <section class="card">
+    <h2>2. Writing it down</h2>
+    <div class="two">
+      <div>
+        <h3>α — the score I can guarantee</h3>
+        <p>The best score among the branches <b>already finished</b>.<br>
+           It is a <b>lower bound</b>: "I can get at least this much".</p>
+      </div>
+      <div>
+        <h3>β — the ceiling the opponent imposes</h3>
+        <p>Handed down from the parent: <b>the opponent will not let me exceed this</b>.<br>
+           It is an <b>upper bound</b>: "I cannot do better than this".</p>
+      </div>
+    </div>
+    <h3>The pruning condition</h3>
+    <p style="font-size:15px"><code>alpha ≥ beta</code>　→　stop evaluating this branch</p>
+    <p><b>Why "≥" rather than "&gt;"?</b> Equality is useless too: the opponent can hold you to exactly your floor, and you already have another option scoring the same — no reason to gamble.</p>
+    <h3>Why this is provable, not a guess</h3>
+    <p>Because β is not an estimate; it is <b>the opponent's own choice</b>: the moment he finds a line that holds you below β, he <b>will</b> take it.<br>
+       So "you get at most β on this branch" is <b>guaranteed by him</b>, not optimistically assumed by us.</p>
+  </section>
+
+  <!-- 3. demo -->
+  <section class="card">
+    <h2>3. Watch it prune, step by step</h2>
+    <p class="hint">The root is MAX (your turn); below it three MIN layers (the opponent); under each MIN, three leaves (position scores).</p>
+    <div class="demo">
+      <div><svg id="tree" viewBox="0 0 560 300"></svg></div>
+      <div>
+        <div class="bounds">
+          <div class="bound"><b>α — my floor</b><span id="alpha">−∞</span></div>
+          <div class="bound"><b>β — the cap</b><span id="beta">+∞</span></div>
+        </div>
+        <div class="say" id="say"></div>
+        <div class="ctl">
+          <button id="prev">Back</button>
+          <button id="next" class="primary">Next</button>
+          <button id="reset">Restart</button>
+        </div>
+        <div class="ctl">
+          <button id="order">Order: good (cheap cuts first)</button>
+        </div>
+        <div class="hint" id="counter"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. ordering experiment -->
+  <section class="card">
+    <h2>4. How much you prune depends on the order</h2>
+    <p>Same tree, only the <b>order</b> of the leaves under B is changed. Same answer, very different work.</p>
+    <table>
+      <thead><tr><th>Order</th><th>Leaves evaluated</th><th>Pruned</th></tr></thead>
+      <tbody>
+        <tr><td>Good (cheap cuts first)</td><td><b>5</b> / 9</td><td>4</td></tr>
+        <tr><td>Bad (expensive first)</td><td><b>7</b> / 9</td><td>2</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">Click the "order" button above to see both animations. This is why real engines invest in
+      <b>move ordering</b>: the better the order, the more you prune, and the deeper you see in the same time.</p>
+  </section>
+
+  <!-- 5. code -->
+  <section class="card">
+    <h2>5. Three lines in the code</h2>
+<pre>def _negamax(self, game, depth, alpha, beta):
+    ...
+    for row, col in candidates(game.board):
+        game.play(row, col)
+        score, _ = self._negamax(game, depth-1, <span class="hi">-beta, -alpha</span>)   # window flipped
+        game.undo()
+        score = -score
+        if score &gt; best_score: best_score, best_move = score, (row, col)
+        if score &gt; alpha:      alpha = score            # raise the floor
+        <span class="hi">if self.use_pruning and alpha &gt;= beta:</span>
+        <span class="hi">    self.cutoffs += 1</span>
+        <span class="hi">    break</span>                                  # prune</pre>
+    <table>
+      <thead><tr><th>Code</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td><code>alpha</code>, <code>beta</code> as parameters</td><td>carry the current floor and cap into the subtree</td></tr>
+        <tr><td><code>-beta, -alpha</code></td><td>flip the view: my floor is his cap</td></tr>
+        <tr><td><code>if score &gt; alpha: alpha = score</code></td><td>found something better, raise the floor</td></tr>
+        <tr><td><code>if alpha &gt;= beta: break</code></td><td>floor reached the cap → nobody would choose this line</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">The <code>use_pruning</code> switch exists for tests: turn it off and you get plain minimax, which must agree exactly.</p>
+  </section>
+
+  <!-- 6. numbers -->
+  <section class="card">
+    <h2>6. What it actually saves</h2>
+    <table>
+      <thead><tr><th>Version</th><th>Nodes</th><th>Time</th><th>Score</th></tr></thead>
+      <tbody>
+        <tr><td>No pruning</td><td>601</td><td>231 ms</td><td>1073</td></tr>
+        <tr><td>Pruned</td><td><b>72</b></td><td><b>20 ms</b></td><td><b>1073</b></td></tr>
+      </tbody>
+    </table>
+    <p><b>Eight times fewer nodes, eleven times faster, answer unchanged.</b></p>
+    <p class="hint">In the best case it is O(b<sup>d/2</sup>) — the branching factor square-rooted, i.e. twice the depth for the same time;
+       how much you actually get depends on move order — exactly the experiment in section 4.</p>
+  </section>
+
+  <!-- 7. misconceptions -->
+  <section class="card">
+    <h2>7. Three common misconceptions</h2>
+    <table>
+      <thead><tr><th>Misconception</th><th>Reality</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>"Pruning can throw away the right move"</td>
+          <td>No. A pruned branch <b>cannot be chosen</b> — the opponent would hold you below your floor.</td>
+        </tr>
+        <tr>
+          <td>"After breaking out, best_score is wrong"</td>
+          <td>It is, and it does not matter: the parent has a better option and never uses this return value.</td>
+        </tr>
+        <tr>
+          <td>"Pruning is a heuristic, like candidate pruning"</td>
+          <td>Completely different. <b>Candidate pruning can miss moves</b> (they are never considered); <b>α-β misses nothing</b>, it only skips work that cannot matter.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 8. exercises -->
+  <section class="card">
+    <h2>8. Two questions</h2>
+    <p><b>Q1</b>: the root finishes A with 4, then the first leaf under B is <b>9</b>. Does it prune?</p>
+    <p style="color:var(--muted)">(Answer: <b>no</b>. 9 &gt; 4 — the opponent has not yet found a line holding you below 4. It prunes only when a leaf ≤ 4 appears.)</p>
+    <p style="margin-top:14px"><b>Q2</b>: what if both <code>alpha</code> and <code>beta</code> start at <code>0</code>?</p>
+    <p style="color:var(--muted)">(Answer: it becomes <b>wrong</b>. They must start at ±∞; 0 is a fake bound and triggers cuts where none are justified.)</p>
+  </section>
+
+</div>
+
+<script>
+// ============ 树的定义 ============
+const TREES = {
+  good: { A:[5,6,4], B:[3,9,8], C:[2,7,6] },
+  bad:  { A:[5,6,4], B:[9,8,3], C:[2,7,6] }
+};
+
+const POS = { root:{x:280,y:34,r:17} };
+["A","B","C"].forEach((k,i)=>{
+  POS[k] = {x: 90 + i*190, y: 132, r:16};
+  [0,1,2].forEach(j=>{
+    POS[k+":"+j] = {x: 90 + i*190 + (j-1)*42, y: 236, r:11};
+  });
+});
+
+const svg = document.getElementById('tree');
+const NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+// ============ 生成剧本 ============
+let steps = [], idx = 0, order = 'good';
+
+function buildSteps(orderKey){
+  const leaves = TREES[orderKey];
+  const out = [];
+  const state = { active:null, alpha:'−∞', beta:'+∞', vals:{}, pruned:[], evaluated:0 };
+  const snap = (extra)=> Object.assign({}, state, { vals:Object.assign({},state.vals),
+                                                    pruned:state.pruned.slice() }, extra);
+
+  out.push(snap({ say:'Start. α = −∞ (no floor yet), β = +∞ (no cap from the opponent).', active:'root' }));
+
+  let alpha = -Infinity;
+  const mins = {};
+
+  for(const k of ['A','B','C']){
+    const vals = leaves[k];
+    let best = Infinity, cut = false;
+    state.active = k;
+    out.push(snap({ say:`Enter subtree ${k} (a MIN layer: the opponent takes the <b>smallest</b>). Current β = ${alpha===-Infinity?'+∞':alpha}.` }));
+
+    for(let j=0;j<vals.length;j++){
+      state.active = k+':'+j;
+      state.evaluated++;
+      best = Math.min(best, vals[j]);
+      out.push(snap({ say:`Leaf <b>${vals[j]}</b>. ${k} takes the minimum so far = <b>${best}</b>.` }));
+
+      if(best <= alpha){
+        cut = true;
+        const rest = [];
+        for(let t=j+1;t<vals.length;t++) rest.push(k+':'+t);
+        state.pruned = state.pruned.concat(rest);
+        out.push(snap({ say:`<b>Prune!</b> ${best} ≤ my floor ${alpha}. The opponent will certainly take this line, ` +
+                             `so the remaining ${rest.length} leaf/leaves of ${k} <b>need no evaluation</b>.`, active:k }));
+        break;
+      }
+    }
+    mins[k] = best;
+    state.vals[k] = best;
+    out.push(snap({ say:`${k} concludes: <b>${best}</b>${cut?' (an upper bound, pruned)':''}.` , active:k}));
+
+    if(best > alpha){
+      alpha = best;
+      state.alpha = alpha;
+      out.push(snap({ say:`My floor rises to <b>α = ${alpha}</b>. Any later branch ≤ ${alpha} is pruned at once.` }));
+    }
+  }
+
+  state.vals.root = Math.max(...['A','B','C'].map(k=>mins[k]));
+  state.active = 'root';
+  out.push(snap({ say:`Done. The root takes the largest of A/B/C → <b>${state.vals.root}</b>. ` +
+                       `Evaluated ${state.evaluated} of 9 leaves.` }));
+  return out;
+}
+
+// ============ 渲染 ============
+function render(st){
+  svg.innerHTML = '';
+  const pruned = new Set(st.pruned);
+
+  // 边
+  for(const k of ['A','B','C']){
+    svg.appendChild(el('line',{x1:POS.root.x,y1:POS.root.y+POS.root.r,
+      x2:POS[k].x,y2:POS[k].y-POS[k].r, class:'edge'}));
+    for(let j=0;j<3;j++){
+      const id = k+':'+j;
+      svg.appendChild(el('line',{x1:POS[k].x,y1:POS[k].y+POS[k].r,
+        x2:POS[id].x,y2:POS[id].y-POS[id].r,
+        class:'edge' + (pruned.has(id)?' pruned':'')}));
+      if(pruned.has(id)){
+        const mid = {x:(POS[k].x+POS[id].x)/2, y:(POS[k].y+POS[id].y)/2};
+        svg.appendChild(el('text',{x:mid.x,y:mid.y-2,class:'cut'},'✂'));
+      }
+    }
+  }
+
+  // 节点
+  const node = (id, cls, label, value)=>{
+    const p = POS[id];
+    const g = el('g',{class:'n '+cls+(pruned.has(id)?' pruned':'')+(st.active===id?' active':'')});
+    g.appendChild(el('circle',{cx:p.x,cy:p.y,r:p.r}));
+    if(label) g.appendChild(el('text',{x:p.x,y:p.y},label));
+    if(value!==undefined) g.appendChild(el('text',{x:p.x,y:p.y+p.r+13,class:'val'},value));
+    svg.appendChild(g);
+  };
+
+  const leaves = TREES[order];
+  node('root','max','root', st.vals.root);
+  for(const k of ['A','B','C']){
+    node(k,'min',k, st.vals[k]);
+    for(let j=0;j<3;j++) node(k+':'+j,'leaf','', String(leaves[k][j]));
+  }
+}
+
+// ============ 控制 ============
+const sayEl = document.getElementById('say');
+const alphaEl = document.getElementById('alpha');
+const betaEl = document.getElementById('beta');
+const counterEl = document.getElementById('counter');
+const orderBtn = document.getElementById('order');
+
+function show(i){
+  idx = Math.max(0, Math.min(steps.length-1, i));
+  const st = steps[idx];
+  sayEl.innerHTML = st.say;
+  alphaEl.textContent = st.alpha;
+  betaEl.textContent = st.beta;
+  counterEl.textContent = `Leaves evaluated: ${st.evaluated} / 9　step ${idx+1} / ${steps.length}`;
+}
+
+function rebuild(){
+  steps = buildSteps(order);
+  idx = 0;
+  show(0);
+}
+
+document.getElementById('next').onclick = ()=> { if(idx<steps.length-1){ idx++; show(idx); } };
+document.getElementById('prev').onclick = ()=> { if(idx>0){ idx--; show(idx); } };
+document.getElementById('reset').onclick = ()=> { idx = 0; show(0); };
+orderBtn.onclick = ()=>{
+  order = order === 'good' ? 'bad' : 'good';
+  orderBtn.textContent = order === 'good' ? 'Order: good (cheap cuts first)' : 'Order: bad (expensive first)';
+  orderBtn.className = order === 'bad' ? 'on' : '';
+  rebuild();
+};
+
+rebuild();
+</script>
+</body>
+</html>
