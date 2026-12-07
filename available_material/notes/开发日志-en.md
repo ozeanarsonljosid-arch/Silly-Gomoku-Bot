@@ -195,6 +195,13 @@
 - **Conclusion**: depth 2 is systematically weak at stopping open threes, but most losses were sealed much earlier; the bottleneck is judgement, not depth.
 - **Output**: `available_material/experiments/sanity-2026-12-07.md` and `sanity_depth2.json`.
 
+### Step 44 · Rolled back the forced-win detection
+
+- **Reason**: the new shortcut ran ahead of the "block an immediate five" check. With the opponent holding a rush four and the bot holding its own three, it played its own attack and lost on the spot.
+- **Action**: `git revert` of `6aab76f` (the feature) and `b8d6d30` (the guard), returning to the stable 81-test version; `threats.py` is gone.
+- **Addendum kept**: `notes/补记-2026-12-07.md` was restored and rewritten as "rolled back", explaining how to do it properly next time (candidate ordering or threat search, not a shortcut in `choose`).
+- **Lesson**: a shortcut must yield to the most urgent obligation, and **a new feature must be removable**, not only fixable forward.
+
 ## 2026-12-07 · V1 complete
 
 ### Milestone · V1 wrap-up
