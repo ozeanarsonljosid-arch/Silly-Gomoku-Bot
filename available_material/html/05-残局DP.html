@@ -3,92 +3,85 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>残局 DP · 只剩五格时，怎么算出"必胜"</title>
+<title>残局怎么算 · 只剩五格时，把它走完</title>
 <style>
   :root{
     --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
-    --black:#2f2a24; --white:#fdfcf8; --gold:#c08a2e; --green:#1f5c4d; --red:#b3261e;
+    --gold:#c08a2e; --green:#1f5c4d; --red:#b3261e; --black:#2f2a24;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);
-       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
-  header{padding:26px 30px 4px;max-width:1060px}
-  h1{margin:0;font-size:22px}
-  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
-  .wrap{max-width:1060px;margin:0 auto;padding:8px 30px 44px}
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+  header{padding:24px 30px 4px;max-width:1040px}
+  h1{margin:0;font-size:21px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1040px;margin:0 auto;padding:8px 30px 44px}
   .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
-  h2{margin:0 0 10px;font-size:16px;color:var(--green)}
-  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  h2{margin:0 0 10px;font-size:15.5px;color:var(--green)}
   .hint{font-size:12.5px;color:var(--muted)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
 
-  .demo{display:grid;grid-template-columns:420px 1fr;gap:18px}
-  @media (max-width:900px){ .demo{grid-template-columns:1fr} }
+  .demo{display:grid;grid-template-columns:400px 1fr;gap:18px}
+  @media (max-width:880px){ .demo{grid-template-columns:1fr} }
   svg{width:100%;height:auto;display:block}
 
-  .panel{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
-  .panel b{font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px}
-  .bits{display:flex;gap:6px}
-  .bit{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;
-       display:flex;align-items:center;justify-content:center;font-size:13px;background:#fff}
-  .bit.on{background:var(--gold);color:#fff;border-color:var(--gold)}
-  .stack{font-size:12.5px;max-height:150px;overflow:auto}
-  .stack div{padding:2px 0;border-bottom:1px dashed #eee7da}
-  .memo{font-size:12.5px;max-height:130px;overflow:auto}
-  .memo div{padding:2px 0}
-  .say{font-size:13.5px;min-height:96px;background:#fbf6ea;border:1px solid #eadfc6;
-       border-radius:8px;padding:10px 12px}
-  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;
+  .strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:46px;
+         background:#fbf6ea;border:1px solid #eadfc6;border-radius:10px;padding:8px 10px}
+  .chip{border-radius:999px;padding:3px 12px;font-size:13.5px;white-space:nowrap}
+  .chip.b{background:var(--black);color:#fff}
+  .chip.w{background:#fff;color:var(--ink);border:1px solid #b9b1a2}
+  .arrow{color:#b9b1a2}
+  .now{outline:2px solid var(--gold);outline-offset:2px}
+
+  .verdict{font-size:15px;font-weight:700;padding:8px 12px;border-radius:8px;margin-top:10px}
+  .v-win{background:#e3f2ea;color:var(--green)}
+  .v-lose{background:#fbe6e4;color:var(--red)}
+  .v-draw{background:#eee;color:#555}
+  .v-none{background:#f4f1ea;color:var(--muted);font-weight:400}
+
+  .say{font-size:14px;min-height:88px;margin-top:10px}
+  .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
          font-size:12.5px;cursor:pointer;color:var(--ink)}
   button:hover{background:#f3efe6}
   button.primary{background:var(--green);color:#fff;border-color:var(--green)}
-  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;margin-left:6px}
-  .win{background:#e3f2ea;color:var(--green)}
-  .lose{background:#fbe6e4;color:var(--red)}
-  .draw{background:#eee;color:#555}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>残局 DP · 只剩五格时，怎么算出“必胜”</h1>
+  <h1>残局怎么算 · 只剩五格时，把它走完</h1>
   <p style="margin:6px 0 0"><a href="05-残局DP-en.html">English version →</a></p>
-  <p>这一页只讲一件事：<b>空位少到能穷举时，就不用估分了——直接把所有走法走到底。</b><br>
-     棋子不多，但递归会走 5 层、访问 14 个状态。<b>按「下一步」一句句看。</b></p>
+  <p>不讲“掩码”，只讲<b>谁下了哪一格、结果是什么</b>。<br>
+     一路按「下一步」，看它怎么从“一条线”走到“一个结论”。</p>
 </header>
 
 <div class="wrap">
 
   <section class="card">
-    <h2>一、先把“残局”说清楚</h2>
-    <p>棋盘上只剩 <b>5 个空位</b>（灰底编号的格子）。别的地方已经下满或无关，<b>只在这 5 格里下</b>。</p>
-    <p>这种局面有个好性质：<b>可能性是有穷的</b>——最多 5×4×3×2×1 = 120 种下法。
-       所以可以<b>全部算一遍</b>，得出结论：<b>黑必胜 / 黑必败 / 和棋</b>。</p>
-    <p class="hint">和前面几关的区别：搜索是“算到某个深度就停，用估分凑”；这里是“算到底，得出真值”。</p>
+    <h2>一、这件事的目标</h2>
+    <p>棋盘只剩 <b>5 个空位</b>（标着 ①~⑤）。问：<b>黑棋先走，结果是赢、输、还是和？</b></p>
+    <p>因为可能性很少，可以<b>把每一条走法都走到底</b>，不用估分。</p>
   </section>
 
   <section class="card">
-    <h2>二、看着它算</h2>
+    <h2>二、一步步看</h2>
     <div class="demo">
       <div>
-        <svg id="board" viewBox="0 0 420 420"></svg>
-        <p class="hint" style="margin-top:6px">● 黑子　○ 白子　<span style="color:#c08a2e">①~⑤</span> 空位编号</p>
+        <svg id="board" viewBox="0 0 400 400"></svg>
+        <p class="hint" style="margin-top:4px">● 黑　○ 白　<span style="color:#c08a2e">①~⑤</span> 空位</p>
       </div>
       <div>
-        <div class="panel">
-          <b>当前状态（空位掩码：1 = 还空着）</b>
-          <div class="bits" id="bits"></div>
-          <div class="hint" id="turn" style="margin-top:6px"></div>
-        </div>
-        <div class="panel">
-          <b>递归栈（越往下越深）</b>
-          <div class="stack" id="stack"></div>
-        </div>
-        <div class="panel">
-          <b>备忘录（算过就存起来）</b>
-          <div class="memo" id="memo"></div>
-        </div>
+        <div class="hint">这一手是怎么走来的</div>
+        <div class="strip" id="strip"></div>
+
+        <div class="verdict" id="verdict"></div>
+
         <div class="say" id="say"></div>
+
         <div class="ctl">
           <button id="prev">上一步</button>
           <button id="next" class="primary">下一步</button>
@@ -100,38 +93,33 @@
   </section>
 
   <section class="card">
-    <h2>三、不管多少空位，判断只有三条</h2>
-    <table style="width:100%;border-collapse:collapse;font-size:13px">
-      <tr><td style="padding:6px 8px;border-bottom:1px solid #eee7da;width:34%"><b>① 我落一子就成五</b></td>
-          <td style="padding:6px 8px;border-bottom:1px solid #eee7da">→ 我<b>必胜</b>（立刻）</td></tr>
-      <tr><td style="padding:6px 8px;border-bottom:1px solid #eee7da"><b>② 我有一手，走完对手是“必败”</b></td>
-          <td style="padding:6px 8px;border-bottom:1px solid #eee7da">→ 我<b>必胜</b></td></tr>
-      <tr><td style="padding:6px 8px;border-bottom:1px solid #eee7da"><b>③ 我所有走法都让对手“必胜”</b></td>
-          <td style="padding:6px 8px;border-bottom:1px solid #eee7da">→ 我<b>必败</b></td></tr>
-      <tr><td style="padding:6px 8px"><b>④ 其余</b></td>
-          <td style="padding:6px 8px">→ <b>和棋</b>（谁也赢不了）</td></tr>
+    <h2>三、判断只用三条</h2>
+    <table>
+      <tr><th style="width:46%">如果……</th><th>结论</th></tr>
+      <tr><td>我下一子就成五</td><td><b>我赢</b></td></tr>
+      <tr><td>我有一手，走完之后<b>对手是输</b></td><td><b>我赢</b></td></tr>
+      <tr><td>我所有走法都让<b>对手赢</b></td><td><b>我输</b></td></tr>
+      <tr><td>以上都不是</td><td><b>和棋</b></td></tr>
     </table>
-    <p class="hint">注意 ②：我不用“自己赢”，只要有一手能把对手逼成必败，我就赢了。</p>
+    <p class="hint">第二条最反直觉：我不需要“自己赢”，只要把对手逼到输，就是我赢。</p>
   </section>
 
   <section class="card">
-    <h2>四、为什么不会死循环</h2>
-    <p>每落一子，空位就少一个，<b>掩码只会变小</b>。一个只减不增的量 → 状态不会绕回来 → 递归一定会停。</p>
-    <p>这就是 DP 的前提：<b>状态之间有严格的先后顺序</b>（运筹课里叫“阶段”）。</p>
-    <h2 style="margin-top:18px">五、备忘录省了什么</h2>
-    <p>同一个状态可能在<b>不同的路径</b>下重复出现（比如“先下 ① 再下 ②”和“先下 ② 再下 ①”）。
-       第一次算完就记下来，第二次直接取——这就是 <b>记忆化</b>。</p>
-    <p class="hint">页面右侧的“备忘录”面板会一行行长出来，那就是在存答案。</p>
+    <h2>四、为什么几秒钟就能算完</h2>
+    <p>因为有些局面会<b>重复出现</b>：</p>
+    <p style="margin-left:10px">「黑① → 白③」和「黑③ → 白①」之后，<b>剩下的格子是同一批</b>，局面也一样。</p>
+    <p>第一次算完就记下来，第二次直接抄答案。<b>这就是记忆化。</b></p>
+    <p class="hint">页面右下角会显示「这次搜索一共访问了多少个局面」——如果不用记忆化，会多得多。</p>
   </section>
 
 </div>
 
 <script>
-// ============ 1. 固定局面 ============
+// ============ 1. 局面 ============
 const SIZE = 7, EMPTY = 0, BLACK = 1, WHITE = 2;
 const BLACK_STONES = [[3,3],[3,4],[3,5],[5,5]];
 const WHITE_STONES = [[3,0],[5,1],[5,2]];
-const EMPTIES = [[3,1],[3,2],[3,6],[1,1],[5,0]];   // 编号 0..4
+const CELLS = [[3,1],[3,2],[3,6],[1,1],[5,0]];   // 编号 0..4
 
 const WIN = 1, DRAW = 0, LOSE = -1;
 const DIRS = [[0,1],[1,0],[1,1],[1,-1]];
@@ -145,17 +133,15 @@ function makeBoard(){
 }
 const other = p => p === BLACK ? WHITE : BLACK;
 
-// 状态 key = 整个局面 + 轮到谁。
-// 不能只用"哪些格子空着"：同样两个空位被填上，先填后填会让颜色不同。
-const stateKey = (b, turn) => b.map(r => r.join('')).join('') + ':' + turn;
+// 同一个局面 = 空位上的颜色 + 轮到谁（不是"哪些格子空着"！）
+const stateKey = (b, turn) => CELLS.map(([r,c]) => b[r][c]).join('') + ':' + turn;
 
-// ============ 2. 判五连 ============
 function countSide(b, r, c, dr, dc, p){
   let n = 0; r += dr; c += dc;
   while(r>=0 && r<SIZE && c>=0 && c<SIZE && b[r][c]===p){ n++; r+=dr; c+=dc; }
   return n;
 }
-function hasFiveAt(b, r, c, p){
+function makesFive(b, r, c, p){
   if(b[r][c] !== p) return false;
   for(const [dr,dc] of DIRS){
     if(1 + countSide(b,r,c,dr,dc,p) + countSide(b,r,c,-dr,-dc,p) >= 5) return true;
@@ -163,80 +149,87 @@ function hasFiveAt(b, r, c, p){
   return false;
 }
 
-// ============ 3. 求解，并把每一步记下来 ============
-function buildDemo(){
+// ============ 2. 走一遍，记录每一步 ============
+function buildSteps(){
   const board = makeBoard();
   const steps = [];
   const memo = {};
-  const path = [];
+  const line = [];          // [{player, idx}]
   const stats = { states: 0, hits: 0 };
 
-  const snap = () => board.map(r => r.slice());
   function emit(ev){
     steps.push(Object.assign({
-      board: snap(),
-      path: path.map(x => ({mask: x.mask, turn: x.turn})),
+      board: board.map(r => r.slice()),
+      line: line.map(x => ({player: x.player, idx: x.idx})),
+      states: stats.states,
+      hits: stats.hits,
     }, ev));
   }
 
-  function solve(mask, turn, depth){
-    const mkey = stateKey(board, turn);
-    emit({type:'enter', mask, turn, depth});
+  function solve(turn, depth){
+    const k = stateKey(board, turn);
 
-    if(memo[mkey] !== undefined){
+    if(memo[k] !== undefined){
       stats.hits++;
-      emit({type:'memo', mask, turn, depth, value: memo[mkey], mkey});
-      return memo[mkey];
+      emit({type:'memo', turn, depth, value: memo[k]});
+      return memo[k];
     }
     stats.states++;
 
-    if(mask === 0){
-      memo[mkey] = DRAW;
-      emit({type:'return', mask, turn, depth, value: DRAW, mkey, why:'空位用完'});
+    const left = CELLS.filter(([r,c]) => board[r][c] === EMPTY).length;
+    if(left === 0){
+      memo[k] = DRAW;
+      emit({type:'back', turn, depth, value: DRAW, why:'没有空位了'});
       return DRAW;
     }
 
-    path.push({mask, turn});
-    let best = LOSE, anyDraw = false, done = false;
+    let anyDraw = false;
 
-    for(let i=0;i<EMPTIES.length;i++){
-      if(!(mask & (1<<i))) continue;
-      const [r,c] = EMPTIES[i];
+    for(let i=0;i<CELLS.length;i++){
+      const [r,c] = CELLS[i];
+      if(board[r][c] !== EMPTY) continue;
 
       board[r][c] = turn;
-      emit({type:'try', mask, turn, depth, index:i});
+      line.push({player: turn, idx: i});
+      emit({type:'try', turn, depth, idx: i});
 
-      if(hasFiveAt(board, r, c, turn)){
-        emit({type:'five', mask, turn, depth, index:i});
+      if(makesFive(board, r, c, turn)){
+        emit({type:'five', turn, depth, idx: i});
+        line.pop();
         board[r][c] = EMPTY;
-        best = WIN; done = true;
-        break;
+        memo[k] = WIN;
+        emit({type:'back', turn, depth, value: WIN, why:'这一子直接成五'});
+        return WIN;
       }
 
-      const sub = solve(mask & ~(1<<i), other(turn), depth+1);
+      const reply = solve(other(turn), depth+1);
+
+      // 撤销这一手
+      line.pop();
       board[r][c] = EMPTY;
-      emit({type:'reply', mask, turn, depth, index:i, sub});
 
-      if(sub === LOSE){ best = WIN; done = true; break; }
-      if(sub === DRAW) anyDraw = true;
+      if(reply === LOSE){
+        memo[k] = WIN;
+        emit({type:'back', turn, depth, value: WIN, why:'对手在这一手之后是输'});
+        return WIN;
+      }
+      if(reply === DRAW) anyDraw = true;
     }
-    path.pop();
 
-    if(!done) best = anyDraw ? DRAW : LOSE;
-    memo[mkey] = best;
-    emit({type:'return', mask, turn, depth, value: best, mkey});
-    return best;
+    memo[k] = anyDraw ? DRAW : LOSE;
+    emit({type:'back', turn, depth, value: memo[k], why: anyDraw ? '有走法能求和' : '所有走法都输'});
+    return memo[k];
   }
 
-  const result = solve((1<<EMPTIES.length)-1, BLACK, 0);
-  emit({type:'done', result, mask:0, turn:null});
-  return {steps, stats, result};
+  const result = solve(BLACK, 0);
+  emit({type:'done', result, turn:null, depth:0});
+  return {steps, result, stats};
 }
 
-// ============ 4. 画棋盘 ============
+// ============ 3. 画棋盘 ============
 const svg = document.getElementById('board');
 const NS = 'http://www.w3.org/2000/svg';
-const GAP = 56, PAD = 28;
+const GAP = 52, PAD = 30;
 const px = i => PAD + i*GAP;
 
 function mk(name, attrs, text){
@@ -248,118 +241,113 @@ function mk(name, attrs, text){
 
 function drawBoard(st){
   svg.innerHTML = '';
-  const b = st ? st.board : makeBoard();
+  const b = st.board;
 
   for(let i=0;i<SIZE;i++){
-    svg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(SIZE-1),y2:px(i),stroke:'#d8d0c2','stroke-width':1}));
-    svg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(SIZE-1),stroke:'#d8d0c2','stroke-width':1}));
+    svg.appendChild(mk('line',{x1:px(0),y1:px(i),x2:px(SIZE-1),y2:px(i),stroke:'#dcd4c6','stroke-width':1}));
+    svg.appendChild(mk('line',{x1:px(i),y1:px(0),x2:px(i),y2:px(SIZE-1),stroke:'#dcd4c6','stroke-width':1}));
   }
 
+  // 固定的子
   for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
     if(b[r][c] === EMPTY) continue;
-    svg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:20,
+    const isNew = st.line.some(x => CELLS[x.idx][0]===r && CELLS[x.idx][1]===c);
+    svg.appendChild(mk('circle',{cx:px(c),cy:px(r),r:18,
       fill: b[r][c]===BLACK ? '#2f2a24' : '#fdfcf8',
-      stroke:'#8b8375','stroke-width':1.4}));
+      stroke: isNew ? '#c08a2e' : '#8b8375', 'stroke-width': isNew ? 2.6 : 1.3}));
   }
 
-  const mask = st && st.mask !== undefined ? st.mask : (1<<EMPTIES.length)-1;
-  EMPTIES.forEach(([r,c], i) => {
-    const on = (mask >> i) & 1;
-    const g = mk('g',{opacity: on ? 1 : 0.28});
-    g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:19,fill:'#fdf3df',stroke:'#c08a2e','stroke-width':1.6}));
+  // 空位编号
+  CELLS.forEach(([r,c], i) => {
+    if(b[r][c] !== EMPTY) return;
+    const playing = st.currentIdx === i;
+    const g = mk('g',{});
+    g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:17,fill:'#fdf3df',stroke:'#c08a2e','stroke-width':1.4}));
     g.appendChild(mk('text',{x:px(c),y:px(r)+1,'text-anchor':'middle','dominant-baseline':'central',
-      'font-size':15,fill:'#a8761f'}, String(i+1)));
-    if(st && st.highlight === i && on){
-      g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:25,fill:'none',stroke:'#b3261e','stroke-width':2.5}));
-    }
+      'font-size':14,fill:'#a8761f'}, String(i+1)));
+    if(playing) g.appendChild(mk('circle',{cx:px(c),cy:px(r),r:23,fill:'none',stroke:'#b3261e','stroke-width':2.4}));
     svg.appendChild(g);
   });
 }
 
-// ============ 5. 解说 ============
-const fmt = v => v === WIN ? '必胜' : v === LOSE ? '必败' : '和棋';
-
-function narrate(raw){
-  let states = 0, hits = 0;
-  return raw.map(s => {
-    let say = '';
-    if(s.type === 'enter'){
-      say = `进入一个状态：掩码 <code>${s.mask.toString(2).padStart(EMPTIES.length,'0')}</code>，轮到<b>${s.turn===BLACK?'黑':'白'}</b>走（第 ${s.depth+1} 层）。`;
-    } else if(s.type === 'memo'){
-      say = `这个局面<b>以前算过</b>，直接从备忘录取答案：<b>${fmt(s.value)}</b>。不再往下展开。`;
-      hits++;
-    } else if(s.type === 'try'){
-      say = `试第 <b>${s.index+1}</b> 号空位：落子 → 递归问对手 → 再撤销。`;
-    } else if(s.type === 'five'){
-      say = `第 <b>${s.index+1}</b> 号一落子就<b>成五</b>，这一层直接判必胜，剩下的走法不看了。`;
-    } else if(s.type === 'reply'){
-      say = s.sub === LOSE ? `对手那一层算出来是<b>必败</b> → <b>我这一手就能赢</b>，不用再试别的。`
-          : s.sub === WIN  ? `对手那一层是<b>必胜</b> → 这一手不行，换下一个空位。`
-          : `对手那一层是<b>和棋</b> → 先记着，万一后面没有更好的。`;
-    } else if(s.type === 'return'){
-      states++;
-      say = `这一层的结论：<b>${fmt(s.value)}</b>${s.why ? '（'+s.why+'）' : ''}，存进备忘录。`;
-    } else if(s.type === 'done'){
-      say = `<b>算完了：黑棋${fmt(s.result)}。</b>穷举了 ${states} 个局面——这就是“算到底”和“估个分”的区别。`;
-    }
-    return Object.assign({}, s, {say, states, hits});
-  });
-}
-
-// ============ 6. 播放 ============
-const bitsEl = document.getElementById('bits');
-const turnEl = document.getElementById('turn');
-const stackEl = document.getElementById('stack');
-const memoEl = document.getElementById('memo');
+// ============ 4. 播放 ============
+const stripEl = document.getElementById('strip');
+const verdictEl = document.getElementById('verdict');
 const sayEl = document.getElementById('say');
 const counterEl = document.getElementById('counter');
 
-const demo = buildDemo();
-let steps = narrate(demo.steps);
+const fmt = v => v === WIN ? '赢' : v === LOSE ? '输' : '和';
+const vClass = v => v === WIN ? 'v-win' : v === LOSE ? 'v-lose' : v === DRAW ? 'v-draw' : 'v-none';
 
-// 每一步的"备忘录快照"
-(function(){
-  let snap = {};
-  for(const s of steps){
-    if(s.mkey) snap = Object.assign({}, snap, {[s.mkey]: {mask: s.mask, turn: s.turn, value: s.value}});
-    s.memoSoFar = Object.assign({}, snap);
-  }
-})();
-
+const demo = buildSteps();
+const steps = demo.steps;
 let idx = 0;
+
+function chipsHTML(line, currentIdx){
+  if(!line.length) return '<span class="hint">（还没走棋）</span>';
+  return line.map((x, n) =>
+    `${n ? '<span class="arrow">→</span>' : ''}<span class="chip ${x.player===BLACK?'b':'w'}${x.idx===currentIdx?' now':''}">${x.player===BLACK?'黑':'白'}${x.idx+1}</span>`
+  ).join('');
+}
 
 function show(i){
   idx = Math.max(0, Math.min(steps.length-1, i));
   const st = steps[idx];
 
   const view = Object.assign({}, st);
-  if(st.type === 'try' || st.type === 'five') view.highlight = st.index;
+  if(st.type === 'try' || st.type === 'five') view.currentIdx = st.idx;
   drawBoard(view);
 
-  const mask = st.mask !== undefined ? st.mask : (1<<EMPTIES.length)-1;
-  bitsEl.innerHTML = '';
-  for(let k=EMPTIES.length-1;k>=0;k--){
-    const on = (mask >> k) & 1;
-    const d = document.createElement('div');
-    d.className = 'bit' + (on ? ' on' : '');
-    d.textContent = String(k+1);
-    bitsEl.appendChild(d);
+  stripEl.innerHTML = chipsHTML(st.line, st.type === 'try' ? st.idx : -1);
+
+  // 结论条
+  if(st.type === 'back'){
+    verdictEl.className = 'verdict ' + vClass(st.value);
+    verdictEl.textContent = `这一层：轮到${st.turn===BLACK?'黑':'白'} → ${fmt(st.value)}（${st.why}）`;
+  } else if(st.type === 'memo'){
+    verdictEl.className = 'verdict ' + vClass(st.value);
+    verdictEl.textContent = `这局面以前算过 → 直接抄答案：${fmt(st.value)}`;
+  } else if(st.type === 'done'){
+    verdictEl.className = 'verdict ' + vClass(st.result);
+    verdictEl.textContent = `最终结论：黑棋 ${fmt(st.result)}`;
+  } else if(st.type === 'five'){
+    verdictEl.className = 'verdict v-win';
+    verdictEl.textContent = `黑棋下${st.idx+1}号 → 直接成五 → 赢`;
+  } else {
+    verdictEl.className = 'verdict v-none';
+    verdictEl.textContent = '正在往下走……';
   }
 
-  turnEl.textContent = st.turn ? ('轮到：' + (st.turn===BLACK ? '黑' : '白')) : '';
-
-  stackEl.innerHTML = (st.path||[]).length
-    ? st.path.map((p,n)=>`<div>第 ${n+1} 层：掩码 ${p.mask.toString(2).padStart(EMPTIES.length,'0')}，轮到${p.turn===BLACK?'黑':'白'}</div>`).join('')
-    : '<div class="hint">（空）</div>';
-
-  const entries = Object.values(st.memoSoFar || {});
-  memoEl.innerHTML = entries.length
-    ? entries.map(e => `<div>掩码 ${e.mask.toString(2).padStart(EMPTIES.length,'0')} · ${e.turn===BLACK?'黑':'白'} → ${fmt(e.value)}</div>`).join('')
-    : '<div class="hint">（还没存东西）</div>';
-
   sayEl.innerHTML = st.say;
-  counterEl.textContent = `已访问局面 ${st.states||0} 个　记忆命中 ${st.hits||0} 次　第 ${idx+1} / ${steps.length} 步`;
+  counterEl.textContent = `访问局面 ${st.states} 个　直接抄答案 ${st.hits} 次　第 ${idx+1} / ${steps.length} 步`;
 }
+
+// ============ 5. 配解说 ============
+function narrate(raw){
+  return raw.map(s => {
+    let say = '';
+    if(s.type === 'try'){
+      say = `${s.turn===BLACK?'黑':'白'}棋试第 <b>${s.idx+1}</b> 号格。` +
+            `<span class="hint">（落子 → 问对手 → 再收回来）</span>`;
+    } else if(s.type === 'five'){
+      say = `这一子<b>连成五</b>了，所以不用再看别的走法。`;
+    } else if(s.type === 'memo'){
+      say = `这个局面刚才算过，<b>答案直接拿来用</b>，不再重复往下算。`;
+    } else if(s.type === 'back'){
+      say = s.value === WIN
+        ? `所以轮到的这一方<b>能赢</b>：${s.why}。答案往上一层传。`
+        : s.value === LOSE
+        ? `轮到的这一方<b>必输</b>：${s.why}。`
+        : `两边都赢不了，<b>和棋</b>：${s.why}。`;
+    } else if(s.type === 'done'){
+      say = `<b>算完了：黑棋${fmt(s.result)}。</b>一共访问 ${s.states} 个局面——这就是“算到底”。`;
+    }
+    return Object.assign({}, s, {say});
+  });
+}
+
+const narrated = narrate(steps);
+narrated.forEach((s, i) => { steps[i] = s; });
 
 document.getElementById('next').onclick = ()=>{ if(idx<steps.length-1){ idx++; show(idx); } };
 document.getElementById('prev').onclick = ()=>{ if(idx>0){ idx--; show(idx); } };

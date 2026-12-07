@@ -19,11 +19,11 @@ otes/ alike).
 
 ### `html/05-残局DP.html`
 
-**Exact endgame solving.** Five sections: what an endgame is → an interactive 117-step solve → the three rules → why it cannot loop → what memoisation saves.
+**How the endgame is solved.** Four sections: the question → an interactive 66-step walk → the three rules → why it takes milliseconds.
 
-- Only **five empty cells**, yet proving "black wins" visits **23 positions**
-- Every step shows the empty-cell mask, the recursion stack and the memo at once
-- One subtlety is baked in: **the state key must be the whole board**, not merely "which cells are empty" (same cells, different order, different colours)
+- **No masks**: only "who played which cell" and "the verdict at this level"
+- Five empty cells, 23 positions, black wins, and the only winning move is cell 2
+- The move strip reads like `B2 → W5 → …`, so the current line is obvious
 
 ### `html/04-α-β剪枝.html`
 

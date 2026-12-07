@@ -10,6 +10,14 @@
 
 ---
 
+### Step 24 · The endgame page rebuilt (no masks)
+
+- **Feedback**: "I understand DP, but I cannot follow that animation", then "rebuild it all".
+- **Diagnosis**: the page expressed state as a **mask + recursion stack + memo** — a representation written for people reading code, not for people watching a game.
+- **Fix**: state became a **move strip** (`B2 → W5 → …`) so the current line is instantly visible, plus one-line verdicts in large type; steps dropped from **117 to 66**.
+- **Unchanged**: the algorithm, the position and the answer (black wins, 23 positions, only cell 2 works); both languages rebuilt.
+- **Lesson**: **a machine-facing representation (a bitmask) is not a human-facing one.** A teaching UI must speak the language of the game.
+
 ### Step 23 · Exact endgame solver (endgame.py)
 
 - **Added**: `src/gomoku_dp/endgame.py` — `EndgameSolver`, exhaustive search with memoisation, returning (verdict, best move, states visited).
