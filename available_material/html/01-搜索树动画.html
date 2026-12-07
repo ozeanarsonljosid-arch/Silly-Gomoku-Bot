@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>搜索树 · α-β 剪枝演示</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#cfc7b8;
+    --max:#1f5c4d; --min:#8c3b2e; --leaf:#ffffff; --hi:#e8c38a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 10px}
+  h1{margin:0;font-size:20px;letter-spacing:1px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1fr 330px;gap:18px;padding:10px 28px 28px}
+  .stage{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+  svg{width:100%;height:auto;display:block}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+  .step-no{font-size:12px;color:var(--muted);letter-spacing:1px}
+  .step-title{font-size:16px;font-weight:700;margin:6px 0 10px;color:var(--max)}
+  .step-desc{font-size:13.5px;line-height:1.75;min-height:110px}
+  .bounds{display:flex;gap:10px;margin:14px 0}
+  .bound{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .bound b{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .bound span{font-size:18px;font-weight:700}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;
+         padding:8px 14px;font-size:13px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--muted);
+          padding:0 28px 22px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .counter{font-size:12px;color:var(--muted);margin-top:10px}
+  /* SVG 元素样式 */
+  .edge{stroke:var(--line);stroke-width:1.6}
+  .edge.pruned{stroke:#bbb;stroke-dasharray:4 4}
+  .node circle{fill:#fff;stroke:var(--ink);stroke-width:1.6;transition:all .25s}
+  .node.max circle{stroke:var(--max);stroke-width:2.2}
+  .node.min circle{stroke:var(--min);stroke-width:2.2}
+  .node.pruned circle{opacity:.28}
+  .node.pruned text.label{opacity:.28}
+  .node.current circle{stroke-width:4.5;filter:drop-shadow(0 0 6px rgba(232,195,138,.95))}
+  .node text{text-anchor:middle;dominant-baseline:central;font-size:14px;
+             font-family:inherit;fill:var(--ink)}
+  .node text.label{font-weight:700}
+  .badge{font-size:11px;fill:var(--muted);text-anchor:middle}
+  .cut{font-size:16px;fill:#b3261e}
+  .hl{color:var(--max);font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>搜索树 · α-β 剪枝演示</h1>
+  <p>一棵小小的博弈树：根和叶子之间夹着「对手层」。看它是怎么在不改变结论的前提下，少算 3 个叶子的。</p>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <svg id="tree" viewBox="0 0 880 400"></svg>
+  </div>
+
+  <div class="panel">
+    <div class="step-no" id="stepNo">第 1 步 / 共 12 步</div>
+    <div class="step-title" id="stepTitle">从根开始</div>
+    <div class="step-desc" id="stepDesc"></div>
+
+    <div class="bounds">
+      <div class="bound"><b>α 我方保底</b><span id="alpha">−∞</span></div>
+      <div class="bound"><b>β 对手上限</b><span id="beta">+∞</span></div>
+    </div>
+    <div class="counter" id="counter"></div>
+
+    <div class="controls">
+      <button id="prev">上一步</button>
+      <button id="next" class="primary">下一步</button>
+      <button id="play">自动播放</button>
+      <button id="reset">重置</button>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i style="background:var(--max)"></i>MAX 层（我）</span>
+  <span><i style="background:var(--min)"></i>MIN 层（对手）</span>
+  <span><i style="background:#fff;border:1px solid var(--line)"></i>叶子（打分）</span>
+  <span>灰色虚线 = 被剪掉、不再计算的分支</span>
+</div>
+
+<script>
+// ---------- 1. 树的结构与坐标 ----------
+const NODES = {
+  root:{x:440,y:56,r:26,kind:'max',label:'根'},
+  A:{x:170,y:180,r:26,kind:'min',label:'A'},
+  B:{x:440,y:180,r:26,kind:'min',label:'B'},
+  C:{x:710,y:180,r:26,kind:'min',label:'C'},
+  a1:{x:80,y:320,r:24,kind:'leaf',label:'3'},
+  a2:{x:170,y:320,r:24,kind:'leaf',label:'12'},
+  a3:{x:260,y:320,r:24,kind:'leaf',label:'8'},
+  b1:{x:350,y:320,r:24,kind:'leaf',label:'2'},
+  b2:{x:440,y:320,r:24,kind:'leaf',label:'4'},
+  b3:{x:530,y:320,r:24,kind:'leaf',label:'6'},
+  c1:{x:620,y:320,r:24,kind:'leaf',label:'2'},
+  c2:{x:710,y:320,r:24,kind:'leaf',label:'4'},
+  c3:{x:800,y:320,r:24,kind:'leaf',label:'6'}
+};
+const EDGES = [['root','A'],['root','B'],['root','C'],
+               ['A','a1'],['A','a2'],['A','a3'],
+               ['B','b1'],['B','b2'],['B','b3'],
+               ['C','c1'],['C','c2'],['C','c3']];
+
+// ---------- 2. 每一步是一个完整状态（方便上一步/下一步） ----------
+const STEPS = [
+  {title:'从根开始', current:'root', alpha:'−∞', beta:'+∞', values:{}, pruned:[], seen:0,
+   desc:'根是 <b>MAX 层</b>——轮到你走，你要挑<b>最大</b>的。此时你还没有保底（α = −∞），对手也还没给你设上限（β = +∞）。'},
+
+  {title:'进入 A 子树', current:'A', alpha:'−∞', beta:'+∞', values:{}, pruned:[], seen:0,
+   desc:'A 是 <b>MIN 层</b>——轮到对手，他会在三个结果里挑<b>最小</b>的（因为对手的分数高，就等于你的分数低）。'},
+
+  {title:'看到第一片叶子：3', current:'a1', alpha:'−∞', beta:'+∞', values:{A:'3'}, pruned:[], seen:1,
+   desc:'叶子上的数字是<b>局面评估分</b>（越大对你越有利）。A 目前的值 = 3。'},
+
+  {title:'第二片叶子：12', current:'a2', alpha:'−∞', beta:'+∞', values:{A:'3'}, pruned:[], seen:2,
+   desc:'对手会挑更小的：min(3, 12) = 3。<b>A 的值仍然是 3</b>——12 再大也没用，对手不会选它。'},
+
+  {title:'第三片叶子：8', current:'a3', alpha:'−∞', beta:'+∞', values:{A:'3'}, pruned:[], seen:3,
+   desc:'min(3, 8) = 3。A 算完了：<b>A 值 = 3</b>，三次评估全部用完。'},
+
+  {title:'A 返回 3', current:'root', alpha:'3', beta:'+∞', values:{A:'3'}, pruned:[], seen:3,
+   desc:'根收到 3：<b>你至少能保证 3 分</b>（α = 3）。接下来任何分支只要算出来 ≤ 3，都不可能被选中。'},
+
+  {title:'进入 B 子树', current:'B', alpha:'3', beta:'+∞', values:{A:'3'}, pruned:[], seen:3,
+   desc:'B 也是 MIN 层。现在带着 α = 3 下去：<b>如果对手能把你压到 3 分以下，B 就出局了。</b>'},
+
+  {title:'看到叶子 2 → 剪枝！', current:'b1', alpha:'3', beta:'+∞', values:{A:'3',B:'≤2'}, pruned:['b2','b3'], seen:4,
+   desc:'2 比你的保底 3 还小。对手<b>一定会选它</b>，所以 B 最多值 2。<br>既然 B ≤ 2 &lt; 3 = α，<b>B 剩下的两片叶子不用看了</b>。'},
+
+  {title:'B 被剪掉', current:'B', alpha:'3', beta:'+∞', values:{A:'3',B:'≤2'}, pruned:['b2','b3'], seen:4,
+   desc:'省下两次评估。注意：<b>被剪掉的不是"错的"，是"不可能改变结论的"</b>。'},
+
+  {title:'进入 C 子树', current:'C', alpha:'3', beta:'+∞', values:{A:'3',B:'≤2'}, pruned:['b2','b3'], seen:4,
+   desc:'C 同样在 α = 3 的条件下展开。'},
+
+  {title:'看到叶子 2 → 又剪枝！', current:'c1', alpha:'3', beta:'+∞',
+   values:{A:'3',B:'≤2',C:'≤2'}, pruned:['b2','b3','c2','c3'], seen:5,
+   desc:'同样的道理：C ≤ 2 &lt; 3，后两片叶子不看了。'},
+
+  {title:'结束：根选 A', current:'root', alpha:'3', beta:'+∞',
+   values:{A:'3',B:'≤2',C:'≤2'}, pruned:['b2','b3','c2','c3'], seen:5,
+   desc:'根在 A=3、B≤2、C≤2 里挑最大 → <b>选 A，值 3</b>。<br>本来要评估 <b>8</b> 片叶子，实际只评估了 <b>5</b> 片，结论一模一样。'}
+];
+
+// ---------- 3. 渲染 ----------
+const svg = document.getElementById('tree');
+const NS = 'http://www.w3.org/2000/svg';
+
+function el(name, attrs){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+
+function render(state){
+  svg.innerHTML = '';
+
+  // 连线
+  EDGES.forEach(([from, to])=>{
+    const p = NODES[from], c = NODES[to];
+    const pruned = state.pruned.includes(to);
+    svg.appendChild(el('line', {
+      x1:p.x, y1:p.y + p.r, x2:c.x, y2:c.y - c.r,
+      class:'edge' + (pruned ? ' pruned' : '')
+    }));
+    if(pruned){
+      const t = el('text', {
+        x:(p.x + c.x)/2, y:(p.y + p.r + c.y - c.r)/2 - 6,
+        class:'cut'
+      });
+      t.textContent = '✂';
+      svg.appendChild(t);
+    }
+  });
+
+  // 节点
+  Object.entries(NODES).forEach(([id, n])=>{
+    const pruned = state.pruned.includes(id);
+    const cls = ['node', n.kind];
+    if(pruned) cls.push('pruned');
+    if(state.current === id) cls.push('current');
+
+    const g = el('g', {class: cls.join(' ')});
+    g.appendChild(el('circle', {cx:n.x, cy:n.y, r:n.r}));
+
+    // 节点里写什么：叶子写分数，内部节点写名字
+    const t = el('text', {x:n.x, y:n.y, class:'label'});
+    t.textContent = n.label;
+    g.appendChild(t);
+
+    // 内部节点下方挂一个"当前值"小标签
+    if(n.kind !== 'leaf' && state.values[id] !== undefined){
+      const b = el('text', {x:n.x, y:n.y + n.r + 16, class:'badge'});
+      b.textContent = '值 ' + state.values[id];
+      g.appendChild(b);
+    }
+    svg.appendChild(g);
+  });
+}
+
+// ---------- 4. 控制 ----------
+let index = 0;
+let timer = null;
+
+const stepNo = document.getElementById('stepNo');
+const stepTitle = document.getElementById('stepTitle');
+const stepDesc = document.getElementById('stepDesc');
+const alphaEl = document.getElementById('alpha');
+const betaEl = document.getElementById('beta');
+const counterEl = document.getElementById('counter');
+const btnPrev = document.getElementById('prev');
+const btnNext = document.getElementById('next');
+const btnPlay = document.getElementById('play');
+
+function show(i){
+  index = Math.max(0, Math.min(STEPS.length - 1, i));
+  const s = STEPS[index];
+
+  stepNo.textContent = `第 ${index + 1} 步 / 共 ${STEPS.length} 步`;
+  stepTitle.textContent = s.title;
+  stepDesc.innerHTML = s.desc;
+  alphaEl.textContent = s.alpha;
+  betaEl.textContent = s.beta;
+  counterEl.textContent = `叶子评估次数：${s.seen} / 8`;
+
+  btnPrev.disabled = index === 0;
+  btnNext.disabled = index === STEPS.length - 1;
+
+  render(s);
+}
+
+btnPrev.onclick = () => { stop(); show(index - 1); };
+btnNext.onclick = () => { stop(); show(index + 1); };
+document.getElementById('reset').onclick = () => { stop(); show(0); };
+
+function stop(){
+  if(timer){ clearInterval(timer); timer = null; btnPlay.textContent = '自动播放'; }
+}
+
+btnPlay.onclick = () => {
+  if(timer){ stop(); return; }
+  if(index === STEPS.length - 1) show(0);
+  btnPlay.textContent = '暂停';
+  timer = setInterval(() => {
+    if(index >= STEPS.length - 1){ stop(); return; }
+    show(index + 1);
+  }, 1500);
+};
+
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'ArrowRight'){ stop(); show(index + 1); }
+  if(e.key === 'ArrowLeft'){ stop(); show(index - 1); }
+});
+
+show(0);
+</script>
+</body>
+</html>

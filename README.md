@@ -61,7 +61,11 @@ xelatex docs/Plan-en.tex; xelatex docs/Plan-en.tex
 
 旧版 v0.2 已移除；如需回看，历史在 tag `v0.2-plan`。
 
-Pre 素材在 [docs/presentation/notes/开发日志.md](docs/presentation/notes/开发日志.md)：每步一小段，含数字、踩坑、可引用的话。
+Pre 素材单独放一个库：[available_material/](available_material/README.md)
+
+- [开发日志](available_material/notes/开发日志.md) —— 每步一小段，含数字、踩坑、可引用的话
+- [搜索树 α-β 动画](available_material/html/01-搜索树动画.html) —— 双击打开，12 步演示剪枝
+- [原理卡片](available_material/cards/01-胜负判定.md)
 
 ## 每一步的汇报格式
 
