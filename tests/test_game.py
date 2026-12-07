@@ -139,3 +139,28 @@ def test_no_more_moves_after_a_win():
     with pytest.raises(IllegalMove) as caught:
         game.play(9, 9)
     assert caught.value.code == "game_over"
+
+# ---------- 对拍：聪明版 vs 笨办法 ----------
+
+def test_fast_check_agrees_with_naive_scan_on_random_games():
+    """每一手之后，两种判定必须给出同样结论。不一致就是 bug。"""
+    import random
+
+    rng = random.Random(2026)
+    checked = 0
+
+    for _ in range(8):
+        game = Game()
+        for _ in range(30):
+            if game.status != "playing":
+                break
+            player = game.turn
+            row, col = rng.choice(game.legal_moves())
+            game.play(row, col)
+
+            assert game._has_five_at(row, col, player) == game._has_five(player), (
+                f"分歧：落点 ({row},{col}) 颜色 {player}"
+            )
+            checked += 1
+
+    assert checked > 100, "样本太少，对拍没意义"

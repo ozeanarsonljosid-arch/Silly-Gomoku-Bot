@@ -48,8 +48,8 @@ class Game:
         self.board[row][col] = self.turn
         self.history.append((row, col, self.turn))
 
-        # 刚落下的这一方有没有连成五子？
-        if self._has_five(self.turn):
+        # 刚落下的这一方有没有连成五子？（只看落点周围，O(1)）
+        if self._has_five_at(row, col, self.turn):
             self.status = "black_win" if self.turn == BLACK else "white_win"
             return
 
@@ -84,6 +84,33 @@ class Game:
                     if self._line_length(row, col, drow, dcol, player) >= WIN_LEN:
                         return True
         return False
+
+    def _count_side(self, row: int, col: int, drow: int, dcol: int, player: int) -> int:
+        """从 (row,col) 的**下一格**开始，沿方向数同色子（不含起点）。"""
+        count = 0
+        r, c = row + drow, col + dcol
+        while 0 <= r < SIZE and 0 <= c < SIZE and self.board[r][c] == player:
+            count += 1
+            r += drow
+            c += dcol
+        return count
+
+    def _has_five_at(self, row: int, col: int, player: int) -> bool:
+        """聪明版：只检查经过落点的四条线（O(1)，最多约 32 次比较）。
+
+        依据：这一步之前棋盘上没有五连，所以新出现的五连一定经过刚落下的子。
+        """
+        if self.board[row][col] != player:
+            return False
+
+        for drow, dcol in DIRECTIONS:
+            total = 1  # 落点自己
+            total += self._count_side(row, col, drow, dcol, player)
+            total += self._count_side(row, col, -drow, -dcol, player)
+            if total >= WIN_LEN:
+                return True
+        return False
+
 
     def legal_moves(self) -> list[tuple[int, int]]:
         """所有还能下的位置。棋盘是 15×15，最多 225 个。"""
