@@ -276,23 +276,8 @@ class Searcher:
                     "verdict": self.verdict,
                 }
 
-        # 先看最紧急的：我自己能不能一步成五？能就直接赢
-        my_wins, opp_wins = find_fatal(game.board, game.turn)
-        if my_wins:
-            self.verdict = 1
-            self.reached_depth = 1
-            return {
-                "row": my_wins[0][0], "col": my_wins[0][1],
-                "score": WIN_SCORE, "depth": 1,
-                "nodes": 0, "cutoffs": 0, "tt_hits": 0,
-                "verdict": 1, "forced": "成五",
-            }
-
-        # 对方下一步就成五 → 必须先堵，任何"两步必胜"都来不及
-        if opp_wins:
-            forced_move, forced_kind = None, None
-        else:
-            forced_move, forced_kind = find_forced_win(game.board, game.turn)
+        # 先看有没有"两步之内必胜"：双四 / 四三 / 双活三
+        forced_move, forced_kind = find_forced_win(game.board, game.turn)
         if forced_move is not None:
             self.verdict = 1
             self.reached_depth = 1

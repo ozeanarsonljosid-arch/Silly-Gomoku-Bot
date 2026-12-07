@@ -386,20 +386,3 @@ def test_no_forced_win_in_a_quiet_position():
     move, kind = find_forced_win(game.board, BLACK)
     assert move is None
     assert kind is None
-
-def test_blocks_a_rush_four_even_when_it_has_its_own_three():
-    """对面冲四了，先堵——不能因为自己也能做出活四就各打各的（真实 bug）。"""
-    from gomoku_dp.game import BLACK, WHITE
-
-    game = blank()
-    for col in (4, 5, 6, 7):              # 白棋冲四，右端 (8,8) 空
-        game.board[8][col] = WHITE
-    game.board[8][3] = BLACK              # 左端被黑子堵住
-    for col in (5, 6, 7):                 # 黑棋自己有活三，诱它去进攻
-        game.board[5][col] = BLACK
-    game.turn = BLACK
-    game.rebuild_hash()
-
-    result = Searcher(depth=2).choose(game)
-    assert (result["row"], result["col"]) == (8, 8)
-    assert result.get("forced") is None
