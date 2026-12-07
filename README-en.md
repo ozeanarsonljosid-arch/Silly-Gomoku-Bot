@@ -18,7 +18,16 @@
 
 ## Quick start
 
-**Double-click `launch.cmd`** (it clears stale processes on the ports first), then press **Ctrl + F5** in the browser.
+**Windows**: double-click `launch.cmd` (it clears stale processes on the ports first), then press **Ctrl + F5** in the browser.
+
+**macOS / Linux** (Python 3.10 or newer required):
+
+```bash
+chmod +x launch.sh
+./launch.sh
+```
+
+Press `Ctrl + C` to stop.
 
 By hand:
 
@@ -36,7 +45,8 @@ By hand:
     ├─ scripts/            experiments and benchmarks
     ├─ docs/               plan and technical debt
     ├─ available_material/ teaching and presentation material
-    └─ launch.cmd            one-click start
+    ├─ launch.cmd           Windows one-click start
+    └─ launch.sh            macOS / Linux one-click start
 
 ---
 

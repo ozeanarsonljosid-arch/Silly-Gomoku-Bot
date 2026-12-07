@@ -18,7 +18,16 @@
 
 ## 快速开始
 
-**双击 `launch.cmd`**（会自动清掉占用端口的旧进程），然后浏览器 **Ctrl + F5**。
+**Windows：双击 `launch.cmd`**（会自动清掉占用端口的旧进程），然后浏览器 **Ctrl + F5**。
+
+**macOS / Linux**（需要 Python 3.10 以上）：
+
+```bash
+chmod +x launch.sh
+./launch.sh
+```
+
+按 `Ctrl + C` 停止。
 
 手动启动：
 
@@ -40,7 +49,8 @@ gomoku-dp/
 ├─ scripts/           实验与基准脚本（match.py / bench_win.py / check_demos.mjs）
 ├─ docs/              计划书、技术债
 ├─ available_material/ 教学与 Pre 素材（专题页、卡片、实验、日志）
-└─ launch.cmd           一键启动
+├─ launch.cmd           Windows 一键启动
+└─ launch.sh            macOS / Linux 一键启动
 ```
 
 ---
