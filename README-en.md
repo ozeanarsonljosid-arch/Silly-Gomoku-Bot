@@ -18,7 +18,7 @@
 
 ## Quick start
 
-**Double-click `启动.cmd`** (it clears stale processes on the ports first), then press **Ctrl + F5** in the browser.
+**Double-click `launch.cmd`** (it clears stale processes on the ports first), then press **Ctrl + F5** in the browser.
 
 By hand:
 
@@ -36,7 +36,7 @@ By hand:
     ├─ scripts/            experiments and benchmarks
     ├─ docs/               plan and technical debt
     ├─ available_material/ teaching and presentation material
-    └─ 启动.cmd            one-click start
+    └─ launch.cmd            one-click start
 
 ---
 

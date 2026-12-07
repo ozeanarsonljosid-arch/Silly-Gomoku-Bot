@@ -14,6 +14,10 @@ Everything the talk needs lives here. **This is not the final slide deck**; it i
 
 ## What is here
 
+> **About the translations**: every topic has an `-en.html` edition with an English filename
+> (for example `04-alpha-beta-en.html`); it is a faithful translation of the Chinese original,
+> with code and comments left untouched.
+
 > Every file comes in a Chinese original and an -en English edition (html/, cards/, 
 otes/ alike).
 

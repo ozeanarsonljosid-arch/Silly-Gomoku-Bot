@@ -18,7 +18,7 @@
 
 ## 快速开始
 
-**双击 `启动.cmd`**（会自动清掉占用端口的旧进程），然后浏览器 **Ctrl + F5**。
+**双击 `launch.cmd`**（会自动清掉占用端口的旧进程），然后浏览器 **Ctrl + F5**。
 
 手动启动：
 
@@ -40,7 +40,7 @@ gomoku-dp/
 ├─ scripts/           实验与基准脚本（match.py / bench_win.py / check_demos.mjs）
 ├─ docs/              计划书、技术债
 ├─ available_material/ 教学与 Pre 素材（专题页、卡片、实验、日志）
-└─ 启动.cmd           一键启动
+└─ launch.cmd           一键启动
 ```
 
 ---
