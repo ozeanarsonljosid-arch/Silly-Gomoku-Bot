@@ -61,6 +61,8 @@ xelatex docs/Plan-en.tex; xelatex docs/Plan-en.tex
 
 旧版 v0.2 已移除；如需回看，历史在 tag `v0.2-plan`。
 
+Pre 素材在 [docs/presentation/notes/开发日志.md](docs/presentation/notes/开发日志.md)：每步一小段，含数字、踩坑、可引用的话。
+
 ## 每一步的汇报格式
 
 每完成一小步，按这四段汇报：
