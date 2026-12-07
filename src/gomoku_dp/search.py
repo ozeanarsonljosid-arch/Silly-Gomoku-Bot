@@ -9,7 +9,7 @@
 """
 
 from gomoku_dp.evaluate import evaluate_patterns
-from gomoku_dp.game import EMPTY, SIZE
+from gomoku_dp.game import BLACK, EMPTY, SIZE, WHITE
 
 WIN_SCORE = 1_000_000  # 已经连五
 INF = 10**9
@@ -36,7 +36,73 @@ def candidate_limit(board: list[list[int]]) -> int:
     return max(MIN_CANDIDATES, min(MAX_CANDIDATES, round(MIN_CANDIDATES + span * ratio)))
 
 
-def candidates(board: list[list[int]], limit: int | None = None) -> list[tuple[int, int]]:
+# 一个点上"能连成几子 / 能堵掉对方几子"值多少分（用于给候选排序）
+MOVE_WEIGHT = (0, 1, 10, 100, 10_000, 1_000_000)
+DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
+
+
+def _run(board, row: int, col: int, drow: int, dcol: int, player: int) -> int:
+    """从 (row,col) 出发沿一个方向，数连续的同色子（不含起点）。"""
+    count = 0
+    r, c = row + drow, col + dcol
+    while 0 <= r < SIZE and 0 <= c < SIZE and board[r][c] == player:
+        count += 1
+        r += drow
+        c += dcol
+    return count
+
+
+def move_priority(board: list[list[int]], row: int, col: int, player: int) -> int:
+    """这个点有多要紧：既算"我下这里能连成几子"，也算"能堵掉对方几子"。
+
+    这是"着法排序"的最小版本。没有它，配额会按"离中心近"分配，
+    角落的堵点会被挤掉——对方在角落做活三时，引擎会视而不见。
+    """
+    opponent = WHITE if player == BLACK else BLACK
+    score = 0
+    for drow, dcol in DIRECTIONS:
+        mine = 1 + _run(board, row, col, drow, dcol, player) + _run(board, row, col, -drow, -dcol, player)
+        theirs = _run(board, row, col, drow, dcol, opponent) + _run(board, row, col, -drow, -dcol, opponent)
+        score += MOVE_WEIGHT[min(mine, 5)] + MOVE_WEIGHT[min(theirs, 5)]
+    return score
+
+
+def _would_win(board: list[list[int]], row: int, col: int, player: int) -> bool:
+    """假设 player 落在 (row,col)，是否立刻成五。"""
+    for drow, dcol in DIRECTIONS:
+        if 1 + _run(board, row, col, drow, dcol, player) + _run(board, row, col, -drow, -dcol, player) >= 5:
+            return True
+    return False
+
+
+def find_fatal(board: list[list[int]], player: int) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """找出所有"致命点"，分两类返回：
+
+        win_now    —— 我下这里立刻成五（能赢就别做别的）
+        must_block —— 对方下这里立刻成五（不堵就直接输）
+
+    这两类点是**精确**的，不是启发式：漏掉任何一个，都会下出"看不见的败着"。
+    所以它们不受候选上限约束，永远进候选。
+    """
+    opponent = WHITE if player == BLACK else BLACK
+    win_now: list[tuple[int, int]] = []
+    must_block: list[tuple[int, int]] = []
+
+    for row in range(SIZE):
+        for col in range(SIZE):
+            if board[row][col] != EMPTY:
+                continue
+            if _would_win(board, row, col, player):
+                win_now.append((row, col))
+            elif _would_win(board, row, col, opponent):
+                must_block.append((row, col))
+
+    return win_now, must_block
+
+
+def candidates(
+    board: list[list[int]], player: int, limit: int | None = None
+) -> list[tuple[int, int]]:
     """候选走法：已有棋子附近的空点，按"离中心近"排序。
 
     空棋盘时只有天元一个候选。
@@ -62,8 +128,24 @@ def candidates(board: list[list[int]], limit: int | None = None) -> list[tuple[i
     center = SIZE // 2
     if limit is None:
         limit = candidate_limit(board)
-    ordered = sorted(near, key=lambda rc: (abs(rc[0] - center) + abs(rc[1] - center)))
-    return ordered[:limit]
+
+    # ① 致命点不受配额限制：能立刻赢的点、必须堵的点，永远进候选
+    win_now, must_block = find_fatal(board, player)
+    if win_now:
+        return win_now                     # 能立刻赢，别的一概不想
+
+    fatal = set(must_block)
+    rest = [rc for rc in near if rc not in fatal]
+    rest.sort(
+        key=lambda rc: (
+            -move_priority(board, rc[0], rc[1], player),
+            abs(rc[0] - center) + abs(rc[1] - center),
+        )
+    )
+
+    # ② 必须堵的排最前，剩下的用配额填满
+    room = max(0, limit - len(must_block))
+    return list(must_block) + rest[:room]
 
 
 class Searcher:
@@ -111,7 +193,7 @@ class Searcher:
         best_score = -INF
         best_move = None
 
-        for row, col in candidates(game.board, candidate_limit(game.board)):
+        for row, col in candidates(game.board, game.turn, candidate_limit(game.board)):
             game.play(row, col)                                  # 试着走
             score, _ = self._negamax(game, depth - 1, -beta, -alpha)
             game.undo()                                          # 收回来

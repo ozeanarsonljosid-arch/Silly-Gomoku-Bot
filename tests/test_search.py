@@ -46,7 +46,7 @@ def test_blocks_the_only_winning_point():
 def test_candidates_are_empty_cells():
     game = blank()
     game.play(7, 7)
-    for row, col in candidates(game.board):
+    for row, col in candidates(game.board, game.turn):
         assert game.board[row][col] == EMPTY
 
 
@@ -113,5 +113,30 @@ def test_candidates_respect_the_limit():
     game = blank()
     for rc in [(7, 7), (8, 8), (6, 7), (9, 9)]:
         game.play(*rc)
-    assert len(candidates(game.board, limit=5)) <= 5
-    assert len(candidates(game.board)) <= 24
+    assert len(candidates(game.board, game.turn, limit=5)) <= 5
+    assert len(candidates(game.board, game.turn)) <= 24
+
+def test_blocks_a_corner_open_three():
+    """角落的活三也要堵——候选配额不能只按"离中心近"分配。"""
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (2, 3, 4):
+        game.board[2][col] = WHITE
+    for row, col in [(10, 10), (12, 10), (10, 12)]:
+        game.board[row][col] = BLACK
+    game.turn = BLACK
+
+    result = Searcher(depth=2).choose(game)
+    assert (result["row"], result["col"]) in [(2, 1), (2, 5)]
+
+
+def test_find_fatal_sees_a_winning_point():
+    from gomoku_dp.game import BLACK
+    from gomoku_dp.search import find_fatal
+
+    game = blank()
+    for col in range(5, 9):
+        game.board[7][col] = BLACK
+    win_now, _ = find_fatal(game.board, BLACK)
+    assert (7, 4) in win_now and (7, 9) in win_now
