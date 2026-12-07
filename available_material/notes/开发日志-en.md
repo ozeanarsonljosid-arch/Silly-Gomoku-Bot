@@ -12,6 +12,15 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Discussion · What "heuristic" actually means
+
+- **Definition**: a **cheap but imperfect proxy** standing in for an **expensive but true answer**. No optimality guarantee — only "something good enough, fast enough".
+- **Heuristics in this project**: ① the evaluation function (window score instead of win rate); ② candidate pruning (one cell around stones — **it can miss moves**); ③ move ordering (nearest the centre first, affects speed only).
+- **Exact parts**: alpha-beta (**provably** equivalent to plain minimax), the endgame DP (exhaustive to true values), the rule checks.
+- **Quick test**: can you run a differential test? If there is a unique right answer to compare against, it is exact; if you can only say "this looks better", it is a heuristic.
+- **Link to OR**: the same split as exact algorithms (simplex, branch and bound) versus heuristics (greedy, local search, simulated annealing).
+- **The project's story**: heuristics on the full board for playability, exact DP in the endgame for correctness, **and experiments to measure the gap**.
+
 ### Step 19 · Fixing a blank page, adding a smoke check
 
 - **Symptom**: the new pruning page opened with **the left half completely blank**; the narration and α/β on the right worked.
