@@ -10,6 +10,13 @@
 
 ---
 
+### Step 26 · Rechecking "does the demo position already contain a five?"
+
+- **The user suspected** a five was already on the board. Recheck: **there is none**.
+- **The easy misread**: column 4 holds **five black stones but not consecutively** (a white stone sits between them) — that is a four. Row 2 holds **four whites**.
+- **My first checking script had a bug**: it lacked `if board[r][c] != p: continue`, so it counted any run of equal colours and **reported two phantom fives**.
+- **Lesson**: **verification code can be wrong too.** That is why every claim here is cross-checked by a second, independently written implementation.
+
 ### Step 25 · Fixed "a five on the board, a detour in the code"
 
 - **The user spotted it**: the first animation step tries cell 1 while an immediate five sits on the board.
