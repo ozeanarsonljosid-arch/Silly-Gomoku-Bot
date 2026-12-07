@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Search tree · alpha-beta pruning demo</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#cfc7b8;
+    --max:#1f5c4d; --min:#8c3b2e; --leaf:#ffffff; --hi:#e8c38a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 10px}
+  h1{margin:0;font-size:20px;letter-spacing:1px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1fr 330px;gap:18px;padding:10px 28px 28px}
+  .stage{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+  svg{width:100%;height:auto;display:block}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+  .step-no{font-size:12px;color:var(--muted);letter-spacing:1px}
+  .step-title{font-size:16px;font-weight:700;margin:6px 0 10px;color:var(--max)}
+  .step-desc{font-size:13.5px;line-height:1.75;min-height:110px}
+  .bounds{display:flex;gap:10px;margin:14px 0}
+  .bound{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .bound b{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .bound span{font-size:18px;font-weight:700}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;
+         padding:8px 14px;font-size:13px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--muted);
+          padding:0 28px 22px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .counter{font-size:12px;color:var(--muted);margin-top:10px}
+  /* SVG 元素样式 */
+  .edge{stroke:var(--line);stroke-width:1.6}
+  .edge.pruned{stroke:#bbb;stroke-dasharray:4 4}
+  .node circle{fill:#fff;stroke:var(--ink);stroke-width:1.6;transition:all .25s}
+  .node.max circle{stroke:var(--max);stroke-width:2.2}
+  .node.min circle{stroke:var(--min);stroke-width:2.2}
+  .node.pruned circle{opacity:.28}
+  .node.pruned text.label{opacity:.28}
+  .node.current circle{stroke-width:4.5;filter:drop-shadow(0 0 6px rgba(232,195,138,.95))}
+  .node text{text-anchor:middle;dominant-baseline:central;font-size:14px;
+             font-family:inherit;fill:var(--ink)}
+  .node text.label{font-weight:700}
+  .badge{font-size:11px;fill:var(--muted);text-anchor:middle}
+  .cut{font-size:16px;fill:#b3261e}
+  .hl{color:var(--max);font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Search tree · alpha-beta pruning demo</h1>
+  <p style="margin:6px 0 0"><a href="01-搜索树动画.html">Chinese version →</a></p>
+  <p>A tiny game tree: the opponent layer sits between the root and the leaves. Watch it skip three leaves without changing the answer.</p>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <svg id="tree" viewBox="0 0 880 400"></svg>
+  </div>
+
+  <div class="panel">
+    <div class="step-no" id="stepNo">Step 1 / 12</div>
+    <div class="step-title" id="stepTitle">Start at the root</div>
+    <div class="step-desc" id="stepDesc"></div>
+
+    <div class="bounds">
+      <div class="bound"><b>α — my floor</b><span id="alpha">−∞</span></div>
+      <div class="bound"><b>β — opponent cap</b><span id="beta">+∞</span></div>
+    </div>
+    <div class="counter" id="counter"></div>
+
+    <div class="controls">
+      <button id="prev">Back</button>
+      <button id="next" class="primary">Next</button>
+      <button id="play">Autoplay</button>
+      <button id="reset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i style="background:var(--max)"></i>MAX layer (me)</span>
+  <span><i style="background:var(--min)"></i>MIN layer (opponent)</span>
+  <span><i style="background:#fff;border:1px solid var(--line)"></i>Leaf (score)</span>
+  <span>Dashed grey = pruned, never evaluated</span>
+</div>
+
+<script>
+// ---------- 1. 树的结构与坐标 ----------
+const NODES = {
+  root:{x:440,y:56,r:26,kind:'max',label:'root'},
+  A:{x:170,y:180,r:26,kind:'min',label:'A'},
+  B:{x:440,y:180,r:26,kind:'min',label:'B'},
+  C:{x:710,y:180,r:26,kind:'min',label:'C'},
+  a1:{x:80,y:320,r:24,kind:'leaf',label:'3'},
+  a2:{x:170,y:320,r:24,kind:'leaf',label:'12'},
+  a3:{x:260,y:320,r:24,kind:'leaf',label:'8'},
+  b1:{x:350,y:320,r:24,kind:'leaf',label:'2'},
+  b2:{x:440,y:320,r:24,kind:'leaf',label:'4'},
+  b3:{x:530,y:320,r:24,kind:'leaf',label:'6'},
+  c1:{x:620,y:320,r:24,kind:'leaf',label:'2'},
+  c2:{x:710,y:320,r:24,kind:'leaf',label:'4'},
+  c3:{x:800,y:320,r:24,kind:'leaf',label:'6'}
+};
+const EDGES = [['root','A'],['root','B'],['root','C'],
+               ['A','a1'],['A','a2'],['A','a3'],
+               ['B','b1'],['B','b2'],['B','b3'],
+               ['C','c1'],['C','c2'],['C','c3']];
+
+// ---------- 2. 每一步是一个完整状态（方便上一步/下一步） ----------
+const STEPS = [
+  {title:'Start at the root', current:'root', alpha:'−∞', beta:'+∞', values:{}, pruned:[], seen:0,
+   desc:'The root is a <b>MAX layer</b>: your turn, so you take the <b>largest</b>. You have no floor yet (α = −∞) and the opponent has not capped you (β = +∞).'},
+
+  {title:'Enter subtree A', current:'A', alpha:'−∞', beta:'+∞', values:{}, pruned:[], seen:0,
+   desc:'A is a <b>MIN layer</b>: the opponent picks the <b>smallest</b> of three outcomes — his high score is your low score.'},
+
+  {title:'First leaf: 3', current:'a1', alpha:'−∞', beta:'+∞', values:{A:'3'}, pruned:[], seen:1,
+   desc:'A leaf holds the <b>evaluation score</b> — higher is better for you. A is worth 3 so far.'},
+
+  {title:'Second leaf: 12', current:'a2', alpha:'−∞', beta:'+∞', values:{A:'3'}, pruned:[], seen:2,
+   desc:'The opponent takes the smaller: min(3, 12) = 3. <b>A stays at 3</b> — 12 is irrelevant, he will never choose it.'},
+
+  {title:'Third leaf: 8', current:'a3', alpha:'−∞', beta:'+∞', values:{A:'3'}, pruned:[], seen:3,
+   desc:'min(3, 8) = 3. A is finished: <b>A = 3</b> after three evaluations.'},
+
+  {title:'A returns 3', current:'root', alpha:'3', beta:'+∞', values:{A:'3'}, pruned:[], seen:3,
+   desc:'The root receives 3: <b>you can guarantee 3</b> (α = 3). Any later branch scoring ≤ 3 can never be chosen.'},
+
+  {title:'Enter subtree B', current:'B', alpha:'3', beta:'+∞', values:{A:'3'}, pruned:[], seen:3,
+   desc:'B is also a MIN layer, entered with α = 3: <b>if the opponent can push you below 3, B is out.</b>'},
+
+  {title:'Leaf 2 → prune!', current:'b1', alpha:'3', beta:'+∞', values:{A:'3',B:'≤2'}, pruned:['b2','b3'], seen:4,
+   desc:'2 is below your floor of 3. The opponent <b>will</b> take it, so B is worth at most 2.<br>Since B ≤ 2 &lt; 3 = α, <b>B\'s other two leaves need not be evaluated</b>.'},
+
+  {title:'B is pruned', current:'B', alpha:'3', beta:'+∞', values:{A:'3',B:'≤2'}, pruned:['b2','b3'], seen:4,
+   desc:'Two evaluations saved. Note: <b>pruned does not mean wrong, it means \'cannot change the conclusion\'</b>.'},
+
+  {title:'Enter subtree C', current:'C', alpha:'3', beta:'+∞', values:{A:'3',B:'≤2'}, pruned:['b2','b3'], seen:4,
+   desc:'C is expanded under the same α = 3.'},
+
+  {title:'Leaf 2 → pruned again!', current:'c1', alpha:'3', beta:'+∞',
+   values:{A:'3',B:'≤2',C:'≤2'}, pruned:['b2','b3','c2','c3'], seen:5,
+   desc:'Same reasoning: C ≤ 2 &lt; 3, the last two leaves are skipped.'},
+
+  {title:'Done: the root picks A', current:'root', alpha:'3', beta:'+∞',
+   values:{A:'3',B:'≤2',C:'≤2'}, pruned:['b2','b3','c2','c3'], seen:5,
+   desc:'The root takes the largest of A=3, B≤2, C≤2 → <b>A, value 3</b>.<br>Eight leaves would normally be evaluated; only <b>5</b> were, with an identical conclusion.'}
+];
+
+// ---------- 3. 渲染 ----------
+const svg = document.getElementById('tree');
+const NS = 'http://www.w3.org/2000/svg';
+
+function el(name, attrs){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+
+function render(state){
+  svg.innerHTML = '';
+
+  // 连线
+  EDGES.forEach(([from, to])=>{
+    const p = NODES[from], c = NODES[to];
+    const pruned = state.pruned.includes(to);
+    svg.appendChild(el('line', {
+      x1:p.x, y1:p.y + p.r, x2:c.x, y2:c.y - c.r,
+      class:'edge' + (pruned ? ' pruned' : '')
+    }));
+    if(pruned){
+      const t = el('text', {
+        x:(p.x + c.x)/2, y:(p.y + p.r + c.y - c.r)/2 - 6,
+        class:'cut'
+      });
+      t.textContent = '✂';
+      svg.appendChild(t);
+    }
+  });
+
+  // 节点
+  Object.entries(NODES).forEach(([id, n])=>{
+    const pruned = state.pruned.includes(id);
+    const cls = ['node', n.kind];
+    if(pruned) cls.push('pruned');
+    if(state.current === id) cls.push('current');
+
+    const g = el('g', {class: cls.join(' ')});
+    g.appendChild(el('circle', {cx:n.x, cy:n.y, r:n.r}));
+
+    // 节点里写什么：叶子写分数，内部节点写名字
+    const t = el('text', {x:n.x, y:n.y, class:'label'});
+    t.textContent = n.label;
+    g.appendChild(t);
+
+    // 内部节点下方挂一个"当前值"小标签
+    if(n.kind !== 'leaf' && state.values[id] !== undefined){
+      const b = el('text', {x:n.x, y:n.y + n.r + 16, class:'badge'});
+      b.textContent = 'v = ' + state.values[id];
+      g.appendChild(b);
+    }
+    svg.appendChild(g);
+  });
+}
+
+// ---------- 4. 控制 ----------
+let index = 0;
+let timer = null;
+
+const stepNo = document.getElementById('stepNo');
+const stepTitle = document.getElementById('stepTitle');
+const stepDesc = document.getElementById('stepDesc');
+const alphaEl = document.getElementById('alpha');
+const betaEl = document.getElementById('beta');
+const counterEl = document.getElementById('counter');
+const btnPrev = document.getElementById('prev');
+const btnNext = document.getElementById('next');
+const btnPlay = document.getElementById('play');
+
+function show(i){
+  index = Math.max(0, Math.min(STEPS.length - 1, i));
+  const s = STEPS[index];
+
+  stepNo.textContent = `Step ${index + 1} / ${STEPS.length}`;
+  stepTitle.textContent = s.title;
+  stepDesc.innerHTML = s.desc;
+  alphaEl.textContent = s.alpha;
+  betaEl.textContent = s.beta;
+  counterEl.textContent = `Leaves evaluated: ${s.seen} / 8`;
+
+  btnPrev.disabled = index === 0;
+  btnNext.disabled = index === STEPS.length - 1;
+
+  render(s);
+}
+
+btnPrev.onclick = () => { stop(); show(index - 1); };
+btnNext.onclick = () => { stop(); show(index + 1); };
+document.getElementById('reset').onclick = () => { stop(); show(0); };
+
+function stop(){
+  if(timer){ clearInterval(timer); timer = null; btnPlay.textContent = 'Autoplay'; }
+}
+
+btnPlay.onclick = () => {
+  if(timer){ stop(); return; }
+  if(index === STEPS.length - 1) show(0);
+  btnPlay.textContent = 'Pause';
+  timer = setInterval(() => {
+    if(index >= STEPS.length - 1){ stop(); return; }
+    show(index + 1);
+  }, 1500);
+};
+
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'ArrowRight'){ stop(); show(index + 1); }
+  if(e.key === 'ArrowLeft'){ stop(); show(index - 1); }
+});
+
+show(0);
+</script>
+</body>
+</html>

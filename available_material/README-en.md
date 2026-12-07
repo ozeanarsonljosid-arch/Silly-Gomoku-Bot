@@ -14,6 +14,9 @@ Everything the talk needs lives here. **This is not the final slide deck**; it i
 
 ## What is here
 
+> Every file comes in a Chinese original and an -en English edition (html/, cards/, 
+otes/ alike).
+
 ### `html/03-估值算法.html`
 
 **From 0 points to 40 000.** The page is a path from easy to hard:

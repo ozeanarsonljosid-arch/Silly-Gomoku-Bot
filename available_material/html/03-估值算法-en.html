@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Evaluation · from 0 to 40 000 points</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --green:#1f5c4d; --gold:#c08a2e; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.6}
+  header{padding:26px 30px 6px;max-width:1100px}
+  h1{margin:0;font-size:22px;letter-spacing:.5px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1100px;margin:0 auto;padding:10px 30px 40px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;
+        padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:16px;color:var(--green)}
+  h3{margin:0 0 6px;font-size:15px}
+
+  .steps{font-size:14px;line-height:1.95;margin:0;padding-left:22px}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+
+  table.params{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  table.params th,table.params td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:center}
+  table.params th:first-child,table.params td:first-child{text-align:left}
+  table.params td.hi{background:#fdf3df;font-weight:700;color:var(--gold)}
+
+  .scenario{display:flex;gap:18px;align-items:flex-start}
+  .scenario canvas{flex:0 0 auto;border-radius:6px}
+  .scenario .info{flex:1}
+  .score{font-size:26px;font-weight:700;color:var(--green);line-height:1.2}
+  .calc{font-size:13px;color:#4a463f;background:var(--soft);border:1px solid #eadfc6;
+        border-radius:8px;padding:8px 10px;margin-top:8px;font-family:Consolas,monospace}
+  .why{font-size:13.5px;color:var(--muted);margin-top:8px}
+  .flag{display:inline-block;font-size:11.5px;background:#eef3f0;color:var(--green);
+        border:1px solid #cfe0d9;border-radius:999px;padding:2px 9px;margin-left:6px}
+
+  .stepbar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  .stepinfo{font-size:12.5px;color:var(--muted)}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;
+         padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--green);color:#fff;border-color:var(--green)}
+
+  .quiz .q{font-size:14px;margin:6px 0}
+  .answer{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+  .answer.show{display:block}
+  .answer .calc{font-size:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Evaluation · from 0 to 40 000 points</h1>
+  <p style="margin:6px 0 0"><a href="03-估值算法.html">Chinese version →</a></p>
+  <p>A search leaf has to be comparable, so every position needs a number.<br>
+     Starting from an empty board, the score is taken apart step by step. The numbers match <code>evaluate_patterns()</code> in <code>evaluate.py</code> exactly.</p>
+</header>
+
+<div class="wrap">
+
+  <!-- ============ 算法说明 + 参数 ============ -->
+  <section class="card">
+    <h2>1. The algorithm: three steps, no recursion</h2>
+    <ol class="steps">
+      <li>Slice the board into <b>572 windows of length 5</b>: 165 horizontal, 165 vertical, 121 per diagonal direction.</li>
+      <li>Look each window up in the table:<br>
+        · an <b>opponent stone</b> inside → <code>0 points</code> (that line can never become five)<br>
+        · no opponent stone → count my stones in it, then use the table below.
+      </li>
+      <li>Add them up: that is black's <b>threat score</b>. Net score = mine − theirs.</li>
+    </ol>
+
+    <h3 style="margin-top:16px">Scoring table — this is the entire "feel for the game"</h3>
+    <table class="params">
+      <thead>
+        <tr><th>My stones in the window</th><th>Points</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>0</td><td>0</td><td>nothing</td></tr>
+        <tr><td>1</td><td>1</td><td>just a spot</td></tr>
+        <tr><td>2</td><td>10</td><td>a hint of something</td></tr>
+        <tr><td>3</td><td>200</td><td>a real threat</td></tr>
+        <tr class="hi"><td>4</td><td class="hi">20000</td><td><b>five in one move</b></td></tr>
+        <tr><td>5</td><td>1000000</td><td>already won</td></tr>
+      </tbody>
+    </table>
+    <div class="why">Note the 100× gap between four and three: "one move from winning" is not "promising".</div>
+  </section>
+
+  <div id="scenarios"></div>
+
+  <!-- ============ 练习 ============ -->
+  <section class="card quiz" id="quiz">
+    <h2>Exercise: how much is an L-shaped three worth?</h2>
+    <p class="q">Three black stones in an <b>L shape</b>: (7,7), (7,8), (8,7). No white stones. What is black's score?</p>
+    <div class="scenario">
+      <canvas id="quizBoard"></canvas>
+      <div class="info">
+        <p class="q"><b>Think for 30 seconds before opening the answer.</b></p>
+        <p class="q" style="color:var(--muted);font-size:13px">
+          Hint: count how many 5-cell windows can hold all three stones.
+        </p>
+        <button id="reveal" class="primary">Show answer</button>
+        <div class="answer" id="answer">
+          <p><b>Answer: 156 points.</b></p>
+          <div class="calc">12 × 10  +  36 × 1  =  120 + 36  =  156</div>
+          <p class="why">
+            <b>Not a single three-stone window</b> (12 windows hold two stones, 36 hold one).<br>
+            Because the three stones are not on one line: two in a row, two in a column, two on a diagonal.<br>
+            So it cannot produce even one 200-point window.
+          </p>
+          <p class="why">
+            For comparison: <b>an open three (three on one line) is 667</b> — same three stones, more than four times as much.<br>
+            <b>The score comes from how many lines can still grow, not from how many stones you have.</b>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ============ 基础 ============
+const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
+const WEIGHT = {1:1, 2:10, 3:200, 4:20000, 5:1000000};
+const CELL = 21, MARGIN = 16;
+
+function allWindows(){
+  const out = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<=SIZE-5;c++){
+    const a=[]; for(let i=0;i<5;i++) a.push([r,c+i]); out.push(a);
+  }
+  for(let c=0;c<SIZE;c++) for(let r=0;r<=SIZE-5;r++){
+    const a=[]; for(let i=0;i<5;i++) a.push([r+i,c]); out.push(a);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=0;c<=SIZE-5;c++){
+    const a=[]; for(let i=0;i<5;i++) a.push([r+i,c+i]); out.push(a);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=4;c<SIZE;c++){
+    const a=[]; for(let i=0;i<5;i++) a.push([r+i,c-i]); out.push(a);
+  }
+  return out;
+}
+const WINDOWS = allWindows();
+
+function makeBoard(black, white){
+  const b = [];
+  for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(EMPTY));
+  black.forEach(([r,c])=> b[r][c]=BLACK);
+  white.forEach(([r,c])=> b[r][c]=WHITE);
+  return b;
+}
+
+function analyze(black, white){
+  const b = makeBoard(black, white);
+  const list = [];
+  for(const cells of WINDOWS){
+    let mine=0, theirs=0;
+    for(const [r,c] of cells){
+      if(b[r][c]===WHITE) theirs++;
+      else if(b[r][c]===BLACK) mine++;
+    }
+    if(theirs>0 || mine===0) continue;
+    list.push({cells, mine, score: WEIGHT[mine]});
+  }
+  list.sort((x,y)=> y.score-x.score);
+  const by = {};
+  list.forEach(w=>{ by[w.mine] = (by[w.mine]||0)+1; });
+  const total = list.reduce((s,w)=> s+w.score, 0);
+  return {list, by, total};
+}
+
+function draw(canvas, black, white, highlight){
+  const ctx = canvas.getContext('2d');
+  canvas.width = MARGIN*2 + CELL*(SIZE-1);
+  canvas.height = canvas.width;
+  const px = i => MARGIN + i*CELL;
+
+  ctx.fillStyle = '#e8c38a';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle = '#6b4a2f'; ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for(let i=0;i<SIZE;i++){
+    ctx.moveTo(px(0),px(i)); ctx.lineTo(px(SIZE-1),px(i));
+    ctx.moveTo(px(i),px(0)); ctx.lineTo(px(i),px(SIZE-1));
+  }
+  ctx.stroke();
+
+  for(const [r,c] of [[3,3],[3,11],[11,3],[11,11],[7,7]]){
+    ctx.beginPath(); ctx.arc(px(c),px(r),2,0,Math.PI*2);
+    ctx.fillStyle='#6b4a2f'; ctx.fill();
+  }
+
+  if(highlight){
+    ctx.beginPath();
+    highlight.forEach(([r,c],k)=>{
+      if(k===0) ctx.moveTo(px(c),px(r)); else ctx.lineTo(px(c),px(r));
+    });
+    ctx.strokeStyle = 'rgba(192,138,46,.55)';
+    ctx.lineWidth = CELL*0.7;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  const b = makeBoard(black, white);
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v = b[r][c];
+    if(v===EMPTY) continue;
+    ctx.beginPath();
+    ctx.arc(px(c),px(r), CELL*0.42, 0, Math.PI*2);
+    ctx.fillStyle = v===BLACK ? '#26241f' : '#faf8f4';
+    ctx.fill();
+    if(v===WHITE){ ctx.strokeStyle='#8a8378'; ctx.lineWidth=0.8; ctx.stroke(); }
+  }
+}
+
+// ============ 场景 ============
+const SCENARIOS = [
+  {
+    title:'Scenario 1 · Empty board',
+    black:[], white:[],
+    why:'No stones at all, so every window scores 0. This is where search begins.',
+  },
+  {
+    title:'Scenario 2 · The first stone (centre)',
+    black:[[7,7]], white:[],
+    why:'<b>Why is one stone worth 20?</b> Because it sits in 20 windows at once (5 horizontal + 5 vertical + 5 per diagonal). <b>Not "a stone is worth 20" — it participates in 20 windows.</b>',
+  },
+  {
+    title:'Scenario 3 · Two stones in a row',
+    black:[[7,6],[7,7]], white:[],
+    why:'Two stones side by side create <b>four two-stone windows</b> (10 each); the rest is one-stone noise.',
+  },
+  {
+    title:'Scenario 4 · Open three (three on one line)',
+    black:[[7,5],[7,6],[7,7]], white:[],
+    stepper:true,
+    why:'<b>Three three-stone windows × 200 = 600</b>, about 90% of the total.<br>An open three is frightening because it appears in three windows at once — block one end and the others still live.',
+  },
+  {
+    title:'Scenario 5 · Closed three (left end blocked)',
+    black:[[7,5],[7,6],[7,7]], white:[[7,4]],
+    why:'Same three stones, but <b>three-stone windows drop from 3 to 1</b>: 667 → <b>256</b>.<br>Blocking that end voids every window that could have grown through it.',
+  },
+  {
+    title:'Scenario 6 · Jump four (one gap)',
+    black:[[7,5],[7,6],[7,7],[7,9]], white:[],
+    why:'Not contiguous, yet one window holds <b>four</b> stones → 20 000.<br><b>A jump four is as deadly as a rush four</b>: fill the gap and it is five.',
+  },
+];
+
+const container = document.getElementById('scenarios');
+
+SCENARIOS.forEach((s, idx)=>{
+  const a = analyze(s.black, s.white);
+
+  const el = document.createElement('section');
+  el.className = 'card scenario';
+  el.innerHTML = `
+    <canvas></canvas>
+    <div class="info">
+      <h2>${s.title}</h2>
+      <div class="score">${a.total.toLocaleString()} pts</div>
+      <div class="calc">${calcText(a)}</div>
+      <div class="why">${s.why}</div>
+      ${s.stepper ? `<div class="stepbar">
+          <button class="prev">Previous window</button>
+          <button class="next primary">Next window</button>
+          <span class="stepinfo"></span>
+        </div>` : ''}
+    </div>`;
+  container.appendChild(el);
+
+  const canvas = el.querySelector('canvas');
+  draw(canvas, s.black, s.white, null);
+
+  if(s.stepper){
+    let i = 0;
+    const info = el.querySelector('.stepinfo');
+    const paint = ()=>{
+      const w = a.list[Math.min(i, a.list.length-1)];
+      draw(canvas, s.black, s.white, w.cells);
+      let run = 0;
+      for(let k=0;k<=Math.min(i,a.list.length-1);k++) run += a.list[k].score;
+      info.innerHTML = `Window ${Math.min(i,a.list.length-1)+1} / ${a.list.length}: ` +
+        `it holds <b>${w.mine}</b> stone(s) → <b>${w.score}</b> points; running total <b>${run.toLocaleString()}</b>`;
+    };
+    el.querySelector('.prev').onclick = ()=>{ if(i>0){ i--; paint(); } };
+    el.querySelector('.next').onclick = ()=>{ if(i<a.list.length-1){ i++; paint(); } };
+    paint();
+  }
+});
+
+function calcText(a){
+  const keys = Object.keys(a.by).map(Number).sort((x,y)=>y-x);
+  if(keys.length === 0) return 'no effective windows → 0';
+  const parts = keys.map(k => `${a.by[k]}×${WEIGHT[k]}`);
+  return parts.join('  +  ') + `  =  ${a.total.toLocaleString()}`;
+}
+
+// ============ 练习 ============
+const QUIZ = {black:[[7,7],[7,8],[8,7]], white:[]};
+draw(document.getElementById('quizBoard'), QUIZ.black, QUIZ.white, null);
+
+const quizA = analyze(QUIZ.black, QUIZ.white);
+document.getElementById('reveal').onclick = (e)=>{
+  document.getElementById('answer').classList.add('show');
+  e.target.disabled = true;
+  e.target.textContent = 'Answer shown (actual: ' + quizA.total + ' points)';
+};
+</script>
+</body>
+</html>
