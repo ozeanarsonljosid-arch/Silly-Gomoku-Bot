@@ -14,7 +14,20 @@
     <p id="status">棋盘 15×15 · 还没接后端</p>
   </main>
 
-  <!-- 加 ?v=2 是为了让浏览器不要用旧缓存；改了 js 就把它 +1 -->
-  <script src="board.js?v=2"></script>
+  <!-- 任何脚本报错，都直接写到页面底部，不让它静默失败 -->
+  <script>
+    window.addEventListener("error", (event) => {
+      const el = document.getElementById("status");
+      if (el) {
+        el.textContent = "脚本出错：" + event.message;
+        el.style.color = "#b3261e";
+      }
+    });
+  </script>
+
+  <!-- geom.js 必须先加载：board.js 要用里面的 makeGeometry -->
+  <script src="geom.js?v=1"></script>
+  <!-- 加 ?v= 是为了让浏览器别用旧缓存；改了 js 就把它 +1 -->
+  <script src="board.js?v=3"></script>
 </body>
 </html>

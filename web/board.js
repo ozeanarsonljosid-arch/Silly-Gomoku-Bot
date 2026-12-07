@@ -1,5 +1,7 @@
-// 画一个 15×15 的空棋盘。
-// 这一版只画，不接收点击——点击要等接口契约定下来再写，否则坐标怎么传都是猜的。
+// 画一个 15×15 的棋盘，并接收点击。
+//
+// 注意：现在点击只做"预览"——棋子画在本地，还没有发给后端。
+// 等后端能收落子了，这段预览会被换成"发请求 → 用后端返回的棋盘重画"。
 
 const SIZE = 15;   // 15 条横线、15 条竖线
 const CELL = 40;   // 相邻两条线之间 40 像素
@@ -14,46 +16,74 @@ const canvas = document.getElementById("board");
 const statusEl = document.getElementById("status");
 const ctx = canvas.getContext("2d");
 
+// 坐标换算交给 geom.js（纯函数，有自动测试）
+const geo = makeGeometry({ size: SIZE, cell: CELL, margin: MARGIN });
+
 // 画布尺寸由上面三个常量算出来，不再在 HTML 里写死一遍
 canvas.width = MARGIN * 2 + CELL * (SIZE - 1);
 canvas.height = canvas.width;
 
-// 第 i 条线在画布上的像素位置
-function linePos(i) {
-  return MARGIN + i * CELL;
-}
-
-function drawBoard() {
-  // 1) 木头底色
+function drawGrid() {
+  // 1) 木头底色（同时把上一帧擦掉）
   ctx.fillStyle = "#e8c38a";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 2) 15 条横线 + 15 条竖线，一次画完再统一 stroke，比逐条画快
+  // 2) 15 条横线 + 15 条竖线，一次画完再统一 stroke
   ctx.strokeStyle = "#6b4a2f";
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 0; i < SIZE; i++) {
-    ctx.moveTo(linePos(0), linePos(i));
-    ctx.lineTo(linePos(SIZE - 1), linePos(i));
-    ctx.moveTo(linePos(i), linePos(0));
-    ctx.lineTo(linePos(i), linePos(SIZE - 1));
+    ctx.moveTo(geo.linePos(0), geo.linePos(i));
+    ctx.lineTo(geo.linePos(SIZE - 1), geo.linePos(i));
+    ctx.moveTo(geo.linePos(i), geo.linePos(0));
+    ctx.lineTo(geo.linePos(i), geo.linePos(SIZE - 1));
   }
   ctx.stroke();
 
-  // 3) 五个星位，方便你以后说"天元附近"
+  // 3) 五个星位
   ctx.fillStyle = "#6b4a2f";
   for (const [row, col] of STAR_POINTS) {
     ctx.beginPath();
-    ctx.arc(linePos(col), linePos(row), 3.5, 0, Math.PI * 2);
+    ctx.arc(geo.linePos(col), geo.linePos(row), 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-// 出错时不要静默：把错误写到页面上，人一眼能看见，
-// 而不是打开开发者工具去猜。
+function drawStone(row, col, color) {
+  ctx.beginPath();
+  ctx.arc(geo.linePos(col), geo.linePos(row), CELL * 0.42, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+let preview = null; // { row, col }，只是本地预览，不是真实棋局
+
+function render() {
+  drawGrid();
+  if (preview) drawStone(preview.row, preview.col, "rgba(40, 35, 30, 0.45)");
+}
+
+canvas.addEventListener("click", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  // 画布可能被 CSS 缩放，先换算回画布内部坐标
+  const px = (event.clientX - rect.left) * (canvas.width / rect.width);
+  const py = (event.clientY - rect.top) * (canvas.height / rect.height);
+
+  const cell = geo.pixelToCell(px, py);
+  if (!cell) {
+    statusEl.textContent = "没点到交叉点附近，再试一次";
+    return;
+  }
+
+  preview = cell;
+  render();
+  statusEl.textContent =
+    `row=${cell.row}, col=${cell.col} · 将来要发 ${JSON.stringify({ row: cell.row, col: cell.col })}`;
+});
+
 try {
-  drawBoard();
-  statusEl.textContent = `画布 ${canvas.width}×${canvas.height} · 已画好，还没接后端`;
+  render();
+  statusEl.textContent = "点交叉点试试（本地预览，还没发给后端）";
 } catch (err) {
   statusEl.textContent = `出错了：${err.message}`;
   statusEl.style.color = "#b3261e";

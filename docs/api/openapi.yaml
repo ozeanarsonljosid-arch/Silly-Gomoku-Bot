@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: Gomoku DP API
+  version: 0.1.0
+  description: |
+    前后端之间唯一的约定。前端只认这份文件，后端只按这份文件实现。
+    改字段时先改这里，再改两边代码。
+
+    坐标一律 0 起：row 0..14 是从上往下第 1..15 行，col 0..14 是从左往右第 1..15 列。
+
+paths:
+  /health:
+    get:
+      summary: 心跳，用来确认后端活着
+      responses:
+        "200":
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, service]
+                properties:
+                  ok:
+                    type: boolean
+                    enum: [true]
+                  service:
+                    type: string
+                    example: gomoku-dp
+                  version:
+                    type: string
+                    example: 0.1.0
+
+  /games/{gameId}/moves:
+    post:
+      summary: 在指定位置落子
+      description: |
+        后端是权威：它会判断这步合不合法、有没有五连、是否轮到这一方。
+        前端只是把“我想下这里”这个意图发过来，不自己判断。
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Move"
+      responses:
+        "200":
+          description: 落子成功，返回新的棋盘状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameState"
+        "400":
+          description: 非法落子（越界、该格已有子、对局已结束）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+components:
+  schemas:
+    Move:
+      type: object
+      required: [row, col]
+      additionalProperties: false
+      properties:
+        row:
+          type: integer
+          minimum: 0
+          maximum: 14
+        col:
+          type: integer
+          minimum: 0
+          maximum: 14
+
+    GameState:
+      type: object
+      required: [ok, state]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        state:
+          type: object
+          required: [board, turn, status]
+          properties:
+            board:
+              description: 15 行 × 15 列；0 = 空，1 = 黑，2 = 白
+              type: array
+              items:
+                type: array
+                items:
+                  type: integer
+                  enum: [0, 1, 2]
+            turn:
+              description: 轮到谁；1 = 黑，2 = 白
+              type: integer
+              enum: [1, 2]
+            status:
+              type: string
+              enum: [playing, black_win, white_win, draw]
+
+    Error:
+      type: object
+      required: [ok, error]
+      properties:
+        ok:
+          type: boolean
+          enum: [false]
+        error:
+          type: string
+          description: 机器可读的错误代号，前端自己翻译成人话
+          example: not_found

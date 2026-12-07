@@ -81,8 +81,11 @@ python src\gomoku_dp\server.py
 **测试**
 
 ```powershell
-python -m pytest -q
+python -m pytest -q        # 后端：规则、接口
+node --test tests/js       # 前端：坐标换算等纯函数
 ```
+
+接口约定（唯一真源）：[docs/api/openapi.yaml](docs/api/openapi.yaml)
 
 ## 开发
 
