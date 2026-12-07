@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>五子棋 · 棋盘</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <h1>五子棋</h1>
+    <!-- 宽高不写死，由 board.js 按格子数算出来 -->
+    <canvas id="board" aria-label="15 乘 15 空棋盘"></canvas>
+    <p id="status">棋盘 15×15 · 还没接后端</p>
+  </main>
+
+  <!-- 行为放在单独文件里：结构 / 样式 / 行为 三件事分开写 -->
+  <script src="board.js"></script>
+</body>
+</html>

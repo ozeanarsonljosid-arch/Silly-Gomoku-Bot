@@ -1,0 +1,42 @@
+:root {
+  --ink: #2b2bac;
+  --paper: #f6f2e9;
+  --wood: #e8c38a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  color: #33312d;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+main {
+  text-align: center;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #5d5347;
+  margin: 0 0 14px;
+}
+
+canvas {
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  display: block;
+}
+
+#status {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: #7a7166;
+}

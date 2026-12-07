@@ -57,9 +57,36 @@ xelatex docs/Plan-en.tex; xelatex docs/Plan-en.tex
 4. **你能学到什么** —— 3 到 5 个可以复述出来的知识点
 
 验收标准永远是一条能跑的命令，不是一个形容词。
+
+## 运行
+
+两个终端、两个端口。**前端和后端互不依赖**，可以只开一个。
+
+**终端 1 · 前端（5173）**
+
+```powershell
+python -m http.server 5173 --directory web --bind 127.0.0.1
+```
+
+浏览器打开 <http://127.0.0.1:5173> → 应该看到一个 15×15 空棋盘。
+
+**终端 2 · 后端（8000）**
+
+```powershell
+python src\gomoku_dp\server.py
+```
+
+浏览器打开 <http://127.0.0.1:8000/health> → 应该看到 `{"ok": true, ...}`。
+
+**测试**
+
+```powershell
+python -m pytest -q
+```
+
 ## 开发
 
-技术栈：Python 后端 + 原生网页前端（不引入 Node）。启动方式见计划第 1 关，代码落地后补到本节。
+技术栈：Python 后端 + 原生网页前端（不引入 Node、不做打包）。
 
 ## Git
 
@@ -69,4 +96,4 @@ xelatex docs/Plan-en.tex; xelatex docs/Plan-en.tex
 
 ## 状态
 
-计划 v0.3 定稿；代码尚未开始。下一步：第 1 关「搭台子」。
+第 1 关「搭台子」进行中：后端心跳 ✅、前端空棋盘 ✅。下一步：接口契约 + 点击落子。
