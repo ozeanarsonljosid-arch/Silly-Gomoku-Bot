@@ -12,6 +12,14 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Discussion · candidate = a·f(step) + b·g(numb) + c ? (raised by the user)
+
+- **Idea**: write the cap as the sum of a move-count term and a position-character term.
+- **Problems**: ① **double counting** — the threat-line count itself grows with the stone count (17 lines by move 60), so it correlates strongly with moves and the two terms measure the same thing twice; ② a linear sum has **no natural bounds**, so it needs an extra clamp; ③ three coupled constants triple the cost of tuning.
+- **Suggested form — multiplicative**: `candidate = clamp(round(base(step) × k(character)), 6, 40)`, with `base = 24 − 0.1×moves` and `k` = 1.6 (quiet) / 1.0 (normal) / 0.7 (sharp).
+- **Why**: a product is self-bounding, each factor keeps a clear meaning, and only one `k` needs tuning; "widen when quiet, narrow when sharp (spend the budget on depth instead)" is also the right chess sense.
+- **How to ship it**: three **discrete** levels of k rather than a continuous function; measure `numb` as the threat-line count with thresholds 0–1 quiet, 2–5 normal, ≥6 sharp.
+
 ### Discussion · Tuning the search budget by "staleness"? (raised by the user)
 
 - **Idea**: define `numb = (my threat + opponent threat) / moves / constant`, and raise depth and candidate count when staleness is high.
