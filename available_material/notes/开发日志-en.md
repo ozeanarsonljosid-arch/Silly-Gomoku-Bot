@@ -12,6 +12,15 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Discussion · Tuning the search budget by "staleness"? (raised by the user)
+
+- **Idea**: define `numb = (my threat + opponent threat) / moves / constant`, and raise depth and candidate count when staleness is high.
+- **Measurement says the direction is inverted**: `threat sum / moves` is high in **sharp** positions (406 after 60 random moves) and low in **quiet** ones (11.5 after 4 moves). It measures sharpness, not staleness.
+- **Second problem**: dividing by the move count blows up early (meaningless at move 1) and mixes units — a score over a count.
+- **What the game actually calls for**: sharp → deeper search (see the forcing sequence through); stalemate → **wider radius** (the decisive move is often a distant one that opens a new front), not deeper.
+- **Cheaper metric**: `threat lines = the number of three-stone and four-stone windows for both sides` (one pass over the 572 windows, ~1 ms), far more stable than a score ratio.
+- **Pending**: whether to implement "sharp → depth 3 / quiet → radius 2 + cap 32". Depth 3 measured at ~500 ms, so a time budget is mandatory.
+
 ### Step 20 · Candidate cap tightens as the board fills (option A)
 
 - **What was built**: `candidate_limit(board)`, a **deterministic** cap from empty-cell count: 225 empty → 24 candidates, falling linearly to 60 empty → 8.
