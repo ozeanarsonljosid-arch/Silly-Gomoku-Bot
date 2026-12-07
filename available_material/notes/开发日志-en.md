@@ -187,6 +187,14 @@
 - **Not done**: the exact endgame DP (stage 5), transposition table and time control (stage 6), win-rate experiments (stage 7), the presentation (stage 8).
 - **Next**: stage 5 — with ≤ 12 empty cells, a memoised DP returns win/draw/loss, cross-checked against brute force.
 
+### Step 42 · Batch health check (40 games, hunting for oddities)
+
+- **Tooling**: `scripts/sanity.py` checks, before every move, whether a winning point was skipped and whether the opponent can still make a live four afterwards, and validates on the spot whether that outcome was avoidable; `scripts/analyze_sanity.py` summarises it.
+- **Result**: all 40 games finished normally (no draws, no illegal moves, no stalls), 54.7 plies on average; the opponent was allowed to make a live four **100 times**, of which **20 were avoidable at that instant** and 80 were already forced.
+- **Pattern**: the first such moment lands at ply 34 on the median and only **4 plies** remain, so that is where the game is decided.
+- **Conclusion**: depth 2 is systematically weak at stopping open threes, but most losses were sealed much earlier; the bottleneck is judgement, not depth.
+- **Output**: `available_material/experiments/sanity-2026-12-07.md` and `sanity_depth2.json`.
+
 ## 2026-12-07 · V1 complete
 
 ### Milestone · V1 wrap-up

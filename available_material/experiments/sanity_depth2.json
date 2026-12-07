@@ -1,0 +1,1559 @@
+{
+  "results": [
+    {
+      "seed": 2026,
+      "plies": 66,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 21,
+          "color": "white",
+          "played": [
+            7,
+            4
+          ],
+          "safe_moves": [
+            [
+              5,
+              1
+            ],
+            [
+              1,
+              5
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 62,
+          "color": "black",
+          "played": [
+            10,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 64,
+          "color": "black",
+          "played": [
+            5,
+            10
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2027,
+      "plies": 47,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 43,
+          "color": "white",
+          "played": [
+            4,
+            14
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 45,
+          "color": "white",
+          "played": [
+            0,
+            5
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2028,
+      "plies": 137,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 133,
+          "color": "white",
+          "played": [
+            9,
+            3
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 135,
+          "color": "white",
+          "played": [
+            6,
+            11
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2029,
+      "plies": 62,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 18,
+          "color": "black",
+          "played": [
+            10,
+            4
+          ],
+          "safe_moves": [
+            [
+              7,
+              4
+            ],
+            [
+              11,
+              8
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 58,
+          "color": "black",
+          "played": [
+            9,
+            5
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 60,
+          "color": "black",
+          "played": [
+            4,
+            6
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2030,
+      "plies": 22,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 18,
+          "color": "black",
+          "played": [
+            4,
+            8
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            4,
+            10
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2031,
+      "plies": 25,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 21,
+          "color": "white",
+          "played": [
+            5,
+            9
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 23,
+          "color": "white",
+          "played": [
+            4,
+            11
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2032,
+      "plies": 103,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 27,
+          "color": "white",
+          "played": [
+            5,
+            3
+          ],
+          "safe_moves": [
+            [
+              1,
+              6
+            ],
+            [
+              5,
+              10
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 62,
+          "color": "black",
+          "played": [
+            2,
+            13
+          ],
+          "safe_moves": [
+            [
+              6,
+              13
+            ],
+            [
+              10,
+              9
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 99,
+          "color": "white",
+          "played": [
+            10,
+            11
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 101,
+          "color": "white",
+          "played": [
+            7,
+            13
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2033,
+      "plies": 24,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            5,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 22,
+          "color": "black",
+          "played": [
+            1,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2034,
+      "plies": 40,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 36,
+          "color": "black",
+          "played": [
+            7,
+            5
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 38,
+          "color": "black",
+          "played": [
+            3,
+            2
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2035,
+      "plies": 79,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 75,
+          "color": "white",
+          "played": [
+            3,
+            14
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 77,
+          "color": "white",
+          "played": [
+            4,
+            9
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2036,
+      "plies": 72,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 67,
+          "color": "white",
+          "played": [
+            4,
+            7
+          ],
+          "safe_moves": [
+            [
+              9,
+              9
+            ],
+            [
+              9,
+              13
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 68,
+          "color": "black",
+          "played": [
+            7,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 70,
+          "color": "black",
+          "played": [
+            3,
+            8
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2037,
+      "plies": 25,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 16,
+          "color": "black",
+          "played": [
+            5,
+            8
+          ],
+          "safe_moves": [
+            [
+              7,
+              3
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 21,
+          "color": "white",
+          "played": [
+            4,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 23,
+          "color": "white",
+          "played": [
+            3,
+            4
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2038,
+      "plies": 84,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 80,
+          "color": "black",
+          "played": [
+            0,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 82,
+          "color": "black",
+          "played": [
+            11,
+            3
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2039,
+      "plies": 20,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 16,
+          "color": "black",
+          "played": [
+            11,
+            12
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 18,
+          "color": "black",
+          "played": [
+            7,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2040,
+      "plies": 21,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 17,
+          "color": "white",
+          "played": [
+            9,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 19,
+          "color": "white",
+          "played": [
+            5,
+            5
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2041,
+      "plies": 96,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 92,
+          "color": "black",
+          "played": [
+            3,
+            10
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 94,
+          "color": "black",
+          "played": [
+            0,
+            6
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2042,
+      "plies": 22,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 18,
+          "color": "black",
+          "played": [
+            8,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            4,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2043,
+      "plies": 38,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 34,
+          "color": "black",
+          "played": [
+            11,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 36,
+          "color": "black",
+          "played": [
+            7,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2044,
+      "plies": 88,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 62,
+          "color": "black",
+          "played": [
+            7,
+            9
+          ],
+          "safe_moves": [
+            [
+              9,
+              8
+            ],
+            [
+              9,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 76,
+          "color": "black",
+          "played": [
+            8,
+            10
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 81,
+          "color": "white",
+          "played": [
+            11,
+            8
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 83,
+          "color": "white",
+          "played": [
+            11,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 84,
+          "color": "black",
+          "played": [
+            10,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 86,
+          "color": "black",
+          "played": [
+            6,
+            5
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2045,
+      "plies": 22,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 18,
+          "color": "black",
+          "played": [
+            9,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            10,
+            3
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2046,
+      "plies": 75,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 65,
+          "color": "white",
+          "played": [
+            4,
+            10
+          ],
+          "safe_moves": [
+            [
+              10,
+              5
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 71,
+          "color": "white",
+          "played": [
+            2,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 73,
+          "color": "white",
+          "played": [
+            3,
+            6
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2047,
+      "plies": 49,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 41,
+          "color": "white",
+          "played": [
+            5,
+            9
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 45,
+          "color": "white",
+          "played": [
+            14,
+            12
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 47,
+          "color": "white",
+          "played": [
+            8,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2048,
+      "plies": 16,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 12,
+          "color": "black",
+          "played": [
+            7,
+            10
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 14,
+          "color": "black",
+          "played": [
+            4,
+            8
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2049,
+      "plies": 47,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 38,
+          "color": "black",
+          "played": [
+            6,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 40,
+          "color": "black",
+          "played": [
+            4,
+            11
+          ],
+          "safe_moves": [
+            [
+              4,
+              7
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 42,
+          "color": "black",
+          "played": [
+            2,
+            11
+          ],
+          "safe_moves": [
+            [
+              4,
+              7
+            ],
+            [
+              4,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 43,
+          "color": "white",
+          "played": [
+            3,
+            11
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 45,
+          "color": "white",
+          "played": [
+            0,
+            13
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2050,
+      "plies": 52,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 24,
+          "color": "black",
+          "played": [
+            6,
+            5
+          ],
+          "safe_moves": [
+            [
+              8,
+              2
+            ],
+            [
+              12,
+              6
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 36,
+          "color": "black",
+          "played": [
+            7,
+            3
+          ],
+          "safe_moves": [
+            [
+              11,
+              3
+            ],
+            [
+              7,
+              7
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 48,
+          "color": "black",
+          "played": [
+            6,
+            6
+          ],
+          "safe_moves": [
+            [
+              7,
+              10
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 50,
+          "color": "black",
+          "played": [
+            3,
+            6
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2051,
+      "plies": 29,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 25,
+          "color": "white",
+          "played": [
+            5,
+            5
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 27,
+          "color": "white",
+          "played": [
+            1,
+            8
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2052,
+      "plies": 24,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            12,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 22,
+          "color": "black",
+          "played": [
+            8,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2053,
+      "plies": 24,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            11,
+            10
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 22,
+          "color": "black",
+          "played": [
+            9,
+            13
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2054,
+      "plies": 24,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 20,
+          "color": "black",
+          "played": [
+            10,
+            6
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 22,
+          "color": "black",
+          "played": [
+            7,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2055,
+      "plies": 54,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 50,
+          "color": "black",
+          "played": [
+            9,
+            5
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 52,
+          "color": "black",
+          "played": [
+            4,
+            1
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2056,
+      "plies": 23,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 19,
+          "color": "white",
+          "played": [
+            7,
+            9
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 21,
+          "color": "white",
+          "played": [
+            7,
+            7
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2057,
+      "plies": 126,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 50,
+          "color": "black",
+          "played": [
+            1,
+            12
+          ],
+          "safe_moves": [
+            [
+              10,
+              8
+            ],
+            [
+              6,
+              4
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 124,
+          "color": "black",
+          "played": [
+            12,
+            10
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2058,
+      "plies": 131,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 83,
+          "color": "white",
+          "played": [
+            9,
+            9
+          ],
+          "safe_moves": [
+            [
+              7,
+              3
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 90,
+          "color": "black",
+          "played": [
+            10,
+            8
+          ],
+          "safe_moves": [
+            [
+              6,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 127,
+          "color": "white",
+          "played": [
+            13,
+            7
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 129,
+          "color": "white",
+          "played": [
+            12,
+            2
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2059,
+      "plies": 81,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 77,
+          "color": "white",
+          "played": [
+            0,
+            1
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 79,
+          "color": "white",
+          "played": [
+            0,
+            5
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2060,
+      "plies": 92,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 70,
+          "color": "black",
+          "played": [
+            8,
+            10
+          ],
+          "safe_moves": [
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              12
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 88,
+          "color": "black",
+          "played": [
+            9,
+            14
+          ],
+          "safe_moves": [
+            [
+              6,
+              6
+            ],
+            [
+              10,
+              2
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 90,
+          "color": "black",
+          "played": [
+            6,
+            6
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2061,
+      "plies": 33,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 29,
+          "color": "white",
+          "played": [
+            0,
+            8
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 31,
+          "color": "white",
+          "played": [
+            0,
+            9
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2062,
+      "plies": 19,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 15,
+          "color": "white",
+          "played": [
+            3,
+            10
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 17,
+          "color": "white",
+          "played": [
+            3,
+            11
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2063,
+      "plies": 52,
+      "status": "white_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 48,
+          "color": "black",
+          "played": [
+            6,
+            10
+          ],
+          "safe_moves": []
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 50,
+          "color": "black",
+          "played": [
+            3,
+            14
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2064,
+      "plies": 69,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 64,
+          "color": "black",
+          "played": [
+            4,
+            7
+          ],
+          "safe_moves": [
+            [
+              4,
+              4
+            ],
+            [
+              8,
+              8
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 65,
+          "color": "white",
+          "played": [
+            5,
+            6
+          ],
+          "safe_moves": []
+        }
+      ]
+    },
+    {
+      "seed": 2065,
+      "plies": 75,
+      "status": "black_win",
+      "issues": [
+        {
+          "type": "allowed_open_four",
+          "avoidable": true,
+          "ply": 71,
+          "color": "white",
+          "played": [
+            10,
+            12
+          ],
+          "safe_moves": [
+            [
+              3,
+              9
+            ],
+            [
+              7,
+              5
+            ]
+          ]
+        },
+        {
+          "type": "allowed_open_four",
+          "avoidable": false,
+          "ply": 73,
+          "color": "white",
+          "played": [
+            2,
+            10
+          ],
+          "safe_moves": []
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "allowed_open_four": 100
+  }
+}
