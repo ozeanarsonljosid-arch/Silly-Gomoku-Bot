@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>搜索演示 · 真棋盘 + 评估明细</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --max:#1f5c4d; --min:#8c3b2e; --gold:#c08a2e; --bad:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:20px 26px 6px}
+  h1{margin:0;font-size:19px;letter-spacing:.5px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:470px 1fr;gap:16px;padding:12px 26px 8px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
+  canvas{display:block;width:100%;height:auto;border-radius:6px}
+  svg{display:block;width:100%;height:auto}
+  .panel{margin:0 26px 26px;background:#fff;border:1px solid var(--line);
+         border-radius:10px;padding:14px 16px}
+  .row{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  .narration{flex:1;min-width:320px;font-size:14px;line-height:1.8;min-height:92px}
+  .k{font-weight:700;color:var(--max)}
+  .k-bad{font-weight:700;color:var(--bad)}
+  .bounds{display:flex;gap:10px;min-width:220px}
+  .bound{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-align:center}
+  .bound b{display:block;font-size:10.5px;color:var(--muted);font-weight:600}
+  .bound span{font-size:16px;font-weight:700}
+  .detail{font-size:12.5px;color:#4a463f;line-height:1.7;margin-top:6px}
+  .detail b{color:var(--gold)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
+         font-size:13px;cursor:pointer;color:var(--ink)}
+  button:hover{background:#f3efe6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  button:disabled{opacity:.42;cursor:not-allowed}
+  .stepno{font-size:12px;color:var(--muted);margin-left:auto}
+  /* SVG */
+  .edge{stroke:#c9c1b2;stroke-width:1.4}
+  .edge.pruned{stroke:#ccc;stroke-dasharray:3 3}
+  .n circle{fill:#fff;stroke:var(--line);stroke-width:1.4;transition:all .2s}
+  .n.root circle{stroke:var(--max);stroke-width:2.4}
+  .n.white circle{stroke:var(--max);stroke-width:2}
+  .n.leaf circle{stroke:#9a9284}
+  .n.done circle{fill:#f1ece2}
+  .n.pruned circle{opacity:.3}
+  .n.active circle{stroke-width:4;filter:drop-shadow(0 0 5px rgba(192,138,46,.9))}
+  .n text{text-anchor:middle;dominant-baseline:central;font-size:10px;fill:#3a362f}
+  .n .val{font-size:9px;fill:var(--muted)}
+  .cut{font-size:13px;fill:var(--bad)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>搜索演示 · 真棋盘 + 评估明细</h1>
+  <p>白棋被黑棋“冲四”了：黑棋 (7,3)–(7,6) 四连，左端 (7,2) 已被白子堵死，只剩 <b>(7,7)</b> 一个活口。<br>
+     看电脑怎么在 4 个候选里，靠“算对手的反击”找出唯一的活路。</p>
+</header>
+
+<div class="grid">
+  <div class="card"><canvas id="board"></canvas></div>
+  <div class="card"><svg id="tree" viewBox="0 0 560 260"></svg></div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <div class="narration" id="narration"></div>
+    <div class="bounds">
+      <div class="bound"><b>α 白方保底</b><span id="alpha">−∞</span></div>
+      <div class="bound"><b>β 上限</b><span id="beta">+∞</span></div>
+    </div>
+  </div>
+  <div class="detail" id="detail"></div>
+
+  <div class="controls">
+    <button id="prev">上一步</button>
+    <button id="next" class="primary">下一步</button>
+    <button id="play">自动播放</button>
+    <button id="reset">重置</button>
+    <button id="speed">速度 1.0×</button>
+    <span class="stepno" id="stepno"></span>
+  </div>
+</div>
+
+<script>
+// ============ 1. 棋盘与规则 ============
+const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
+const WIN_SCORE = 1000000;
+const WINDOW_SCORE = [0, 1, 10, 100, 1000, 100000];
+const DIRS = [[0,1],[1,0],[1,1],[1,-1]];
+
+// 演示用的固定局面
+const START_BLACK = [[7,3],[7,4],[7,5],[7,6]];
+const START_WHITE = [[7,2],[6,7],[8,7]];
+// 白棋的候选（第一手是唯一活路，放在最前面，便于展示剪枝）
+const WHITE_MOVES = [[7,7],[5,5],[9,9],[6,6]];
+// 黑棋的候选回应
+const BLACK_REPLIES = [[7,7],[5,6],[9,8],[6,4]];
+
+function makeBoard(){
+  const b = [];
+  for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(EMPTY));
+  START_BLACK.forEach(([r,c])=>{ b[r][c] = BLACK; });
+  START_WHITE.forEach(([r,c])=>{ b[r][c] = WHITE; });
+  return b;
+}
+const other = p => p === BLACK ? WHITE : BLACK;
+const key = mv => mv[0] + ',' + mv[1];
+
+function countSide(board, r, c, dr, dc, p){
+  let n = 0;
+  r += dr; c += dc;
+  while(r>=0 && r<SIZE && c>=0 && c<SIZE && board[r][c]===p){ n++; r+=dr; c+=dc; }
+  return n;
+}
+function hasFiveAt(board, r, c, p){
+  if(board[r][c] !== p) return false;
+  for(const [dr,dc] of DIRS){
+    if(1 + countSide(board,r,c,dr,dc,p) + countSide(board,r,c,-dr,-dc,p) >= 5) return true;
+  }
+  return false;
+}
+
+// ============ 2. 评估：和 Python 里完全同一套窗口计分 ============
+function allWindows(board){
+  const out = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r,c+i]); out.push(cells);
+  }
+  for(let c=0;c<SIZE;c++) for(let r=0;r<=SIZE-5;r++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=0;c<=SIZE-5;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c+i]); out.push(cells);
+  }
+  for(let r=0;r<=SIZE-5;r++) for(let c=4;c<SIZE;c++){
+    const cells=[]; for(let i=0;i<5;i++) cells.push([r+i,c-i]); out.push(cells);
+  }
+  return out;
+}
+const WINDOWS = allWindows(makeBoard());
+
+function windowInfo(board, cells, p){
+  let mine=0, theirs=0;
+  for(const [r,c] of cells){
+    if(board[r][c]===p) mine++;
+    else if(board[r][c]===other(p)) theirs++;
+  }
+  return {mine, theirs};
+}
+function scoreFor(board, p){
+  let total = 0;
+  for(const cells of WINDOWS){
+    const {mine, theirs} = windowInfo(board, cells, p);
+    if(theirs > 0) continue;
+    total += WINDOW_SCORE[mine];
+  }
+  return total;
+}
+function evaluate(board, p){
+  return scoreFor(board, p) - scoreFor(board, other(p));
+}
+// 前几名贡献的窗口（用来解释"这分数是怎么来的"）
+function topWindows(board, p, limit){
+  const list = [];
+  for(const cells of WINDOWS){
+    const {mine, theirs} = windowInfo(board, cells, p);
+    if(theirs > 0 || mine === 0) continue;
+    list.push({cells, mine, score: WINDOW_SCORE[mine]});
+  }
+  list.sort((a,b)=> b.score - a.score || b.mine - a.mine);
+  return list.slice(0, limit);
+}
+
+// ============ 3. 生成整个搜索过程的"剧本" ============
+function buildDemo(){
+  const board = makeBoard();
+  const events = [];
+  const status = {root:'active'};
+  const values = {};
+  let alpha = -Infinity;
+  let best = null, bestScore = -Infinity;
+
+  function emit(ev){
+    events.push(Object.assign({
+      board: board.map(r=>r.slice()),
+      alpha, best, bestScore,
+      statuses: Object.assign({}, status),
+      values: Object.assign({}, values)
+    }, ev));
+  }
+
+  emit({type:'start'});
+  status.root='done';
+
+  for(const mv of WHITE_MOVES){
+    const wid = 'w:' + key(mv);
+    board[mv[0]][mv[1]] = WHITE;
+    status[wid] = 'active';
+    emit({type:'whiteMove', node:wid, move:mv});
+
+    let minVal = Infinity, explored = 0, pruned = false;
+    const replies = BLACK_REPLIES.filter(([r,c]) => board[r][c] === EMPTY);
+
+    for(const rv of replies){
+      const bid = wid + '/b:' + key(rv);
+      board[rv[0]][rv[1]] = BLACK;
+      const win = hasFiveAt(board, rv[0], rv[1], BLACK);
+      const score = win ? -WIN_SCORE : evaluate(board, WHITE);
+      const detail = win ? null : topWindows(board, WHITE, 4);
+      status[bid] = 'done'; values[bid] = score;
+      emit({type:'leaf', node:bid, parent:wid, move:rv, score, win, detail});
+      board[rv[0]][rv[1]] = EMPTY;
+
+      explored++;
+      if(score < minVal) minVal = score;
+
+      if(minVal <= alpha){
+        pruned = true;
+        for(let k=explored;k<replies.length;k++){
+          const gid = wid + '/b:' + key(replies[k]);
+          if(status[gid] === undefined) status[gid] = 'pruned';
+        }
+        emit({type:'prune', node:wid, remaining: replies.length - explored, value: minVal});
+        break;
+      }
+    }
+
+    board[mv[0]][mv[1]] = EMPTY;
+    values[wid] = minVal;
+    status[wid] = pruned ? 'pruned' : 'done';
+    emit({type:'whiteDone', node:wid, value:minVal, pruned});
+
+    if(minVal > bestScore){
+      bestScore = minVal; best = mv;
+      alpha = Math.max(alpha, minVal);
+      emit({type:'alphaUpdate'});
+    }
+  }
+
+  emit({type:'finish'});
+  return events;
+}
+
+// ============ 4. 画棋盘 ============
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const CELL = 28, MARGIN = 22;
+canvas.width = MARGIN*2 + CELL*(SIZE-1);
+canvas.height = canvas.width;
+
+const px = i => MARGIN + i*CELL;
+
+function drawBoard(ev){
+  ctx.fillStyle = '#e8c38a';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle = '#6b4a2f'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let i=0;i<SIZE;i++){
+    ctx.moveTo(px(0), px(i)); ctx.lineTo(px(SIZE-1), px(i));
+    ctx.moveTo(px(i), px(0)); ctx.lineTo(px(i), px(SIZE-1));
+  }
+  ctx.stroke();
+
+  for(const [r,c] of [[3,3],[3,11],[11,3],[11,11],[7,7]]){
+    ctx.beginPath(); ctx.arc(px(c), px(r), 3, 0, Math.PI*2);
+    ctx.fillStyle = '#6b4a2f'; ctx.fill();
+  }
+
+  // 高亮：刚评估时贡献最大的几个窗口
+  if(ev && ev.detail){
+    const damp = [0.55, 0.4, 0.28, 0.18];
+    ev.detail.forEach((w, i)=>{
+      ctx.beginPath();
+      w.cells.forEach(([r,c], k)=>{
+        if(k===0) ctx.moveTo(px(c), px(r)); else ctx.lineTo(px(c), px(r));
+      });
+      ctx.strokeStyle = 'rgba(192,138,46,' + damp[i] + ')';
+      ctx.lineWidth = CELL*0.62;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    });
+  }
+
+  const board = ev ? ev.board : makeBoard();
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const v = board[r][c];
+    if(v === EMPTY) continue;
+    ctx.beginPath();
+    ctx.arc(px(c), px(r), CELL*0.42, 0, Math.PI*2);
+    ctx.fillStyle = v === BLACK ? '#26241f' : '#faf8f4';
+    ctx.fill();
+    if(v === WHITE){ ctx.strokeStyle = '#8a8378'; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
+  // 刚落下的那颗子加圈
+  if(ev && ev.move){
+    const [r,c] = ev.move;
+    ctx.beginPath();
+    ctx.arc(px(c), px(r), CELL*0.55, 0, Math.PI*2);
+    ctx.strokeStyle = '#b3261e'; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+// ============ 5. 画搜索树 ============
+const svg = document.getElementById('tree');
+const NS = 'http://www.w3.org/2000/svg';
+const LAYOUT = {root:{x:280,y:30,r:15}};
+WHITE_MOVES.forEach((mv,i)=>{
+  LAYOUT['w:'+key(mv)] = {x: 70 + i*140, y: 105, r:14};
+  BLACK_REPLIES.forEach((rv,j)=>{
+    LAYOUT['w:'+key(mv)+'/b:'+key(rv)] = {x: 70 + i*140 + (j-1.5)*30, y: 195, r:8.5};
+  });
+});
+
+function el(name, attrs, text){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(text !== undefined) n.textContent = text;
+  return n;
+}
+
+function drawTree(ev){
+  svg.innerHTML = '';
+  const st = ev ? ev.statuses : {root:'active'};
+  const vals = ev ? ev.values : {};
+
+  // 边
+  for(const mv of WHITE_MOVES){
+    const wid = 'w:'+key(mv);
+    if(st[wid]){
+      const a = LAYOUT.root, b = LAYOUT[wid];
+      svg.appendChild(el('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
+        class:'edge' + (st[wid]==='pruned'?' pruned':'')}));
+    }
+    for(const rv of BLACK_REPLIES){
+      const bid = wid+'/b:'+key(rv);
+      if(st[bid]){
+        const a = LAYOUT[wid], b = LAYOUT[bid];
+        svg.appendChild(el('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
+          class:'edge' + (st[bid]==='pruned'?' pruned':'')}));
+        if(st[bid]==='pruned'){
+          svg.appendChild(el('text',{x:(a.x+b.x)/2,y:(a.y+b.y)/2-2,class:'cut'},'✂'));
+        }
+      }
+    }
+  }
+
+  // 节点
+  const draw = (id, cls, label, value) => {
+    const L = LAYOUT[id];
+    const g = el('g',{class:'n '+cls+' '+(st[id]||'')});
+    g.appendChild(el('circle',{cx:L.x,cy:L.y,r:L.r}));
+    if(label) g.appendChild(el('text',{x:L.x,y:L.y},label));
+    if(value !== undefined && value !== null){
+      g.appendChild(el('text',{x:L.x,y:L.y+L.r+11,class:'val'},value));
+    }
+    svg.appendChild(g);
+  };
+
+  draw('root','root','白', ev ? fmt(ev.bestScore) : '');
+  WHITE_MOVES.forEach(mv=>{
+    const wid = 'w:'+key(mv);
+    if(!st[wid]) return;
+    draw(wid,'white',key(mv), vals[wid]!==undefined ? fmt(vals[wid]) : '');
+  });
+  WHITE_MOVES.forEach(mv=>{
+    const wid = 'w:'+key(mv);
+    BLACK_REPLIES.forEach(rv=>{
+      const bid = wid+'/b:'+key(rv);
+      if(!st[bid]) return;
+      draw(bid,'leaf','', vals[bid]!==undefined ? fmt(vals[bid]) : '');
+    });
+  });
+}
+
+function fmt(n){
+  if(n === undefined || n === null) return '';
+  if(n <= -WIN_SCORE/2) return '输';
+  if(n >= WIN_SCORE/2) return '赢';
+  return String(n);
+}
+
+// ============ 6. 解说 ============
+const narrationEl = document.getElementById('narration');
+const detailEl = document.getElementById('detail');
+const alphaEl = document.getElementById('alpha');
+const betaEl = document.getElementById('beta');
+const stepnoEl = document.getElementById('stepno');
+
+function describe(ev, i, total){
+  const a = ev.alpha === -Infinity ? '−∞' : ev.alpha;
+  alphaEl.textContent = a;
+  betaEl.textContent = '+∞';
+
+  switch(ev.type){
+    case 'start':
+      narrationEl.innerHTML = '白棋轮走。棋盘上黑棋已经 <b>(7,3)–(7,6)</b> 四连，左端被白子堵住，<b class="k-bad">只剩 (7,7) 一个活口</b>。<br>白棋有 4 个候选走法，电脑要逐个看。';
+      detailEl.innerHTML = '';
+      break;
+    case 'whiteMove':
+      narrationEl.innerHTML = `试第 ${WHITE_MOVES.findIndex(m=>key(m)===key(ev.move))+1} 个候选：<b class="k">白棋下 (${ev.move})</b>。<br>现在轮到黑棋——他会在他的候选里挑一个<b>让他最舒服</b>（让你分数最低）的。`;
+      detailEl.innerHTML = '';
+      break;
+    case 'leaf':
+      if(ev.win){
+        narrationEl.innerHTML = `黑棋回应 (${ev.move})：<b class="k-bad">连成五子，白棋直接输</b>。这一分的值就是 −∞（用一个很大的负数表示）。`;
+        detailEl.innerHTML = '<b>终局</b>：不需要评估函数，胜负已定。';
+      } else {
+        narrationEl.innerHTML = `黑棋回应 (${ev.move})：没有连五，那就<b>打分</b>。白方视角的分数是 <b>${ev.score}</b>。`;
+        const rows = ev.detail.map(w=>{
+          const t = w.cells.map(([r,c])=>`(${r},${c})`).join(' ');
+          return `${t} → 白子 ${w.mine} 颗 × ${w.score} = <b>${w.score}</b>`;
+        }).join('<br>');
+        detailEl.innerHTML = `<b>这个分数怎么来的</b>（贡献最大的几个 5 格窗口）：<br>${rows}`;
+      }
+      break;
+    case 'prune':
+      narrationEl.innerHTML = `黑棋已经找到一步把你压到 <b>${ev.value}</b> 分，而你的保底 α 是 <b>${a}</b>。<br><b class="k-bad">这一支剩下的 ${ev.remaining} 个回应不用看了</b>——黑棋一定选那个最小的。`;
+      detailEl.innerHTML = '被剪掉的分支在右边树上画成灰色虚线，带 ✂。';
+      break;
+    case 'whiteDone':
+      narrationEl.innerHTML = ev.pruned
+        ? `这个候选的结论：<b>最多 ${ev.value} 分</b>，已经输给保底 ${a}，放弃。`
+        : `这个候选看了黑棋所有回应，黑棋会挑最小的：<b>${ev.value}</b>。`;
+      detailEl.innerHTML = '注意：棋盘上那颗白子被<b>收回</b>了。搜索是"试着走一步，算完再撤回"，所以棋子会消失——这就是 <b>undo</b>。';
+      break;
+    case 'alphaUpdate':
+      narrationEl.innerHTML = `目前最好的走法是 <b class="k">(${ev.best})</b>，能保证 <b>${ev.bestScore}</b> 分。<br>这条保底会变成 α，后面的候选只要超不过它，就会被剪掉。`;
+      detailEl.innerHTML = '';
+      break;
+    case 'finish':
+      narrationEl.innerHTML = `四个候选都比完了。白棋选 <b class="k">(${ev.best})</b>，能保证 <b>${ev.bestScore}</b> 分。<br>其他三个候选全都因为「黑棋下一手 (7,7) 成五」而被剪枝或判负。`;
+      detailEl.innerHTML = '这就是深度 2 搜索：<b>每个候选都算一步对手的反击</b>，而不是只看眼前。';
+      break;
+  }
+  stepnoEl.textContent = `第 ${i+1} 步 / 共 ${total} 步`;
+}
+
+// ============ 7. 播放控制 ============
+const EVENTS = buildDemo();
+let idx = 0, timer = null, speed = 1;
+
+function show(i){
+  idx = Math.max(0, Math.min(EVENTS.length-1, i));
+  const ev = EVENTS[idx];
+  drawBoard(ev);
+  drawTree(ev);
+  describe(ev, idx, EVENTS.length);
+  document.getElementById('prev').disabled = idx === 0;
+  document.getElementById('next').disabled = idx === EVENTS.length-1;
+}
+function stop(){
+  if(timer){ clearInterval(timer); timer = null; document.getElementById('play').textContent='自动播放'; }
+}
+function delay(){ return 1400 / speed; }
+
+document.getElementById('prev').onclick = ()=>{ stop(); show(idx-1); };
+document.getElementById('next').onclick = ()=>{ stop(); show(idx+1); };
+document.getElementById('reset').onclick = ()=>{ stop(); show(0); };
+document.getElementById('play').onclick = ()=>{
+  if(timer){ stop(); return; }
+  if(idx === EVENTS.length-1) show(0);
+  const btn = document.getElementById('play');
+  btn.textContent = '暂停';
+  timer = setInterval(()=>{
+    if(idx >= EVENTS.length-1){ stop(); return; }
+    show(idx+1);
+  }, delay());
+};
+document.getElementById('speed').onclick = (e)=>{
+  speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1;
+  e.target.textContent = '速度 ' + speed.toFixed(1) + '×';
+  if(timer){ stop(); document.getElementById('play').click(); }
+};
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowRight'){ stop(); show(idx+1); }
+  if(e.key === 'ArrowLeft'){ stop(); show(idx-1); }
+});
+
+show(0);
+</script>
+</body>
+</html>
