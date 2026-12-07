@@ -187,6 +187,16 @@
 - **Not done**: the exact endgame DP (stage 5), transposition table and time control (stage 6), win-rate experiments (stage 7), the presentation (stage 8).
 - **Next**: stage 5 — with ≤ 12 empty cells, a memoised DP returns win/draw/loss, cross-checked against brute force.
 
+## 2026-12-07 · V1 complete
+
+### Milestone · V1 wrap-up
+
+- **Playable**: choose your side (black or white), the AI answers in about 0.45 s, the endgame is exact at ≤ 10 cells, **79 tests pass**.
+- **Engineering**: separate front and back ends, an explicit API contract, a no-cache front-end server, and `launch.cmd` that clears the ports and starts everything.
+- **Material**: seven interactive topic pages (both languages), a twenty-game experiment with raw data, one slide-ready page, five technical-debt entries.
+- **Known gaps**: candidates look only one cell around stones, the time limit is soft (400 ms can become 489 ms), and the evaluation barely separates an open three from a closed one.
+- **V2 backlog**: pattern-table A/B, a threaded server for the live presentation, and the presentation script plus Q&A.
+
 ## 2026-12-07 · Material library and teaching
 
 ### Step 21 · Candidate ordering by counting killing points
