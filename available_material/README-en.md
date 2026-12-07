@@ -25,6 +25,7 @@ otes/ alike).
 - 2. Why that number is wrong: 800 means “at least 800”, and the truth may lie further right
 - 3. **The fix**: `and not cut` — nothing unfinished is copied; fewer hits, never wrong
 - 4. **How hashing works**: a random table, XOR in, XOR again to undo — with a clickable board showing the 64-bit fingerprint live, plus a one-click demo of two routes producing the same fingerprint
+- **5. What a wrong copy costs**: an eight-step story — “≥800” stored as the answer, M2 chosen, while M1 (truly 900) was right; then the same choice made correctly without the copy
 
 ### `html/06-置换表.html`
 

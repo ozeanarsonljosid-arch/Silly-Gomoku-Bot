@@ -10,6 +10,13 @@
 
 ---
 
+### Step 36 · Page 07 gains a fifth section: what a wrong copy costs (eight-step story)
+
+- **Request**: an animation of the failure case.
+- **Content**: the root has M1 and M2; “≥800” is wrongly stored → the comparison sees M1=800 < M2=850 → M2 is played; but P is truly 900, so **M1 was right**. The last step replays it without the copy: recompute → 900 → M1 ✅.
+- **Presentation**: tree on the left, dictionary and a decision panel on the right, one sentence per step; the wrong path is outlined in red and turns green at step 8.
+- **Verify**: `node scripts/check_demos.mjs` passes 14 pages; the dictionary contents and decision text of all eight steps were checked by script.
+
 ### Step 35 · Alpha-beta section 3 rebuilt with a real board and an alpha/beta panel
 
 - **Request**: “make the alpha-beta demo board-based too, with alpha/beta changes on the right”.

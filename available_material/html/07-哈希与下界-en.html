@@ -151,6 +151,32 @@ self.hash ^= _ZOBRIST[player][row][col]         # undo (same number, XOR again)<
     <p class="hint" style="margin-top:6px">It places the <b>same stones</b> (black, white, black) in two different orders and compares the fingerprints.</p>
   </section>
 
+
+  <!-- 5 -->
+  <section class="card">
+    <h2>5. What a wrong copy costs: one real mistake</h2>
+    <p>The root has two candidates, <b>M1</b> and <b>M2</b>. Playing M1 leads to position <b>P</b>.</p>
+    <p class="hint">In this story we <b>deliberately</b> copy a half-finished 800 into the dictionary and watch what follows.</p>
+
+    <div class="two">
+      <div>
+        <svg id="e5tree" viewBox="0 0 340 220"></svg>
+      </div>
+      <div>
+        <div class="hint">the dictionary (memo)</div>
+        <div id="e5cache" style="border:1px solid var(--line);border-radius:8px;min-height:70px;padding:8px;background:#fcfbf7"></div>
+        <div class="hint" style="margin-top:12px">decision</div>
+        <div id="e5decide" style="border:1px solid var(--line);border-radius:8px;min-height:64px;padding:8px;font-size:13px"></div>
+      </div>
+    </div>
+
+    <div class="ctl">
+      <button id="e5next" class="primary">Next step</button>
+      <button id="e5reset">Reset</button>
+    </div>
+    <div class="say" id="e5say">Press “Next step”.</div>
+  </section>
+
 </div>
 
 <script>
@@ -332,6 +358,78 @@ document.getElementById('hzDemo').onclick = ()=>{
 document.getElementById('hzUndo').onclick = hzUndo;
 document.getElementById('hzReset').onclick = hzReset;
 hzReset();
+
+// ============ 5. the cost of a wrong copy ============
+const E5_STEPS = [
+  {say:'The root is to move, with two candidates: <b>M1</b> and <b>M2</b>.', show:{root:true}, cache:[], decide:'Nothing computed yet; look at the M1 branch first.'},
+  {say:'Play <b>M1</b>, reaching position <b>P</b>. This level only asks “better than 600?”, so it stops at <b>800</b>.', show:{root:true, M1:true, P:'≥800'}, cache:[], decide:'Below M1 sits P, but P was never finished.'},
+  {say:'<b style="color:var(--red)">The wrong move</b>: copy 800 into the dictionary as if it were the answer.', show:{root:true, M1:true, P:'≥800'}, cache:[{k:'P', v:'800', bad:true}], decide:'The dictionary now says: P = 800.'},
+  {say:'Back at the root, play <b>M2</b>, which scores <b>850</b>.', show:{root:true, M1:true, M2:'850', P:'≥800'}, cache:[{k:'P', v:'800', bad:true}], decide:'M2 = 850.'},
+  {say:'Compare: the dictionary says P is 800, M2 is 850 → <b style="color:var(--red)">choose M2</b>.', show:{root:true, M1:true, M2:'850', P:'≥800'}, cache:[{k:'P', v:'800', bad:true}], decide:'M1 = 800 &lt; M2 = 850, so play M2.'},
+  {say:'<b style="color:var(--red)">But P is really worth 900.</b> It was hidden in the branch never expanded.', show:{root:true, M1:true, M2:'850', P:'≥800', truth:true}, cache:[{k:'P', v:'800', bad:true}], decide:'The truth: M1 is worth 900, better than M2’s 850.'},
+  {say:'<b>M1 should have been played, M2 was played.</b> That is the price of copying half an answer.', show:{root:true, M1:true, M2:'850', P:'≥800', truth:true, wrong:true}, cache:[{k:'P', v:'800', bad:true}], decide:'<b style="color:var(--red)">Wrong choice.</b>'},
+  {say:'Had we <b>not</b> copied it (storing only unpruned values), the dictionary would be empty and P would be recomputed → <b>900</b> → <b>play M1</b>.', show:{root:true, M1:true, M2:'850', P:'900', fixed:true}, cache:[], decide:'<b style="color:var(--green)">M1 = 900 &gt; M2 = 850, play M1 ✅</b>'},
+];
+
+const NS5 = 'http://www.w3.org/2000/svg';
+function mk5(n, a, txt){
+  const e = document.createElementNS(NS5, n);
+  for(const k in a) e.setAttribute(k, a[k]);
+  if(txt !== undefined) e.textContent = txt;
+  return e;
+}
+const POS5 = {root:{x:170,y:30,r:18}, M1:{x:80,y:115,r:16}, M2:{x:260,y:115,r:16}, P:{x:80,y:190,r:16}};
+
+function drawE5(st){
+  const svg = document.getElementById('e5tree');
+  svg.innerHTML = '';
+  const show = st.show || {};
+  const edge = (a,b,on) => svg.appendChild(mk5('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
+    stroke: on ? '#1f5c4d' : '#dcd4c6', 'stroke-width': on ? 2 : 1.4}));
+  edge(POS5.root, POS5.M1, !!show.M1);
+  edge(POS5.root, POS5.M2, !!show.M2);
+  edge(POS5.M1, POS5.P, !!show.P);
+
+  const node = (id, label, val, opts) => {
+    const p = POS5[id];
+    opts = opts || {};
+    svg.appendChild(mk5('circle',{cx:p.x,cy:p.y,r:p.r,fill:'#fff',
+      stroke: opts.wrong ? '#b3261e' : (opts.good ? '#1f5c4d' : '#c9c1b2'),
+      'stroke-width': opts.wrong || opts.good ? 3.4 : 1.6}));
+    svg.appendChild(mk5('text',{x:p.x,y:p.y+1,'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':12}, label));
+    if(val !== undefined) svg.appendChild(mk5('text',{x:p.x,y:p.y+p.r+14,'text-anchor':'middle',
+      'font-size':11, fill: opts.wrong ? '#b3261e' : '#7a7166'}, String(val)));
+  };
+
+  node('root','root');
+  if(show.M1) node('M1','M1', show.P, {wrong: !!show.wrong, good: !!show.fixed});
+  if(show.M2) node('M2','M2', show.M2, {good: !!show.wrong});
+  if(show.P) node('P','P', show.P, {wrong: !!show.bad, good: !!show.fixed});
+  if(show.truth){
+    svg.appendChild(mk5('text',{x:170,y:205,'text-anchor':'middle','font-size':11.5,fill:'#b3261e'},
+      'P is really worth 900'));
+  }
+}
+
+function renderE5(){
+  const st = E5_STEPS[e5i];
+  drawE5(st);
+  document.getElementById('e5cache').innerHTML = st.cache.length
+    ? st.cache.map(e => `<div style="display:flex;justify-content:space-between;padding:3px 4px">
+        <span>${e.k}</span>
+        <b style="color:${e.bad ? 'var(--red)' : 'var(--green)'}">${e.v}${e.bad ? ' (wrong)' : ''}</b>
+      </div>`).join('')
+    : '<div class="hint">(empty)</div>';
+  document.getElementById('e5decide').innerHTML = st.decide;
+  document.getElementById('e5say').innerHTML = st.say;
+}
+
+let e5i = 0;
+document.getElementById('e5next').onclick = ()=>{ if(e5i < E5_STEPS.length-1){ e5i++; renderE5(); } };
+document.getElementById('e5reset').onclick = ()=>{ e5i = 0; renderE5(); };
+renderE5();
+
 </script>
 </body>
 </html>

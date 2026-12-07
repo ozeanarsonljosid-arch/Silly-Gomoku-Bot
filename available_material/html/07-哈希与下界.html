@@ -151,6 +151,32 @@ self.hash ^= _ZOBRIST[player][row][col]         # 撤销（同一个数，再异
     <p class="hint" style="margin-top:6px">它会用两种不同的顺序摆出<b>同一组棋子</b>（黑、白、黑），比较两次算出的编号。</p>
   </section>
 
+
+  <!-- 五 -->
+  <section class="card">
+    <h2>五、抄错会怎样：一次真实的错误</h2>
+    <p>根节点有两个候选 <b>M1</b> 和 <b>M2</b>。走 M1 会到达局面 <b>P</b>。</p>
+    <p class="hint">下面的故事里，我们<b>故意</b>把"算到一半的 800"当答案抄进字典，看会发生什么。</p>
+
+    <div class="two">
+      <div>
+        <svg id="e5tree" viewBox="0 0 340 220"></svg>
+      </div>
+      <div>
+        <div class="hint">字典（小抄本）</div>
+        <div id="e5cache" style="border:1px solid var(--line);border-radius:8px;min-height:70px;padding:8px;background:#fcfbf7"></div>
+        <div class="hint" style="margin-top:12px">决策</div>
+        <div id="e5decide" style="border:1px solid var(--line);border-radius:8px;min-height:64px;padding:8px;font-size:13px"></div>
+      </div>
+    </div>
+
+    <div class="ctl">
+      <button id="e5next" class="primary">下一步</button>
+      <button id="e5reset">重来</button>
+    </div>
+    <div class="say" id="e5say">按「下一步」。</div>
+  </section>
+
 </div>
 
 <script>
@@ -332,6 +358,78 @@ document.getElementById('hzDemo').onclick = ()=>{
 document.getElementById('hzUndo').onclick = hzUndo;
 document.getElementById('hzReset').onclick = hzReset;
 hzReset();
+
+// ============ 五、抄错的代价 ============
+const E5_STEPS = [
+  {say:'轮到根节点，两个候选：<b>M1</b> 和 <b>M2</b>。', show:{root:true}, cache:[], decide:'还没算，先看看 M1 那一支。'},
+  {say:'走 <b>M1</b>，到达局面 <b>P</b>。这一层只问「比 600 好吗」，试到 <b>800</b> 就剪了。', show:{root:true, M1:true, P:'≥800'}, cache:[], decide:'M1 往下是 P，但 P 还没算完。'},
+  {say:'<b style="color:var(--red)">错误做法</b>：把 800 当答案抄进字典。', show:{root:true, M1:true, P:'≥800'}, cache:[{k:'P', v:'800', bad:true}], decide:'字典里现在写着：P = 800。'},
+  {say:'回到根，走 <b>M2</b>，算出来是 <b>850</b>。', show:{root:true, M1:true, M2:'850', P:'≥800'}, cache:[{k:'P', v:'800', bad:true}], decide:'M2 = 850。'},
+  {say:'拿 M1 走 M2 比较：字典说 P 是 800，M2 是 850 → <b style="color:var(--red)">选 M2</b>。', show:{root:true, M1:true, M2:'850', P:'≥800'}, cache:[{k:'P', v:'800', bad:true}], decide:'M1 = 800 &lt; M2 = 850，所以走 M2。'},
+  {say:'<b style="color:var(--red)">但 P 的真值是 900。</b>它藏在没展开的那一支里。', show:{root:true, M1:true, M2:'850', P:'≥800', truth:true}, cache:[{k:'P', v:'800', bad:true}], decide:'真相：M1 其实值 900，比 M2 的 850 更好。'},
+  {say:'<b>应该走 M1，却走了 M2。</b>这就是抄了半个答案的代价。', show:{root:true, M1:true, M2:'850', P:'≥800', truth:true, wrong:true}, cache:[{k:'P', v:'800', bad:true}], decide:'<b style="color:var(--red)">选错了。</b>'},
+  {say:'如果当时<b>不抄</b>（只存没剪枝的值）：字典里没有 P，就得重新算 → 得到 <b>900</b> → <b>选 M1</b>。', show:{root:true, M1:true, M2:'850', P:'900', fixed:true}, cache:[], decide:'<b style="color:var(--green)">M1 = 900 &gt; M2 = 850，走 M1 ✅</b>'},
+];
+
+const NS5 = 'http://www.w3.org/2000/svg';
+function mk5(n, a, txt){
+  const e = document.createElementNS(NS5, n);
+  for(const k in a) e.setAttribute(k, a[k]);
+  if(txt !== undefined) e.textContent = txt;
+  return e;
+}
+const POS5 = {root:{x:170,y:30,r:18}, M1:{x:80,y:115,r:16}, M2:{x:260,y:115,r:16}, P:{x:80,y:190,r:16}};
+
+function drawE5(st){
+  const svg = document.getElementById('e5tree');
+  svg.innerHTML = '';
+  const show = st.show || {};
+  const edge = (a,b,on) => svg.appendChild(mk5('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
+    stroke: on ? '#1f5c4d' : '#dcd4c6', 'stroke-width': on ? 2 : 1.4}));
+  edge(POS5.root, POS5.M1, !!show.M1);
+  edge(POS5.root, POS5.M2, !!show.M2);
+  edge(POS5.M1, POS5.P, !!show.P);
+
+  const node = (id, label, val, opts) => {
+    const p = POS5[id];
+    opts = opts || {};
+    svg.appendChild(mk5('circle',{cx:p.x,cy:p.y,r:p.r,fill:'#fff',
+      stroke: opts.wrong ? '#b3261e' : (opts.good ? '#1f5c4d' : '#c9c1b2'),
+      'stroke-width': opts.wrong || opts.good ? 3.4 : 1.6}));
+    svg.appendChild(mk5('text',{x:p.x,y:p.y+1,'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':12}, label));
+    if(val !== undefined) svg.appendChild(mk5('text',{x:p.x,y:p.y+p.r+14,'text-anchor':'middle',
+      'font-size':11, fill: opts.wrong ? '#b3261e' : '#7a7166'}, String(val)));
+  };
+
+  node('root','根');
+  if(show.M1) node('M1','M1', show.P, {wrong: !!show.wrong, good: !!show.fixed});
+  if(show.M2) node('M2','M2', show.M2, {good: !!show.wrong});
+  if(show.P) node('P','P', show.P, {wrong: !!show.bad, good: !!show.fixed});
+  if(show.truth){
+    svg.appendChild(mk5('text',{x:170,y:205,'text-anchor':'middle','font-size':11.5,fill:'#b3261e'},
+      'P 的真值其实是 900'));
+  }
+}
+
+function renderE5(){
+  const st = E5_STEPS[e5i];
+  drawE5(st);
+  document.getElementById('e5cache').innerHTML = st.cache.length
+    ? st.cache.map(e => `<div style="display:flex;justify-content:space-between;padding:3px 4px">
+        <span>${e.k}</span>
+        <b style="color:${e.bad ? 'var(--red)' : 'var(--green)'}">${e.v}${e.bad ? '（错的）' : ''}</b>
+      </div>`).join('')
+    : '<div class="hint">（空的）</div>';
+  document.getElementById('e5decide').innerHTML = st.decide;
+  document.getElementById('e5say').innerHTML = st.say;
+}
+
+let e5i = 0;
+document.getElementById('e5next').onclick = ()=>{ if(e5i < E5_STEPS.length-1){ e5i++; renderE5(); } };
+document.getElementById('e5reset').onclick = ()=>{ e5i = 0; renderE5(); };
+renderE5();
+
 </script>
 </body>
 </html>
