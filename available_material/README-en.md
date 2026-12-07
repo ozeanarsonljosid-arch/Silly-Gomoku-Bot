@@ -36,6 +36,8 @@ otes/ alike).
 
 **Search on a real board.** Position: black has (7,3)–(7,6) four in a row, the left end is blocked by white, so (7,7) is the only saving point.
 
+The reply candidates are **generated**, not hard-coded: one cell around existing stones, sorted by distance to the centre — the same rule as `candidates()` in `search.py`. That is why it actually blocks.
+
 Four things on one screen:
 
 1. **Board**: the stone being tried, the stone just played (red ring), and which 5-cell windows produced the score (gold highlight)
@@ -46,8 +48,8 @@ Four things on one screen:
 **Three beats for the talk:**
 
 > Beat 1 (board): white is facing a rush four; only (7,7) saves it.
-> Beat 2 (arithmetic): after white blocks, black's three replies leave white 248 / 299 / 200 — black picks 200, so the move is worth 200.
-> Beat 3 (pruning): if white plays elsewhere, black's first reply makes five, −∞. **Worse than the 200 floor, so the remaining replies are skipped.** Four candidates, six leaves evaluated.
+> Beat 2 (arithmetic): after white blocks, black's four replies leave white 599 / 165 / 532 / 596 — black takes the smallest, 165, so the move is worth 165.
+> Beat 3 (pruning): if white plays elsewhere, black's first reply makes five, −∞. **Worse than the 165 floor, so the remaining replies are skipped.** Four candidates, seven leaves evaluated.
 
 ### `html/01-搜索树动画.html`
 

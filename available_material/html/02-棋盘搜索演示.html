@@ -91,16 +91,38 @@
 // ============ 1. 棋盘与规则 ============
 const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
 const WIN_SCORE = 1000000;
-const WINDOW_SCORE = [0, 1, 10, 100, 1000, 100000];
+const THREAT_SCORE = [0, 1, 10, 200, 20000, 1000000];  // 与 evaluate.py 的 THREAT_SCORE 一致
 const DIRS = [[0,1],[1,0],[1,1],[1,-1]];
 
 // 演示用的固定局面
 const START_BLACK = [[7,3],[7,4],[7,5],[7,6]];
 const START_WHITE = [[7,2],[6,7],[8,7]];
-// 白棋的候选（第一手是唯一活路，放在最前面，便于展示剪枝）
+// 白棋的 4 个候选（第一手是唯一活路，放在最前面，便于展示剪枝）
 const WHITE_MOVES = [[7,7],[5,5],[9,9],[6,6]];
-// 黑棋的候选回应
-const BLACK_REPLIES = [[7,7],[5,6],[9,8],[6,4]];
+
+// 黑棋的候选回应不写死，而是在"已有棋子周围 1 格"里自动挑 4 个。
+// 规则和真实引擎 src/gomoku_dp/search.py 的 candidates() 一致。
+const REPLIES = {};   // wid -> 该分支下黑棋的候选列表
+
+function nearby(board, limit){
+  const stones = [];
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++) if(board[r][c]!==EMPTY) stones.push([r,c]);
+
+  const seen = new Set(), out = [];
+  for(const [r,c] of stones){
+    for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){
+      const nr=r+dr, nc=c+dc;
+      if(nr<0||nr>=SIZE||nc<0||nc>=SIZE) continue;
+      if(board[nr][nc]!==EMPTY) continue;
+      const k = nr+','+nc;
+      if(seen.has(k)) continue;
+      seen.add(k); out.push([nr,nc]);
+    }
+  }
+  const mid = (SIZE-1)/2;
+  out.sort((a,b)=> (Math.abs(a[0]-mid)+Math.abs(a[1]-mid)) - (Math.abs(b[0]-mid)+Math.abs(b[1]-mid)));
+  return out.slice(0, limit);
+}
 
 function makeBoard(){
   const b = [];
@@ -158,7 +180,7 @@ function scoreFor(board, p){
   for(const cells of WINDOWS){
     const {mine, theirs} = windowInfo(board, cells, p);
     if(theirs > 0) continue;
-    total += WINDOW_SCORE[mine];
+    total += THREAT_SCORE[mine];
   }
   return total;
 }
@@ -171,7 +193,7 @@ function topWindows(board, p, limit){
   for(const cells of WINDOWS){
     const {mine, theirs} = windowInfo(board, cells, p);
     if(theirs > 0 || mine === 0) continue;
-    list.push({cells, mine, score: WINDOW_SCORE[mine]});
+    list.push({cells, mine, score: THREAT_SCORE[mine]});
   }
   list.sort((a,b)=> b.score - a.score || b.mine - a.mine);
   return list.slice(0, limit);
@@ -179,6 +201,7 @@ function topWindows(board, p, limit){
 
 // ============ 3. 生成整个搜索过程的"剧本" ============
 function buildDemo(){
+  for(const k in REPLIES) delete REPLIES[k];   // 允许重复构建
   const board = makeBoard();
   const events = [];
   const status = {root:'active'};
@@ -205,7 +228,8 @@ function buildDemo(){
     emit({type:'whiteMove', node:wid, move:mv});
 
     let minVal = Infinity, explored = 0, pruned = false;
-    const replies = BLACK_REPLIES.filter(([r,c]) => board[r][c] === EMPTY);
+    const replies = nearby(board, 4);
+    REPLIES[wid] = replies;
 
     for(const rv of replies){
       const bid = wid + '/b:' + key(rv);
@@ -311,13 +335,18 @@ function drawBoard(ev){
 // ============ 5. 画搜索树 ============
 const svg = document.getElementById('tree');
 const NS = 'http://www.w3.org/2000/svg';
-const LAYOUT = {root:{x:280,y:30,r:15}};
-WHITE_MOVES.forEach((mv,i)=>{
-  LAYOUT['w:'+key(mv)] = {x: 70 + i*140, y: 105, r:14};
-  BLACK_REPLIES.forEach((rv,j)=>{
-    LAYOUT['w:'+key(mv)+'/b:'+key(rv)] = {x: 70 + i*140 + (j-1.5)*30, y: 195, r:8.5};
-  });
-});
+
+// 节点坐标按"第几个白棋候选 / 第几个黑棋回应"算，回应是动态的，所以不能写死
+function posOf(id){
+  if(id === 'root') return {x:280, y:30, r:15};
+  const parts = id.split('/');
+  const wid = parts[0];
+  const i = Math.max(0, WHITE_MOVES.findIndex(mv => 'w:'+key(mv) === wid));
+  if(parts.length === 1) return {x: 70 + i*140, y: 105, r: 14};
+  const list = REPLIES[wid] || [];
+  const j = Math.max(0, list.findIndex(rv => wid+'/b:'+key(rv) === id));
+  return {x: 70 + i*140 + (j - 1.5)*30, y: 195, r: 8.5};
+}
 
 function el(name, attrs, text){
   const n = document.createElementNS(NS, name);
@@ -331,18 +360,17 @@ function drawTree(ev){
   const st = ev ? ev.statuses : {root:'active'};
   const vals = ev ? ev.values : {};
 
-  // 边
   for(const mv of WHITE_MOVES){
     const wid = 'w:'+key(mv);
     if(st[wid]){
-      const a = LAYOUT.root, b = LAYOUT[wid];
+      const a = posOf('root'), b = posOf(wid);
       svg.appendChild(el('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
         class:'edge' + (st[wid]==='pruned'?' pruned':'')}));
     }
-    for(const rv of BLACK_REPLIES){
+    for(const rv of (REPLIES[wid] || [])){
       const bid = wid+'/b:'+key(rv);
       if(st[bid]){
-        const a = LAYOUT[wid], b = LAYOUT[bid];
+        const a = posOf(wid), b = posOf(bid);
         svg.appendChild(el('line',{x1:a.x,y1:a.y+a.r,x2:b.x,y2:b.y-b.r,
           class:'edge' + (st[bid]==='pruned'?' pruned':'')}));
         if(st[bid]==='pruned'){
@@ -352,9 +380,8 @@ function drawTree(ev){
     }
   }
 
-  // 节点
   const draw = (id, cls, label, value) => {
-    const L = LAYOUT[id];
+    const L = posOf(id);
     const g = el('g',{class:'n '+cls+' '+(st[id]||'')});
     g.appendChild(el('circle',{cx:L.x,cy:L.y,r:L.r}));
     if(label) g.appendChild(el('text',{x:L.x,y:L.y},label));
@@ -364,7 +391,7 @@ function drawTree(ev){
     svg.appendChild(g);
   };
 
-  draw('root','root','白', ev ? fmt(ev.bestScore) : '');
+  draw('root','root','W', ev ? fmt(ev.bestScore) : '');
   WHITE_MOVES.forEach(mv=>{
     const wid = 'w:'+key(mv);
     if(!st[wid]) return;
@@ -372,11 +399,11 @@ function drawTree(ev){
   });
   WHITE_MOVES.forEach(mv=>{
     const wid = 'w:'+key(mv);
-    BLACK_REPLIES.forEach(rv=>{
+    for(const rv of (REPLIES[wid] || [])){
       const bid = wid+'/b:'+key(rv);
-      if(!st[bid]) return;
+      if(!st[bid]) continue;
       draw(bid,'leaf','', vals[bid]!==undefined ? fmt(vals[bid]) : '');
-    });
+    }
   });
 }
 

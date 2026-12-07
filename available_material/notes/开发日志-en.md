@@ -12,6 +12,14 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Step 17 · Demo 02 fixed: generated candidates, new scoring
+
+- **Problem**: black's replies in demo 02 were **hard-coded** and contained no blocking point, so the demo could not block even when it should; the scoring was still the old weights. The demo and the real code disagreed.
+- **Fix**: ① switch to `THREAT_SCORE` (0/1/10/200/20000/1e6); ② add `nearby()` generating four candidates one cell around existing stones, nearest the centre first — the same rule as `candidates()` in `search.py`; ③ tree coordinates computed from indices instead of a static table.
+- **Result**: 21 events, **3 prunes**, final pick (7,7) worth **165**; against a non-blocking white move black's first reply is (7,7) making five, pruned at once.
+- **Traps**: ① batch edits by line number shift when an earlier insert lands (one `WINDOW_SCORE` was missed); ② regenerating the English page copied the language link from the Chinese page, producing a link pointing at itself.
+- **Synced**: the README numbers 248 / 299 / 200 became **599 / 165 / 532 / 596**.
+
 ### Discussion · Position decides how many windows a stone joins
 
 - **The user's correction**: "a stone joins 20 windows" is sloppy — that only holds well away from the edges.
