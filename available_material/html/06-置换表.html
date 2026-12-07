@@ -148,6 +148,37 @@
     <p class="hint">深度 2 命中 0，是因为那时只够黑一手白一手，产生不了重复局面（这一页第一节要三步才重合）。</p>
   </section>
 
+
+  <!-- 五：由浅入深 -->
+  <section class="card">
+    <h2>五、由浅入深：树在长，缓存在填</h2>
+    <p class="hint">三关，一关比一关真实。<b>左边是搜索树，右边是缓存。</b></p>
+
+    <div class="ctl" id="stageTabs" style="margin-bottom:12px">
+      <button data-stage="0" class="primary">第 1 关：第一次遇到</button>
+      <button data-stage="1">第 2 关：两条路走到同一个局面</button>
+      <button data-stage="2">第 3 关：什么时候会抄错</button>
+    </div>
+
+    <div class="two">
+      <div>
+        <div class="hint" id="stageTitle">第 1 关 · 第一次遇到：只能算</div>
+        <svg id="s5tree" viewBox="0 0 360 260"></svg>
+      </div>
+      <div>
+        <div class="hint">缓存（小抄本）</div>
+        <div id="s5cache" style="border:1px solid var(--line);border-radius:8px;min-height:110px;padding:8px;background:#fcfbf7"></div>
+        <p class="hint" id="s5stat" style="margin-top:8px">算过 0 次　抄过 0 次</p>
+      </div>
+    </div>
+
+    <div class="ctl">
+      <button id="s5next" class="primary">下一步</button>
+      <button id="s5reset">重来</button>
+    </div>
+    <div class="say" id="s5say">选一关，然后按「下一步」。</div>
+  </section>
+
 </div>
 
 <script>
@@ -476,6 +507,132 @@ document.getElementById('s3reset').onclick = s3rebuild;
 betaEl.oninput = ()=>{ betaLabel.textContent = betaEl.value; s3rebuild(); };
 
 s3rebuild();
+
+// ============ 五、由浅入深 ============
+const S5 = [
+  {
+    title: '第 1 关 · 第一次遇到：只能算',
+    nodes: [{id:'P', x:180, y:120, r:26, label:'P'}],
+    edges: [],
+    steps: [
+      {say:'搜索走到局面 P。先查缓存 —— <b>空的</b>。', cache:[], hl:'P', mode:'query', computes:0, copies:0},
+      {say:'只能老老实实算：扫 572 个窗口 → <b>590</b>，花 366 µs。', cache:[], hl:'P', mode:'compute', computes:1, copies:0, value:'590'},
+      {say:'算完记下来：<b>P → 590</b>。下次遇到就不用算了。', cache:[{k:'P', v:'590', kind:'exact'}], hl:'P', mode:'store', computes:1, copies:0, value:'590'},
+    ],
+  },
+  {
+    title: '第 2 关 · 两条路走到同一个局面',
+    nodes: [
+      {id:'R', x:180, y:30, r:17, label:'根'},
+      {id:'A', x:80, y:105, r:15, label:'A'},
+      {id:'B', x:280, y:105, r:15, label:'B'},
+      {id:'P', x:180, y:195, r:24, label:'P'},
+    ],
+    edges: [['R','A'],['R','B'],['A','P'],['B','P']],
+    steps: [
+      {say:'先走 A 这条路，到达 <b>P</b>。查缓存 —— 空的。', cache:[], hl:'P', mode:'query', computes:0, copies:0},
+      {say:'算一遍 → <b>590</b>，然后存进缓存。', cache:[{k:'P', v:'590', kind:'exact'}], hl:'P', mode:'store', computes:1, copies:0, value:'590'},
+      {say:'再走 B 这条路，<b>终点还是 P</b>（同一个局面）。查缓存 —— <b>命中！</b>', cache:[{k:'P', v:'590', kind:'exact', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'590'},
+      {say:'命中就不用再算，也不用往下展开。<b>省了一整棵子树。</b>', cache:[{k:'P', v:'590', kind:'exact', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'590'},
+    ],
+  },
+  {
+    title: '第 3 关 · 什么时候会抄错',
+    nodes: [
+      {id:'R', x:180, y:30, r:17, label:'根'},
+      {id:'A', x:80, y:105, r:15, label:'A'},
+      {id:'B', x:280, y:105, r:15, label:'B'},
+      {id:'P', x:180, y:195, r:24, label:'P'},
+    ],
+    edges: [['R','A'],['R','B'],['A','P'],['B','P']],
+    steps: [
+      {say:'A 路到达 P。查缓存空 → 算。但这一层只关心“比 600 好吗”，试到 800 就<b>剪枝</b>了。', cache:[], hl:'P', mode:'compute', computes:1, copies:0, value:'≥800'},
+      {say:'于是缓存里写的是 <b>“至少 800”</b>，不是真值。<span class="hint">（真值其实是 900，藏在没展开的那支里）</span>', cache:[{k:'P', v:'≥800', kind:'bound'}], hl:'P', mode:'store', computes:1, copies:0, value:'≥800'},
+      {say:'B 路又到达 P：命中，抄到 <b>800</b> —— 但它是下界，被当成精确值用了。', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'800', wrong:true},
+      {say:'<b style="color:var(--red)">结论就错了：以为这里值 800，其实值 900。</b>所以我们的代码只存“没剪枝”的精确值。', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'800', wrong:true},
+    ],
+  },
+];
+
+const s5tree = document.getElementById('s5tree');
+const s5cache = document.getElementById('s5cache');
+const s5say = document.getElementById('s5say');
+const s5stat = document.getElementById('s5stat');
+const s5title = document.getElementById('stageTitle');
+let s5stage = 0, s5idx = 0;
+
+function drawS5(stage, step){
+  const GAPX = 1, OFFSET = 0;
+  s5tree.innerHTML = '';
+  const pos = {};
+  for(const n of stage.nodes) pos[n.id] = n;
+
+  for(const [a,b] of stage.edges){
+    const na = pos[a], nb = pos[b];
+    const hot = step.hl === b && (step.mode === 'hit' || step.mode === 'store');
+    s5tree.appendChild(mk('line',{x1:na.x, y1:na.y+na.r, x2:nb.x, y2:nb.y-nb.r,
+      stroke: hot ? '#1f5c4d' : '#c9c1b2', 'stroke-width': hot ? 2.4 : 1.5}));
+  }
+
+  for(const n of stage.nodes){
+    const isHl = step.hl === n.id;
+    const color = !isHl ? '#d8d0c2'
+                : step.mode === 'query' ? '#c08a2e'
+                : step.mode === 'compute' ? '#8a6a1f'
+                : step.mode === 'store' ? '#1f5c4d'
+                : '#b3261e';
+    const g = mk('g',{});
+    g.appendChild(mk('circle',{cx:n.x, cy:n.y, r:n.r, fill:'#fff',
+      stroke: color, 'stroke-width': isHl ? 4 : 1.6}));
+    g.appendChild(mk('text',{x:n.x, y:n.y+1, 'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':13}, n.label));
+    if(isHl && step.value){
+      g.appendChild(mk('text',{x:n.x, y:n.y+n.r+15,'text-anchor':'middle','font-size':11,
+        fill: step.wrong ? '#b3261e' : '#7a7166'}, step.value));
+    }
+    s5tree.appendChild(g);
+  }
+}
+
+function renderS5(){
+  const stage = S5[s5stage];
+  const step = stage.steps[s5idx];
+  s5title.textContent = stage.title;
+  drawS5(stage, step);
+
+  s5cache.innerHTML = step.cache.length
+    ? step.cache.map(e => {
+        const cls = e.kind === 'bound' ? 'color:#a8761f' : 'color:var(--green)';
+        const hot = e.hot ? 'background:#f6f1e6;' : '';
+        return `<div style="${hot}display:flex;justify-content:space-between;padding:4px 6px;
+                      border-bottom:1px dashed #eee7da;border-radius:4px">
+                  <span>${e.k}${e.kind === 'bound' ? '（下界）' : ''}</span>
+                  <b style="${cls}">${e.v}</b>
+                </div>`;
+      }).join('')
+    : '<div class="hint">（空的）</div>';
+
+  s5stat.textContent = `算过 ${step.computes} 次　抄过 ${step.copies} 次`;
+  s5say.innerHTML = step.say;
+}
+
+document.querySelectorAll('#stageTabs button').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('#stageTabs button').forEach(b=>b.className='');
+    btn.className = 'primary';
+    s5stage = Number(btn.dataset.stage);
+    s5idx = 0;
+    renderS5();
+  };
+});
+document.getElementById('s5next').onclick = ()=>{
+  const stage = S5[s5stage];
+  if(s5idx < stage.steps.length-1){ s5idx++; renderS5(); }
+};
+document.getElementById('s5reset').onclick = ()=>{ s5idx = 0; s5idx = 0; s5idx = 0; renderS5(); };
+
+renderS5();
+
 </script>
 </body>
 </html>

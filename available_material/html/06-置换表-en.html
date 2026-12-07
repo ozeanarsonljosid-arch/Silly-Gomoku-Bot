@@ -148,6 +148,37 @@
     <p class="hint">Depth 2 hits nothing because there is only one move each — no repetition can occur (section 1 needs three plies to converge).</p>
   </section>
 
+
+  <!-- 5: shallow to deep -->
+  <section class="card">
+    <h2>5. Shallow to deep: the tree grows, the cache fills</h2>
+    <p class="hint">Three stages, each a bit more realistic. <b>Tree on the left, cache on the right.</b></p>
+
+    <div class="ctl" id="stageTabs" style="margin-bottom:12px">
+      <button data-stage="0" class="primary">Stage 1: first visit</button>
+      <button data-stage="1">Stage 2: two routes, one position</button>
+      <button data-stage="2">Stage 3: when copying goes wrong</button>
+    </div>
+
+    <div class="two">
+      <div>
+        <div class="hint" id="stageTitle">Stage 1 · first visit: no choice but to compute</div>
+        <svg id="s5tree" viewBox="0 0 360 260"></svg>
+      </div>
+      <div>
+        <div class="hint">the cache (memo)</div>
+        <div id="s5cache" style="border:1px solid var(--line);border-radius:8px;min-height:110px;padding:8px;background:#fcfbf7"></div>
+        <p class="hint" id="s5stat" style="margin-top:8px">computed 0　copied 0</p>
+      </div>
+    </div>
+
+    <div class="ctl">
+      <button id="s5next" class="primary">Next step</button>
+      <button id="s5reset">Reset</button>
+    </div>
+    <div class="say" id="s5say">Pick a stage, then press “Next step”.</div>
+  </section>
+
 </div>
 
 <script>
@@ -474,6 +505,131 @@ document.getElementById('s3reset').onclick = s3rebuild;
 betaEl.oninput = ()=>{ betaLabel.textContent = betaEl.value; s3rebuild(); };
 
 s3rebuild();
+
+// ============ 5. shallow to deep ============
+const S5 = [
+  {
+    title: 'Stage 1 · first visit: no choice but to compute',
+    nodes: [{id:'P', x:180, y:120, r:26, label:'P'}],
+    edges: [],
+    steps: [
+      {say:'The search arrives at position P. Look in the cache — <b>empty</b>.', cache:[], hl:'P', mode:'query', computes:0, copies:0},
+      {say:'So it computes: all 572 windows → <b>590</b>, taking 366 µs.', cache:[], hl:'P', mode:'compute', computes:1, copies:0, value:'590'},
+      {say:'Write it down: <b>P → 590</b>. Next time it will not be computed again.', cache:[{k:'P', v:'590', kind:'exact'}], hl:'P', mode:'store', computes:1, copies:0, value:'590'},
+    ],
+  },
+  {
+    title: 'Stage 2 · two routes, one position',
+    nodes: [
+      {id:'R', x:180, y:30, r:17, label:'root'},
+      {id:'A', x:80, y:105, r:15, label:'A'},
+      {id:'B', x:280, y:105, r:15, label:'B'},
+      {id:'P', x:180, y:195, r:24, label:'P'},
+    ],
+    edges: [['R','A'],['R','B'],['A','P'],['B','P']],
+    steps: [
+      {say:'Route A reaches <b>P</b>. Look in the cache — empty.', cache:[], hl:'P', mode:'query', computes:0, copies:0},
+      {say:'Compute → <b>590</b>, then store it.', cache:[{k:'P', v:'590', kind:'exact'}], hl:'P', mode:'store', computes:1, copies:0, value:'590'},
+      {say:'Route B also ends at <b>P</b> (the same position). Look in the cache — <b>hit!</b>', cache:[{k:'P', v:'590', kind:'exact', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'590'},
+      {say:'A hit means no recomputation and no expansion. <b>An entire subtree is saved.</b>', cache:[{k:'P', v:'590', kind:'exact', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'590'},
+    ],
+  },
+  {
+    title: 'Stage 3 · when copying goes wrong',
+    nodes: [
+      {id:'R', x:180, y:30, r:17, label:'root'},
+      {id:'A', x:80, y:105, r:15, label:'A'},
+      {id:'B', x:280, y:105, r:15, label:'B'},
+      {id:'P', x:180, y:195, r:24, label:'P'},
+    ],
+    edges: [['R','A'],['R','B'],['A','P'],['B','P']],
+    steps: [
+      {say:'Route A reaches P, cache empty → compute. But this level only asks “better than 600?”, so it <b>prunes</b> as soon as it sees 800.', cache:[], hl:'P', mode:'compute', computes:1, copies:0, value:'≥800'},
+      {say:'So the cache records <b>“at least 800”</b>, not the truth. <span class="hint">(the truth is 900, hidden in the branch never expanded)</span>', cache:[{k:'P', v:'≥800', kind:'bound'}], hl:'P', mode:'store', computes:1, copies:0, value:'≥800'},
+      {say:'Route B reaches P again: a hit, copying <b>800</b> — but it is a bound, treated as exact.', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'800', wrong:true},
+      {say:'<b style="color:var(--red)">The conclusion is now wrong: it believes 800 where the truth is 900.</b> That is why the code stores only unpruned exact values.', cache:[{k:'P', v:'≥800', kind:'bound', hot:true}], hl:'P', mode:'hit', computes:1, copies:1, value:'800', wrong:true},
+    ],
+  },
+];
+
+const s5tree = document.getElementById('s5tree');
+const s5cache = document.getElementById('s5cache');
+const s5say = document.getElementById('s5say');
+const s5stat = document.getElementById('s5stat');
+const s5title = document.getElementById('stageTitle');
+let s5stage = 0, s5idx = 0;
+
+function drawS5(stage, step){
+  s5tree.innerHTML = '';
+  const pos = {};
+  for(const n of stage.nodes) pos[n.id] = n;
+
+  for(const [a,b] of stage.edges){
+    const na = pos[a], nb = pos[b];
+    const hot = step.hl === b && (step.mode === 'hit' || step.mode === 'store');
+    s5tree.appendChild(mk('line',{x1:na.x, y1:na.y+na.r, x2:nb.x, y2:nb.y-nb.r,
+      stroke: hot ? '#1f5c4d' : '#c9c1b2', 'stroke-width': hot ? 2.4 : 1.5}));
+  }
+
+  for(const n of stage.nodes){
+    const isHl = step.hl === n.id;
+    const color = !isHl ? '#d8d0c2'
+                : step.mode === 'query' ? '#c08a2e'
+                : step.mode === 'compute' ? '#8a6a1f'
+                : step.mode === 'store' ? '#1f5c4d'
+                : '#b3261e';
+    const g = mk('g',{});
+    g.appendChild(mk('circle',{cx:n.x, cy:n.y, r:n.r, fill:'#fff',
+      stroke: color, 'stroke-width': isHl ? 4 : 1.6}));
+    g.appendChild(mk('text',{x:n.x, y:n.y+1, 'text-anchor':'middle','dominant-baseline':'central',
+      'font-size':13}, n.label));
+    if(isHl && step.value){
+      g.appendChild(mk('text',{x:n.x, y:n.y+n.r+15,'text-anchor':'middle','font-size':11,
+        fill: step.wrong ? '#b3261e' : '#7a7166'}, step.value));
+    }
+    s5tree.appendChild(g);
+  }
+}
+
+function renderS5(){
+  const stage = S5[s5stage];
+  const step = stage.steps[s5idx];
+  s5title.textContent = stage.title;
+  drawS5(stage, step);
+
+  s5cache.innerHTML = step.cache.length
+    ? step.cache.map(e => {
+        const cls = e.kind === 'bound' ? 'color:#a8761f' : 'color:var(--green)';
+        const hot = e.hot ? 'background:#f6f1e6;' : '';
+        return `<div style="${hot}display:flex;justify-content:space-between;padding:4px 6px;
+                      border-bottom:1px dashed #eee7da;border-radius:4px">
+                  <span>${e.k}${e.kind === 'bound' ? ' (a bound)' : ''}</span>
+                  <b style="${cls}">${e.v}</b>
+                </div>`;
+      }).join('')
+    : '<div class="hint">(empty)</div>';
+
+  s5stat.textContent = `computed ${step.computes}　copied ${step.copies}`;
+  s5say.innerHTML = step.say;
+}
+
+document.querySelectorAll('#stageTabs button').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('#stageTabs button').forEach(b=>b.className='');
+    btn.className = 'primary';
+    s5stage = Number(btn.dataset.stage);
+    s5idx = 0;
+    renderS5();
+  };
+});
+document.getElementById('s5next').onclick = ()=>{
+  const stage = S5[s5stage];
+  if(s5idx < stage.steps.length-1){ s5idx++; renderS5(); }
+};
+document.getElementById('s5reset').onclick = ()=>{ s5idx = 0; renderS5(); };
+
+renderS5();
+
 </script>
 </body>
 </html>

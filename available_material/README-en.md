@@ -25,6 +25,7 @@ otes/ alike).
 - Section 2: a board on the left, the memo on the right. “First visit” scans all 572 windows (the counter moves) and writes an entry; the second visit scans nothing
 - **Section 3 (the point)**: a small board on the left and the search tree on the right. Step through it: after A the search prunes, three branches grey out (D among them) and 800 would be stored while the truth is 900. At a threshold of 950 all four branches expand
 - Section 4: our real numbers (depth 2 zero hits, depth 3 nine hits, pruning off 3447 hits and −25%)
+- **Section 5**: three stages from shallow to deep — compute and store, a hit from a second route, then a bound stored and misused as exact (tree left, cache right)
 
 ### `html/05-残局DP.html`
 

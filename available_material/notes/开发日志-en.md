@@ -10,6 +10,13 @@
 
 ---
 
+### Step 32 · Section 5 added: three stages from shallow to deep (tree left, cache right)
+
+- **Request**: a more intuitive and complete animation — tree on the left, cache on the right, shallow to deep — following the pacing used when teaching the evaluation (several scenarios, each one deeper).
+- **Three stages**: ① first visit → empty cache → compute → store; ② two routes A and B converge on the same P → the second one hits and an entire subtree is saved; ③ the first visit happened under a cutoff → what is stored is “≥800” → the second visit copies it as exact and the conclusion turns wrong.
+- **Presentation**: an SVG tree on the left (node colour encodes query / compute / store / hit), a cache panel on the right (exact versus bound in different colours), and counters “computed N / copied N”.
+- **Verify**: `node scripts/check_demos.mjs` passes 12 pages; every stage was stepped through by script in both languages.
+
 ### Step 31 · Section 2 rebuilt as board plus memo
 
 - **Feedback**: section 2 (the memo) was equally unreadable — only two buttons and microsecond figures, **no position and no visible memo**.
