@@ -10,6 +10,13 @@
 
 ---
 
+### Step 27 · First real game: the human lost to the AI
+
+- **Fact**: the user's first live game ended in a loss to their own program (depth 2 plus the exact endgame solver).
+- **Meaning**: stages 1–5 together already beat a human who knows the game — more convincing than any unit test.
+- **Why it is recorded**: the presentation needs one line saying "it beats humans", ideally with a screenshot.
+- **Next**: stage 6 (speed); the plan is recorded and awaits confirmation.
+
 ### Plan · Stage 6 (speed) · awaiting confirmation
 
 - **Goal**: see deeper in the same amount of time without giving up correctness.
