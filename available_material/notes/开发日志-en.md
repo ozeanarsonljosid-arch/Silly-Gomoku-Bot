@@ -17,6 +17,15 @@
 - **Similar ideas**: checksums for "are these two datasets identical", anti-entropy with Merkle trees for locating differences, build systems hashing an input tree into an action key.
 - **One trap**: XOR cancels duplicates (two identical pieces XOR to zero) and ignores order — it fits sets and multisets, not sequences.
 
+### Step 40 · Win-rate experiment (depth 2 versus depth 3)
+
+- **Method**: `scripts/match.py`. Ten fixed openings played with each colour = 20 games; A = fixed depth 2, B = one second of iterative deepening (reaching depth 3); both share the evaluation, candidate generation and endgame solver.
+- **Result**: A **12 wins**, B **8 wins**, 0 draws, 67.9 seconds in total, 19.3 plies per game.
+- **Key finding**: **black won 18 of 20** — the first-move advantage dominates. Splitting by colour: A as black 10-0, B as black 8-2; A as white 2 wins, B as white none. **In both colours depth 2 is no worse than depth 3.**
+- **Explanation**: with a weak evaluation, extra depth amplifies its errors — the classic "deep search plus weak evaluation yields negative value".
+- **Data**: `available_material/experiments/match_depth2_vs_1s.json`, analysis in the neighbouring README (both languages).
+- **Limits**: 20 games, 10 openings, no significance test; the honest claim is "no advantage under this setup".
+
 ### Step 39 · One second of thinking time for the AI
 
 - **Change**: `server.py` now calls `Searcher(time_limit_ms=1000)` instead of a fixed depth of 2.

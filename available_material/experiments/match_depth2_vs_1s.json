@@ -1,0 +1,151 @@
+{
+  "A": "固定深度 2",
+  "B": "1000 ms 迭代加深",
+  "games": 20,
+  "a_wins": 12,
+  "b_wins": 8,
+  "draws": 0,
+  "total_seconds": 67.9,
+  "detail": [
+    {
+      "opening": 1,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 15,
+      "seconds": 3.0
+    },
+    {
+      "opening": 1,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 21,
+      "seconds": 3.6
+    },
+    {
+      "opening": 2,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 11,
+      "seconds": 1.4
+    },
+    {
+      "opening": 2,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 21,
+      "seconds": 4.4
+    },
+    {
+      "opening": 3,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 15,
+      "seconds": 2.6
+    },
+    {
+      "opening": 3,
+      "a_color": "白",
+      "winner": "A",
+      "plies": 10,
+      "seconds": 1.6
+    },
+    {
+      "opening": 4,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 15,
+      "seconds": 2.6
+    },
+    {
+      "opening": 4,
+      "a_color": "白",
+      "winner": "A",
+      "plies": 10,
+      "seconds": 1.7
+    },
+    {
+      "opening": 5,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 11,
+      "seconds": 1.4
+    },
+    {
+      "opening": 5,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 21,
+      "seconds": 4.4
+    },
+    {
+      "opening": 6,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 11,
+      "seconds": 1.6
+    },
+    {
+      "opening": 6,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 21,
+      "seconds": 3.7
+    },
+    {
+      "opening": 7,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 11,
+      "seconds": 1.6
+    },
+    {
+      "opening": 7,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 21,
+      "seconds": 3.7
+    },
+    {
+      "opening": 8,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 29,
+      "seconds": 5.5
+    },
+    {
+      "opening": 8,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 23,
+      "seconds": 3.9
+    },
+    {
+      "opening": 9,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 11,
+      "seconds": 1.5
+    },
+    {
+      "opening": 9,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 19,
+      "seconds": 2.8
+    },
+    {
+      "opening": 10,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 63,
+      "seconds": 12.2
+    },
+    {
+      "opening": 10,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 27,
+      "seconds": 4.7
+    }
+  ]
+}
