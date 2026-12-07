@@ -90,11 +90,13 @@ function render() {
 const OFFLINE = "连不上后端：8000 那个窗口开了吗？";
 
 // 后端给的 status → 给人看的话
-const RESULTS = {
-  black_win: "黑棋赢（你赢了）",
-  white_win: "白棋赢（电脑赢了）",
-  draw: "和棋",
-};
+// 注意：谁赢要结合"我是哪一方"，不能写死
+function resultText(status) {
+  if (status === "draw") return "和棋";
+  const winner = status === "black_win" ? 1 : 2;
+  const side = winner === 1 ? "黑棋" : "白棋";
+  return winner === myColor ? `${side}赢（你赢了）` : `${side}赢（电脑赢了）`;
+}
 
 // 页面一打开，先问后端"现在棋盘什么样"——所以刷新不会丢子
 async function loadState() {
@@ -124,7 +126,7 @@ async function aiMove() {
   state = data.state;
   render();
   if (state.status !== "playing") {
-    statusEl.textContent = RESULTS[state.status];
+    statusEl.textContent = resultText(state.status);
     return;
   }
   const { row, col } = data.last_move;
@@ -155,7 +157,7 @@ async function sendMove(row, col) {
   state = data.state;
   render();
   if (state.status !== "playing") {
-    statusEl.textContent = RESULTS[state.status];
+    statusEl.textContent = resultText(state.status);
     return;
   }
   await aiMove();
@@ -201,7 +203,7 @@ async function startGame() {
   }
 
   if (state.status !== "playing") {
-    statusEl.textContent = RESULTS[state.status] || state.status;
+    statusEl.textContent = resultText(state.status);
     return;
   }
 
