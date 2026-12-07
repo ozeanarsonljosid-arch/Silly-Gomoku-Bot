@@ -140,3 +140,52 @@ def test_find_fatal_sees_a_winning_point():
         game.board[7][col] = BLACK
     win_now, _ = find_fatal(game.board, BLACK)
     assert (7, 4) in win_now and (7, 9) in win_now
+
+# ---------- "这一手能造出几个杀点" ----------
+
+def test_created_wins_open_four_is_two():
+    from gomoku_dp.game import BLACK
+    from gomoku_dp.search import created_wins
+
+    game = blank()
+    for col in (5, 6, 7):
+        game.board[7][col] = BLACK
+    # 下 (7,8)：连成 4，两端 (7,4)/(7,9) 都空 → 两个杀点（活四）
+    assert created_wins(game.board, 7, 8, BLACK) == 2
+
+
+def test_created_wins_closed_four_is_one():
+    from gomoku_dp.game import BLACK, WHITE
+    from gomoku_dp.search import created_wins
+
+    game = blank()
+    for col in (5, 6, 7):
+        game.board[7][col] = BLACK
+    game.board[7][9] = WHITE          # 右端被堵
+    assert created_wins(game.board, 7, 8, BLACK) == 1
+
+
+def test_created_wins_five_is_top():
+    from gomoku_dp.game import BLACK
+    from gomoku_dp.search import created_wins
+
+    game = blank()
+    for col in (5, 6, 7, 8):
+        game.board[7][col] = BLACK
+    assert created_wins(game.board, 7, 9, BLACK) == 2
+
+
+def test_engine_prefers_making_an_open_four():
+    """能造活四（两个杀点）时，一定优先于普通走法。"""
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (5, 6, 7):
+        game.board[7][col] = BLACK
+    for row, col in [(3, 3), (12, 12), (3, 12)]:
+        game.board[row][col] = WHITE
+    game.turn = BLACK
+
+    result = Searcher(depth=2).choose(game)
+    # 下 (7,4) 或 (7,8) 都会造出活四
+    assert (result["row"], result["col"]) in [(7, 4), (7, 8)]

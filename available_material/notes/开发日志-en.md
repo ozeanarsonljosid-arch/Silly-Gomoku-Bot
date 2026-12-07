@@ -12,6 +12,15 @@
 
 ## 2026-12-07 · Material library and teaching
 
+### Step 21 · Candidate ordering by counting killing points
+
+- **Problem**: ordering was "nearest the centre", so a corner blocking point could be cut by the quota; ordering by pattern names (open three, four-three, double three) falls into symbolism — the difference between four-three and double-three is *tempo*, which no static table can express.
+- **Fix**: new `created_wins(board,row,col,player)` — no pattern names, just "how many winning points does this move create": five → 2; four with both ends open → 2; four with one end → 1.
+- **Ordering key is now a triple**: `(killing points created, threat score, distance to the last move)`. The first two are more fundamental than pattern names; the third replaces "nearest the centre".
+- **Tests**: +4 (open four scores 2, rush four 1, five 2, engine prefers making an open four) — **64 passed**.
+- **Effect**: a 20-move position 113 nodes / 52 ms; the top candidates now show the killing-point tier.
+- **Still open**: `find_fatal` scans the whole board (0.36 ms per call); locality ("a fatal point is within 4 cells of the last move") would cut it to ~32 cells, a 7× win.
+
 ### Discussion · candidate = a·f(step) + b·g(numb) + c ? (raised by the user)
 
 - **Idea**: write the cap as the sum of a move-count term and a position-character term.

@@ -75,6 +75,34 @@ def _would_win(board: list[list[int]], row: int, col: int, player: int) -> bool:
     return False
 
 
+def created_wins(board: list[list[int]], row: int, col: int, player: int) -> int:
+    """假设 player 落在 (row, col)，这一手能造出几个"成五点"。
+
+    这是"排序"用的，比数棋型名更本质：
+        连成 5   → 直接赢，记 2（最高档）
+        连成 4   → 两头各空则 2 个（活四），一头空则 1 个（冲四）
+        连成 3 或更少 → 0 个（只是威胁，不是杀点）
+    """
+    total = 0
+    for drow, dcol in DIRECTIONS:
+        left = _run(board, row, col, -drow, -dcol, player)
+        right = _run(board, row, col, drow, dcol, player)
+        span = 1 + left + right
+
+        if span >= 5:
+            return 2
+        if span == 4:
+            ends = 0
+            lr, lc = row - (left + 1) * drow, col - (left + 1) * dcol
+            if 0 <= lr < SIZE and 0 <= lc < SIZE and board[lr][lc] == EMPTY:
+                ends += 1
+            rr, rc = row + (right + 1) * drow, col + (right + 1) * dcol
+            if 0 <= rr < SIZE and 0 <= rc < SIZE and board[rr][rc] == EMPTY:
+                ends += 1
+            total += ends
+    return min(total, 2)
+
+
 def find_fatal(board: list[list[int]], player: int) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """找出所有"致命点"，分两类返回：
 
@@ -101,7 +129,10 @@ def find_fatal(board: list[list[int]], player: int) -> tuple[list[tuple[int, int
 
 
 def candidates(
-    board: list[list[int]], player: int, limit: int | None = None
+    board: list[list[int]],
+    player: int,
+    limit: int | None = None,
+    last_move: tuple[int, int] | None = None,
 ) -> list[tuple[int, int]]:
     """候选走法：已有棋子附近的空点，按"离中心近"排序。
 
@@ -136,12 +167,17 @@ def candidates(
 
     fatal = set(must_block)
     rest = [rc for rc in near if rc not in fatal]
-    rest.sort(
-        key=lambda rc: (
-            -move_priority(board, rc[0], rc[1], player),
-            abs(rc[0] - center) + abs(rc[1] - center),
+
+    def ordering(rc: tuple[int, int]) -> tuple[int, int, int]:
+        row, col = rc
+        anchor = last_move if last_move else (center, center)
+        return (
+            -created_wins(board, row, col, player),   # 第一优先：能造出几个杀点
+            -move_priority(board, row, col, player),  # 第二：威胁分
+            abs(row - anchor[0]) + abs(col - anchor[1]),  # 第三：离最后一手近
         )
-    )
+
+    rest.sort(key=ordering)
 
     # ② 必须堵的排最前，剩下的用配额填满
     room = max(0, limit - len(must_block))
@@ -193,7 +229,10 @@ class Searcher:
         best_score = -INF
         best_move = None
 
-        for row, col in candidates(game.board, game.turn, candidate_limit(game.board)):
+        last_move = game.history[-1][:2] if game.history else None
+        for row, col in candidates(
+            game.board, game.turn, candidate_limit(game.board), last_move
+        ):
             game.play(row, col)                                  # 试着走
             score, _ = self._negamax(game, depth - 1, -beta, -alpha)
             game.undo()                                          # 收回来
