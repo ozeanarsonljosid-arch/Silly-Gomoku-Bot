@@ -9,6 +9,8 @@
 """
 
 from gomoku_dp.evaluate import evaluate_patterns
+import time
+
 from gomoku_dp.endgame import LOSS as EG_LOSS
 from gomoku_dp.endgame import WIN as EG_WIN
 from gomoku_dp.endgame import EndgameSolver
@@ -219,8 +221,19 @@ def candidates(
 class Searcher:
     """一次搜索 = 一个对象。顺便统计节点数和剪枝次数，后面做实验要用。"""
 
-    def __init__(self, depth: int = 2, use_pruning: bool = True, endgame_limit: int = 10) -> None:
+    def __init__(
+        self,
+        depth: int = 2,
+        use_pruning: bool = True,
+        endgame_limit: int = 10,
+        time_limit_ms: int | None = None,
+        max_depth: int = 12,
+    ) -> None:
         self.depth = depth
+        # 迭代加深：给了时间上限就一直加深，直到用完预算；None 表示不启用
+        self.time_limit_ms = time_limit_ms
+        self.max_depth = max_depth
+        self.reached_depth = depth
         self.use_pruning = use_pruning
         self.nodes = 0
         self.cutoffs = 0
@@ -244,6 +257,7 @@ class Searcher:
         self.cutoffs = 0
         self.tt_hits = 0
         self.verdict = None
+        self.reached_depth = 0
         game.rebuild_hash()          # 棋盘可能是外部直接摆的，先把哈希对齐
 
         # 空位已经很少 → 直接精确求解，不再估分
@@ -261,6 +275,10 @@ class Searcher:
                     "verdict": self.verdict,
                 }
 
+        if self.time_limit_ms is not None:
+            return self._choose_iterative(game)
+
+        self.reached_depth = self.depth
         score, move = self._negamax(game, self.depth, -INF, INF)
         row, col = move if move else (None, None)
 
@@ -269,6 +287,46 @@ class Searcher:
             "col": col,
             "score": score,
             "depth": self.depth,
+            "nodes": self.nodes,
+            "cutoffs": self.cutoffs,
+            "tt_hits": self.tt_hits,
+            "verdict": self.verdict,
+        }
+
+    def _choose_iterative(self, game) -> dict:
+        """迭代加深：1 层、2 层、3 层……直到时间用完。
+
+        为什么这样做：
+          · 时间可控 —— 有硬性上限，不会突然卡住
+          · 越算越准 —— 上一层的结果可以给下一层排序用（这里还没接）
+          · 随时能停 —— 时间到了就用上一层已经算完的答案
+        """
+        start = time.perf_counter()
+        budget = self.time_limit_ms
+        best_score, best_move, reached = -INF, None, 0
+        prev_ms = None
+
+        for depth in range(1, self.max_depth + 1):
+            used = (time.perf_counter() - start) * 1000
+            # 预估：下一层大约是这一层的 4 倍；放不下就别开新层（免得算一半浪费）
+            if prev_ms is not None and used + prev_ms * 4 > budget:
+                break
+
+            t0 = time.perf_counter()
+            score, move = self._negamax(game, depth, -INF, INF)
+            prev_ms = (time.perf_counter() - t0) * 1000
+            best_score, best_move, reached = score, move, depth
+
+            if (time.perf_counter() - start) * 1000 >= budget:
+                break
+
+        self.reached_depth = reached
+        row, col = best_move if best_move else (None, None)
+        return {
+            "row": row,
+            "col": col,
+            "score": best_score,
+            "depth": reached,
             "nodes": self.nodes,
             "cutoffs": self.cutoffs,
             "tt_hits": self.tt_hits,

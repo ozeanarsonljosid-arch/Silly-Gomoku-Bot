@@ -17,6 +17,14 @@
 - **Similar ideas**: checksums for "are these two datasets identical", anti-entropy with Merkle trees for locating differences, build systems hashing an input tree into an action key.
 - **One trap**: XOR cancels duplicates (two identical pieces XOR to zero) and ignores order — it fits sets and multisets, not sequences.
 
+### Step 38 · Iterative deepening with a time budget (stage 6, item 2)
+
+- **Built**: `Searcher(time_limit_ms=200)`. It deepens one ply at a time, timing each layer; before starting a new layer it predicts (previous layer x 4) and stops when that will not fit, keeping the last completed answer. Without a budget the old fixed-depth behaviour is unchanged.
+- **Measured (20-move position)**: fixed depth 2 takes 53 ms; a 200 ms budget gives 62 ms at depth 2; 400 ms gives **489 ms at depth 3**; 800 ms still 482 ms at depth 3 (depth 4 would need ~4 s, so the predictor blocks it).
+- **Cost**: the extra shallow pass makes a 200 ms search ~9 ms slower than a fixed depth-2 search.
+- **Known flaw**: the factor of 4 is optimistic — a 400 ms budget actually spent 489 ms, a **22% overshoot**. A hard guarantee needs a deadline check inside the search.
+- **Tests**: +3 (budget under 300 ms, more time reaches deeper, no budget keeps the fixed depth) — **77 passing**.
+
 ### Step 37 · Page 07 section 1 becomes a tree (and a UI rule is recorded)
 
 - **Request**: never use bar charts for game/search content again — draw a tree whenever it can be a tree.

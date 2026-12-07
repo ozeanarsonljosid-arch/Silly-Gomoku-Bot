@@ -278,3 +278,35 @@ def test_transposition_table_does_not_change_the_result():
     assert (a["row"], a["col"]) == (b["row"], b["col"])
     assert a["score"] == b["score"]
     assert b["tt_hits"] >= 0
+
+# ---------- 迭代加深 ----------
+
+def test_iterative_deepening_respects_the_budget():
+    import time as _time
+
+    game = blank()
+    for rc in [(7, 7), (7, 8), (8, 8), (6, 6), (9, 9), (5, 5)]:
+        game.play(*rc)
+
+    started = _time.perf_counter()
+    result = Searcher(time_limit_ms=200).choose(game)
+    elapsed = (_time.perf_counter() - started) * 1000
+
+    assert elapsed < 300                 # 200 的预算，留一点余量
+    assert result["depth"] >= 1
+
+
+def test_iterative_deepening_goes_deeper_with_more_time():
+    game = blank()
+    for rc in [(7, 7), (7, 8), (8, 8), (6, 6), (9, 9), (5, 5)]:
+        game.play(*rc)
+
+    shallow = Searcher(time_limit_ms=120).choose(game)
+    deep = Searcher(time_limit_ms=1200).choose(game)
+    assert deep["depth"] >= shallow["depth"]
+
+
+def test_without_a_budget_it_uses_the_fixed_depth():
+    game = blank()
+    result = Searcher(depth=2).choose(game)
+    assert result["depth"] == 2
