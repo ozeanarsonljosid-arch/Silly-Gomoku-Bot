@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>01 · 强化学习到底是什么</title>
+<title>01 · 强化学习：定义、回报与 Q 更新</title>
 <style>
   :root{
     --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
@@ -11,22 +11,23 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);
-       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
-  header{padding:26px 30px 4px;max-width:880px}
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.78}
+  header{padding:26px 30px 4px;max-width:900px}
   h1{margin:0;font-size:22px}
   header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
-  .wrap{max-width:880px;margin:0 auto;padding:10px 30px 44px}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
   .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
   h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  h3{margin:16px 0 6px;font-size:13.5px}
   p{margin:8px 0}
   table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
   th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left;vertical-align:top}
   th{color:var(--muted);font-weight:600}
   code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .f{font-family:ui-monospace,Consolas,monospace;background:#2b2b2b;color:#ffe9b8;
+     padding:12px 16px;border-radius:8px;font-size:14px;margin:10px 0;text-align:center;line-height:1.9}
+  .f small{color:#9aa;font-size:11.5px;display:block;margin-top:6px}
   .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
-  .key b{color:var(--core)}
-  .formula{font-family:ui-monospace,Consolas,monospace;background:#2b2b2b;color:#ffe9b8;
-           padding:12px 16px;border-radius:8px;font-size:14px;margin:10px 0;text-align:center}
   .quiz{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
   .quiz h3{margin:0 0 8px;font-size:13.5px;color:var(--gold)}
   .opt{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;
@@ -37,105 +38,162 @@
   .opt.wrong{background:#fbeceb;border-color:var(--red);color:var(--red)}
   .feedback{font-size:12.5px;margin-top:6px;min-height:20px}
   input[type=text]{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);
-                   border-radius:8px;width:140px}
+                   border-radius:8px;width:170px}
   .btn{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);
        background:#fff;cursor:pointer}
   .btn.primary{background:var(--core);color:#fff;border-color:var(--core)}
   .nav{display:flex;justify-content:space-between;font-size:13px;margin-top:18px}
   a{color:var(--core)}
+  .lead{color:#6b6255;font-size:13.5px}
 </style>
 </head>
 <body>
 <header>
-  <h1>01 · 强化学习到底是什么</h1>
-  <p>读完约 6 分钟，含 3 道小测。答对再往下走。</p>
+  <h1>01 · 强化学习：定义、回报与 Q 更新</h1>
+  <p>读完约 12 分钟。前一段是直觉，后面是定义与推导；四道小测。</p>
 </header>
 
 <div class="wrap">
 
   <div class="card">
-    <div class="key">
-      <b>一句话：</b>强化学习 = 在没有标准答案的情况下，靠"试 + 看结果"把策略调好。<br/>
-      <span style="color:#7a7166">神经网络只是策略的一种<em>记法</em>，不是必需品。</span>
+    <div class="lead">
+      <b>直觉（只用一段）：</b>没有标准答案时，智能体只能靠"试"和"结果"来修正对局面的判断。
+      下面把这句话写成可计算的东西。
     </div>
   </div>
 
   <div class="card">
-    <h2>① 先看一个例子（不用任何代码）</h2>
-    <p>3×3 的棋盘，规则简化成"三连就赢"。</p>
+    <h2>① 形式化：一个五元组</h2>
+    <p>强化学习的问题写成 Markov 决策过程（MDP）：</p>
+    <div class="f">M = ⟨ S, A, P, R, γ ⟩
+      <small>S 状态集　A 动作集　P(s′|s,a) 转移概率　R 奖励　γ∈[0,1) 折扣因子</small>
+    </div>
     <table>
-      <tr><td>回合 1</td><td>黑棋试了一个位置 → 走完发现白棋有机会三连</td></tr>
-      <tr><td>回合 2</td><td>黑棋换个位置 → 这局最后赢了</td></tr>
+      <tr><th>符号</th><th>五子棋里是什么</th></tr>
+      <tr><td>S</td><td>所有可能的棋盘局面（含轮到谁）</td></tr>
+      <tr><td>A</td><td>225 个落点（空位子集）</td></tr>
+      <tr><td>P</td><td>确定性：落下就变，概率 1</td></tr>
+      <tr><td>R</td><td>终局才给：赢 +1，输 −1，和 0（其余步 0）</td></tr>
+      <tr><td>γ</td><td>越接近 1，越在乎"远期的赢"</td></tr>
     </table>
-    <p>黑棋要记下来的<b>不是</b>"这步对不对"（没人告诉它），而是：</p>
-    <div class="key">"<b>在这个局面下走这步，最后赢的概率有多高。</b>"</div>
-    <p>把每局的结果（赢 <code>+1</code> / 输 <code>−1</code>）回填到走过的每一步上——<b>这就是学习的全部</b>。</p>
+    <p class="lead">注意：<b>五子棋的奖励是稀疏的</b>——几十步里只有最后一步非零。这一点决定了很多设计（见 ④）。</p>
   </div>
 
   <div class="card">
-    <h2>② 三个词，对应三个东西</h2>
-    <table>
-      <tr><th>词</th><th>白话</th><th>在五子棋里</th></tr>
-      <tr><td><b>状态</b> state</td><td>现在棋盘长什么样</td><td>15×15 的棋盘</td></tr>
-      <tr><td><b>动作</b> action</td><td>我能做什么</td><td>落在哪个空点</td></tr>
-      <tr><td><b>奖励</b> reward</td><td>做完之后得分</td><td>赢 +1，输 −1</td></tr>
-    </table>
-    <p>学习 = 维护一张"状态 + 动作 → 分数"的表，每局结束后更新它。</p>
-    <div class="formula">Q ← Q + α × ( 奖励 − Q )</div>
-    <p style="font-size:12.5px;color:#7a7166">
-      α 是学习率（一步走多快）；Q 就是"这个局面走这步，我估计能拿几分"。
+    <h2>② 目标：最大化回报，不是最大化下一步奖励</h2>
+    <div class="f">G<sub>t</sub> = r<sub>t+1</sub> + γ r<sub>t+2</sub> + γ² r<sub>t+3</sub> + ⋯
+      <small>从第 t 步起的折扣累计奖励</small>
+    </div>
+    <p>γ = 0.9、连续 3 步各得 1：<code>G = 1 + 0.9 + 0.81 = 2.71</code>。</p>
+    <p class="lead">γ 的作用：让"早赢"比"晚赢"更值钱，也让无穷和收敛。</p>
+  </div>
+
+  <div class="card">
+    <h2>③ Q 函数：对"某个局面下走某步"的估值</h2>
+    <div class="f">Q(s, a) = E[ G<sub>t</sub> | S<sub>t</sub> = s, A<sub>t</sub> = a ]
+      <small>期望，因为对手会动、后面还有随机性</small>
+    </div>
+    <p>最优 Q 满足 Bellman 最优方程：</p>
+    <div class="f">Q*(s, a) = E[ r + γ · max<sub>a′</sub> Q*(s′, a′) ]
+      <small>“这步的长期价值 = 眼前奖励 + 折扣后的下一步最好价值”</small>
+    </div>
+    <div class="key">
+      <b>这是全部 RL 的骨架：</b>Q 值之间互相定义。知道所有 Q*，策略就是每步取 argmax。
+      <b>学习 = 用数据把这个自洽关系逼近。</b>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>④ 两种把数据变成 Q 的方法</h2>
+
+    <h3>方法 A：Monte Carlo（整局结束后回填）</h3>
+    <div class="f">Q(s,a) ← Q(s,a) + α [ G<sub>t</sub> − Q(s,a) ]
+      <small>G 是这一局真实走完的回报</small>
+    </div>
+    <p>我们课堂里 <a href="02-q学习动画.html">02 页</a> 演示的就是这种：一局下完，赢家 +1、输家 −1，回头把走过的每步朝结果挪一半。</p>
+
+    <h3>方法 B：Temporal Difference（每走一步就估）</h3>
+    <div class="f">Q(s,a) ← Q(s,a) + α [ r + γ · max<sub>a′</sub> Q(s′,a′) − Q(s,a) ]
+      <small>方括号里叫 TD 误差，用“下一步的估计”代替“整局的真实回报”</small>
+    </div>
+    <p><b>差别：</b>MC 要等一局结束、方差大；TD 每步都能学、方差小但有偏差。五子棋奖励稀疏，TD 更常用。</p>
+
+    <h3>手算一个 TD 更新</h3>
+    <p>设 γ = 0.9、α = 0.5，当前 <code>Q(s,a) = 0.2</code>，走完这步拿到 <code>r = 0</code>，
+       下一局面里最好的 <code>Q(s′,a′) = 0.5</code>。</p>
+    <div class="f">目标 = r + γ·max Q(s′,a′) = 0 + 0.9 × 0.5 = 0.45
+误差 = 0.45 − 0.2 = 0.25
+Q ← 0.2 + 0.5 × 0.25 = <b>0.325</b></div>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 探索：为什么不能一直走"当前最好"</h2>
+    <p>用 ε-greedy：</p>
+    <div class="f">以概率 ε 随机选一个动作；以概率 1−ε 选 argmax<sub>a</sub> Q(s,a)
+      <small>我们 02 页里 ε = 0.2</small>
+    </div>
+    <p class="lead">
+      不探索会怎样：Q 全是 0 时随便选了一步赢了，之后永远只走那一步——<b>从没试过的动作永远保持 0</b>，也就永远不知道它好不好。
     </p>
   </div>
 
   <div class="card">
-    <h2>③ 这张表用什么记？这才是关键</h2>
+    <h2>⑥ 状态数：为什么表格法会死</h2>
     <table>
-      <tr><th>记法</th><th>适合</th><th>我们的项目</th></tr>
-      <tr><td><b>表格</b>（真的一张表）</td><td>状态很少（3×3 只有 19683 种）</td><td>M4</td></tr>
-      <tr><td><b>一组权重</b>（线性）</td><td>有现成特征（我们有 572 个窗口）</td><td>M5</td></tr>
-      <tr><td><b>神经网络</b></td><td>状态多到记不下（15×15）</td><td>M6（可选）</td></tr>
+      <tr><th>棋盘</th><th>状态数</th><th>表格法</th></tr>
+      <tr><td>3×3</td><td>3<sup>9</sup> = <b>19 683</b></td><td>✅ 存得下</td></tr>
+      <tr><td>9×9</td><td>3<sup>81</sup> ≈ 4.4 × 10<sup>38</sup></td><td>❌</td></tr>
+      <tr><td>15×15</td><td>3<sup>225</sup> ≈ 10<sup>107</sup></td><td>❌ 宇宙原子数约 10<sup>80</sup></td></tr>
     </table>
-    <p>三种都在做同一件事——<b>记分数</b>。区别只是"本子有多大"。</p>
+    <p><b>结论：</b>表格法只适合玩具规模。规模一大，必须换成"参数化表示"（线性权重或网络），
+       让没见过的局面也能借相似局面的经验——这叫泛化。</p>
   </div>
 
   <div class="card">
-    <h2>④ 小测（答对再往下）</h2>
+    <h2>⑦ 小测</h2>
 
     <div class="quiz" id="q1">
-      <h3>第 1 题 · 强化学习靠什么学习？</h3>
-      <button class="opt" data-ok="0">① 有人告诉它每一步的正确答案</button>
-      <button class="opt" data-ok="1">② 看整局的结果（赢/输），再回头调整走过的每一步</button>
-      <button class="opt" data-ok="0">③ 抄人类高手的棋谱</button>
+      <h3>1 · TD 目标怎么算？γ=0.9，r=0，下一步最优 Q=0.5，目标值是多少？</h3>
+      <button class="opt" data-ok="0">① 0.5</button>
+      <button class="opt" data-ok="1">② 0.45</button>
+      <button class="opt" data-ok="0">③ 0.9</button>
       <div class="feedback"></div>
     </div>
 
     <div class="quiz" id="q2">
-      <h3>第 2 题 · 下列哪种情况才真的需要神经网络？</h3>
-      <button class="opt" data-ok="0">① 让 3×3 的 bot 学会下棋</button>
-      <button class="opt" data-ok="1">② 在 15×15 上下得像高手</button>
-      <button class="opt" data-ok="0">③ 把估值的权重调出来</button>
+      <h3>2 · MC 和 TD 的核心区别是什么？</h3>
+      <button class="opt" data-ok="0">① TD 不需要奖励</button>
+      <button class="opt" data-ok="0">② MC 不用 Q 值</button>
+      <button class="opt" data-ok="1">③ MC 用整局真实回报，TD 用下一步的估计</button>
       <div class="feedback"></div>
     </div>
 
     <div class="quiz" id="q3">
-      <h3>第 3 题 · 填一个数：3×3 棋盘共有多少种局面？</h3>
-      <p style="font-size:12.5px;color:#7a7166;margin:4px 0 8px">
-        每格三种可能（空 / 黑 / 白），共 9 格 → 3 的 9 次方。
-      </p>
-      <input type="text" id="ans3" placeholder="填数字" />
-      <button class="btn primary" id="check3">检查</button>
-      <div class="feedback" id="fb3"></div>
+      <h3>3 · 为什么必须保留 ε 探索？</h3>
+      <button class="opt" data-ok="1">① 没试过的动作 Q 一直是 0，永远排不到第一</button>
+      <button class="opt" data-ok="0">② 为了让程序跑得慢一点</button>
+      <button class="opt" data-ok="0">③ 因为 γ 必须小于 1</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q4">
+      <h3>4 · 填空题：15×15 棋盘的状态数量级是 10 的几次方？</h3>
+      <p class="lead" style="margin:4px 0 8px">提示：3<sup>225</sup>，用 log₁₀3 ≈ 0.477</p>
+      <input type="text" id="ans4" placeholder="填整数，例如 107" />
+      <button class="btn primary" id="check4">检查</button>
+      <div class="feedback" id="fb4"></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>⑤ 判据</h2>
-    <p>能用自己的话说出这三句，这一课就算过了：</p>
-    <ol style="margin:6px 0 0;padding-left:22px">
-      <li>RL 学的是"局面下走哪步更好"，靠奖励回填。</li>
-      <li>记分数有三种本子：表格、权重、网络。</li>
-      <li>本子多大，取决于局面有多少种。</li>
-    </ol>
+    <h2>⑧ 和 v2 的对应</h2>
+    <table>
+      <tr><th>本课内容</th><th>用在 v2 哪一步</th></tr>
+      <tr><td>MC 回填（④-A）</td><td>02 页演示；M4 的起点</td></tr>
+      <tr><td>TD 更新（④-B）</td><td>M4 进阶：不用等整局</td></tr>
+      <tr><td>状态爆炸（⑥）</td><td>M5 用线性权重、M6 才上网络的理由</td></tr>
+      <tr><td>ε 探索（⑤）</td><td>解决"同一个开局总是同一盘棋"</td></tr>
+    </table>
   </div>
 
   <div class="nav">
@@ -153,21 +211,27 @@ document.querySelectorAll(".opt").forEach(function (btn) {
     var ok = btn.getAttribute("data-ok") === "1";
     btn.classList.add(ok ? "right" : "wrong");
     box.style.color = ok ? "#1f5c4d" : "#b3261e";
-    box.textContent = ok
-      ? "对。" + (quiz.id === "q1" ? " 它只有结果，没有标准答案。" : " 15×15 的状态多到记不下，才需要网络来「泛化」。")
-      : "再想想：这题考的是「要不要标准答案」和「本子够不够大」。";
+    if (ok) {
+      box.textContent = "对。" + (
+        quiz.id === "q1" ? " 目标就是 r + γ·maxQ = 0 + 0.9×0.5 = 0.45。" :
+        quiz.id === "q2" ? " 一个等真实结果，一个用自举（bootstrap）估计。" :
+        " 没试过的动作 Q 保持 0，贪心策略永远不会选它，探索才可能发现它更好。"
+      );
+    } else {
+      box.textContent = "再想想：先分清「真实回报」和「下一步估计」这两样东西。";
+    }
   });
 });
 
-document.getElementById("check3").addEventListener("click", function () {
-  var v = document.getElementById("ans3").value.replace(/[^0-9]/g, "");
-  var fb = document.getElementById("fb3");
-  if (v === "19683") {
+document.getElementById("check4").addEventListener("click", function () {
+  var v = document.getElementById("ans4").value.replace(/[^0-9]/g, "");
+  var fb = document.getElementById("fb4");
+  if (v === "107") {
     fb.style.color = "#1f5c4d";
-    fb.textContent = "对，19683 种。所以 3×3 能整张表存下来；15×15 是 3 的 225 次方，不可能。";
+    fb.textContent = "对。225 × log₁₀3 ≈ 225 × 0.477 ≈ 107.3，所以约 10¹⁰⁷ 种。";
   } else {
     fb.style.color = "#b3261e";
-    fb.textContent = "不对。3 的 9 次方 = 19683（3^9 = 3×3×3×3×3×3×3×3×3）。";
+    fb.textContent = "不对。225 × 0.477 ≈ 107.3 → 数量级是 10 的 107 次方。";
   }
 });
 </script>
