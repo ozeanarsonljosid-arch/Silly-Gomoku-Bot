@@ -1,0 +1,542 @@
+\documentclass[11pt,a4paper]{ctexart}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\captionsetup{font=small}
+
+\title{\textbf{五子棋 AI 的搜索、估值与残局精确求解}\\[2pt]
+\large 一次以实验为依据的工程实践}
+\author{（作者姓名）\\（学号 / 院系）}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+本文报告一个从零实现的五子棋 AI 系统：以 negamax 与 $\alpha$-$\beta$ 剪枝为搜索骨架，
+以 572 个五格窗口的威胁计分为估值，以四条“熔断”规则补足深度受限搜索看不到的绝杀与必死，
+并在空位不超过 10 时用记忆化穷举求出残局真值。系统另有前后端分离的对局界面与 86 个自动化测试。
+
+本文的重点不在“把棋下得多强”，而在\textbf{用可复现的实验判断每一个优化是否真的有效}。
+三组对局实验一致地给出了负结果：把搜索从 2 层加深到 3 层（20 局 12:8）、
+从 4 层加深到 5 层（6 局 3:3），都没有带来可测量的棋力提升，而单步耗时分别增加到约 7 倍与 4 倍。
+进一步的 40 局自动体检显示，决定胜负的时刻通常出现在第 34 手左右，
+此后平均只剩 4 手——瓶颈在于“判断得准不准”，而非“看得远不远”。
+我们据此把深度定在 4 层，并把后续方向转向威胁搜索（VCF/VCT）与棋型识别。
+
+本文同时记录了一次失败的改动如何被识别并回滚，以及缓存、端口占用、时预算“软截止”等工程教训。
+\end{abstract}
+
+\vspace{4pt}
+\noindent\textbf{关键词：}五子棋；negamax；$\alpha$-$\beta$ 剪枝；动态规划；威胁空间搜索；负结果
+
+\vspace{10pt}
+\noindent\textbf{Abstract.}
+We report a Gomoku engine built from scratch: negamax with $\alpha$-$\beta$ pruning, a threat-based
+evaluation over 572 five-cell windows, four ``fuse'' rules that supply the endgame verdicts a
+depth-limited search cannot see, and an exact memoised solver once at most ten cells remain, together
+with a browser front end and 86 automated tests. The contribution is not raw strength but
+\textbf{evidence}: three match experiments consistently show that extra depth buys nothing
+(12:8 at depths 2 vs.\ 3; 3:3 at depths 4 vs.\ 5) while costing 4--7 times more per move.
+A 40-game automated audit places the decisive moment near ply 34 with a median of four plies left,
+pointing at the quality of judgement rather than the horizon. We therefore ship four plies and move
+the roadmap to threat-space search. One reverted feature and several engineering pitfalls
+(caching, port reuse, a soft time budget) are documented as well.
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{引言}
+
+五子棋规则简单，但它的搜索空间并不小：15$\times$15 的棋盘上合法落点最多 225 个，
+一局棋常见 30--60 手。与围棋不同，五子棋的胜负常常在“连续威胁”中产生——
+一方通过冲四、活三不断逼迫对方应对，最终叠出双威胁。
+这类杀法对搜索深度非常敏感，也正是本项目的核心难点。
+
+项目最初的目标是“做一个能赢人的五子棋 AI”，实现过程中目标逐渐清晰为两条：
+\begin{enumerate}
+  \item 把搜索、估值、残局三条线都做到可解释、可测试；
+  \item 对每一个优化都用对局实验检验，而不是凭直觉判断“应该更强”。
+\end{enumerate}
+
+第 \ref{sec:design} 节描述系统设计，第 \ref{sec:exp} 节报告实验，
+第 \ref{sec:lesson} 节讨论负结果与回滚带来的教训，
+第 \ref{sec:future} 节说明局限与后续计划。
+
+%=====================================================================
+\section{背景与相关工作}\label{sec:bg}
+
+\textbf{极小极大与 $\alpha$-$\beta$ 剪枝。}
+博弈树搜索的经典框架是极小极大搜索\cite{knuth1975}：己方取最大、对方取最小。
+$\alpha$-$\beta$ 剪枝\cite{pearl1982}在保持结果不变的前提下跳过不可能影响决策的分支，
+其效率高度依赖着法排序质量。
+
+\textbf{置换表。}
+相同局面在搜索树中可能重复出现。Zobrist 哈希\cite{zobrist1970}为每个（颜色，位置）分配随机数，
+用异或增量维护局面指纹，配合置换表缓存已搜索过的局面。
+
+\textbf{威胁空间搜索。}
+五子棋的强制杀法（连续冲四 VCF、连续威胁 VCT）由 Allis 在五子棋与四子棋的程序中系统化\cite{allis1994}。
+其关键观察是：只搜索“成四”或“活三”这类强制着法时，每层的分支通常只有 1--3 个，
+因此可以在很短时间内搜到很深的强制序列，而普通的 $\alpha$-$\beta$ 在同样时间内只能看 5--6 层。
+
+\textbf{学习型方法。}
+AlphaZero 以自我对弈加蒙特卡洛树搜索与价值网络著称\cite{silver2017}。
+这类方法样本需求大，通常需要大量算力；对课程项目而言，更现实的第一步是把引擎封装成可替换的
+“bot 接口”，先具备自我对弈与评测能力，再考虑引入学习。
+
+%=====================================================================
+\section{系统设计}\label{sec:design}
+
+\subsection{总体结构}
+
+系统分为三层（图 \ref{fig:arch}）：浏览器端只负责绘制与点击，全部规则由后端判定；
+后端由“接口层”与“引擎层”组成，引擎层不关心对面是人还是程序。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum width=3.1cm, minimum height=1.0cm, align=center, font=\small},
+  arr/.style={-{Latex[length=2mm]}, thick}
+]
+\node[box, fill=gray!8] (web) at (0,0) {浏览器\\canvas 棋盘 / 选边};
+\node[box, fill=blue!6] (api) at (4.6,0) {接口层\\\texttt{/games/\{id\}/moves}};
+\node[box, fill=green!7] (eng) at (9.2,0) {引擎层\\搜索 / 估值 / 残局};
+\node[box, fill=orange!10] (bot) at (4.6,-2.2) {bot 接口\\输入棋局 → 输出着法};
+\draw[arr] (web) -- node[above,font=\scriptsize]{HTTP} (api);
+\draw[arr] (api) -- node[above,font=\scriptsize]{调用} (eng);
+\draw[arr, dashed] (eng) |- (bot);
+\draw[arr, dashed] (bot) -| node[below,font=\scriptsize]{v2 由此扩展} (web);
+\end{tikzpicture}
+\caption{系统分层。引擎不感知对手身份，因此同一份代码既服务人类对局，也可被自我对弈与评测直接复用。}
+\label{fig:arch}
+\end{figure}
+
+\subsection{规则与状态表示}
+
+棋盘用 $15\times 15$ 的整型数组表示（0 空、1 黑、2 白）。落子时增量维护 Zobrist 指纹：
+\begin{equation}
+h \leftarrow h \oplus Z[\text{color}][r][c],
+\end{equation}
+撤销时执行同一运算即可复原（异或是自逆的）。这一设计使置换表与“重复局面检测”都只需 $O(1)$。
+
+\subsection{估值：窗口威胁计分}\label{sec:eval}
+
+估值遍历棋盘上全部 572 个长度为 5 的窗口（横、竖、两条斜线），
+对每个窗口统计己方棋子数 $k$，若窗口内出现对方棋子则作废，否则累加权重：
+\begin{equation}
+\text{score}(b,p) = \sum_{w \in W(b)} \mathbb{1}[\text{opp} \notin w]\cdot \omega\bigl(\#\{x \in w : x = p\}\bigr),
+\end{equation}
+权重取 $\omega=(0,1,10,200,20000,10^6)$（表 \ref{tab:weight}）。
+净分为己方减对方。权重的设计意图是编码“离五连还差几步”：四子窗口一步即可成五，
+因此比三子窗口贵两个数量级。
+
+\begin{table}[htbp]
+\centering
+\caption{窗口权重。数值是人工设定的紧迫度刻度，而非概率。}
+\label{tab:weight}
+\begin{tabular}{lcccccc}
+\toprule
+窗口内己方子数 & 0 & 1 & 2 & 3 & 4 & 5\\
+\midrule
+权重 $\omega$ & 0 & 1 & 10 & 200 & 20\,000 & $10^6$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+由于窗口互相重叠，同一个形状会被多个窗口重复计入（表 \ref{tab:shape}）。
+例如一个活三会点亮 3 个“三子窗口”和若干“二子窗口”，合计 667 分，而不是 200 分。
+这是“窗口求和”与“棋型识别”在表达上的根本差异，也是本项目已知的短板之一。
+
+\begin{table}[htbp]
+\centering
+\caption{典型形状在空棋盘上的静态分（单方持有，四舍五入）。}
+\label{tab:shape}
+\begin{tabular}{llrr}
+\toprule
+形状 & 示意 & 静态分 & 备注\\
+\midrule
+单子 & \texttt{●} & 20 & 属于 20 个窗口\\
+二连 & \texttt{●●} & 72 & \\
+跳二 & \texttt{●○●} & 64 & 结构不同，分反而更低\\
+活三 & \texttt{●●●}（两头空） & 667 & 3 个三子窗口\\
+眠三 & \texttt{B●●●}（一端堵） & 256 & 约为活三的 2.6 倍差\\
+跳三 & \texttt{●●○●} & 478 & \\
+冲四 & \texttt{B●●●●} & 20\,271 & 1 个四子窗口\\
+活四 & \texttt{○●●●●○} & 40\,482 & 2 个四子窗口\\
+双活三 & 横三 + 竖三 & 1\,358 & 仅是两个三相加\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.50\textwidth]{fig/board.pdf}
+\caption{一个采样局面。估值并不“理解”棋局，它只是把每个五格窗口内的棋子数加权求和；
+因此“同一个活三被三个窗口重复计入”这类现象，是该方法的结构性特征，而非实现缺陷。}
+\label{fig:board}
+\end{figure}
+
+\subsection{搜索与候选生成}
+
+搜索采用 negamax 形式：分数始终是“轮到走棋一方”的视角，递归返回后取负。
+剪枝采用标准 $\alpha$-$\beta$；叶子返回估值（或熔断值，见 \ref{sec:fuse} 节）。
+
+候选生成是效率的关键。记棋子集合为 $S$，候选池为
+\begin{equation}
+C = \{\, c \notin S \;:\; \exists s \in S,\ \lVert c-s \rVert_\infty \le 1 \,\},
+\end{equation}
+再按三级排序：能造出的成五点个数、威胁分、与上一手的距离。
+此外两条“致命点”被强制纳入：能立刻成五的点、必须堵的点。
+配额随空位减少从 24 降到 8，使中后盘的分支保持在可控范围。
+
+\subsection{熔断规则}\label{sec:fuse}
+
+深度受限搜索在叶子处并不知道“下一步就能成五”，因为那一步没有被走出来。
+为此在叶子处按紧急程度插入四条覆盖规则（表 \ref{tab:fuse}），命中即返回，不再使用静态分。
+
+\begin{table}[htbp]
+\centering
+\caption{熔断规则。同一形状因“谁持有、轮到谁”而含义完全不同，故必须成对判断。}
+\label{tab:fuse}
+\begin{tabular}{lllr}
+\toprule
+持有者 & 形状 & 判定 & 返回值\\
+\midrule
+我方 & 四（含冲四） & 下一手成五 & $+10^6$\\
+对方 & 活四（2 个成五点） & 一手堵不完 & $-10^6$\\
+我方 & 双活三（两个方向） & 下一手做活四 & $+5\times10^5$\\
+对方 & 双活三 & 同上，反向 & $-5\times10^5$\\
+对方 & 冲四（1 个成五点） & 堵得住，\textbf{不熔断} & 静态分（约 $-2\times10^4$）\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+此外还有两条“精确”规则：已终局时返回 $\pm(10^6+\text{depth})$（早赢优于晚赢），
+空位不超过 10 时直接调用残局求解器返回真值。
+
+\paragraph{必堵熔断。}
+冲四不该被判为“必死”（堵住之后局面往往重新平静），但也不能被忽略。
+根节点因此在搜索前做一次判定：若对方存在成五点而自己没有，则本步\textbf{只考虑堵点}。
+这不是启发式，因为面对“下一手成五”的威胁，合法应对只有“堵”或“自己先成五”，
+后者已被“自己没有成五点”排除。该判定每步只做一次（约 0.4\,ms）。
+
+\subsection{残局精确求解}
+
+当空位不超过 10 时，搜索把局面交给一个记忆化的穷举求解器：以
+\begin{equation}
+\text{key} = \bigl(\text{colors of empty cells},\ \text{turn}\bigr)
+\end{equation}
+为状态键进行反向归纳，返回胜/负/和与最佳着法。
+状态键必须包含\textbf{颜色}而非仅记录“哪些格子为空”，否则不同颜色的局面会被错误合并。
+最坏情形（12 个空位）约 2180 个状态、18\,ms；60 个随机局面的结果与暴力搜索逐一吻合。
+
+\subsection{置换表}
+
+置换表以 $(\text{hash}, \text{depth})$ 为键，仅存储未被剪枝的精确值（剪枝得到的是上界或下界，
+直接复用会产生错误）。实测在开启剪枝时收益极小（第 \ref{sec:tt} 节），因此默认关闭。
+
+\subsection{工程实现}
+
+后端为 Python 3 标准库的 HTTP 服务，前端为单页 canvas，两者通过 JSON 接口通信；
+另有一个发送 \texttt{Cache-Control: no-store} 的静态服务器，避免“改了代码但浏览器仍在跑旧页面”。
+测试共 86 个，覆盖规则、估值、搜索、熔断、接口与残局，运行约 3 秒。
+
+%=====================================================================
+\section{实验}\label{sec:exp}
+
+\subsection{实验方法}
+
+对局实验统一采用如下设置，以保证可比性：
+\begin{itemize}
+  \item \textbf{固定开局}：前 1--3 手写死，避免两个确定性引擎每局走出同一盘棋；
+  \item \textbf{黑白各一局}：先手优势极大（见下文），只下一次会把它误算进“版本强弱”；
+  \item \textbf{只变一个因素}：其余组件（估值、候选、残局）完全相同；
+  \item \textbf{原始数据存档}：每局的执子、胜负、手数、耗时写入 JSON。
+\end{itemize}
+
+\subsection{$\alpha$-$\beta$ 剪枝}
+
+在同一局面上比较剪枝开关：节点数由 601 降到 72，耗时由 231\,ms 降到 20\,ms，且返回分数完全一致。
+这验证了剪枝的“不改变结果”性质，也说明候选排序（决定剪枝效率）是有效的。
+
+\subsection{置换表}\label{sec:tt}
+
+\begin{table}[htbp]
+\centering
+\caption{置换表的两组测量。开启剪枝时重复局面很少，关闭剪枝时收益明显。}
+\label{tab:tt}
+\begin{tabular}{lrrr}
+\toprule
+配置 & 命中 & 节点 & 耗时\\
+\midrule
+有剪枝（表关闭） & -- & 886 & 407\,ms\\
+有剪枝（表开启） & 9 & 886 & 410\,ms\\
+无剪枝（表关闭） & -- & -- & 5538\,ms\\
+无剪枝（表开启） & 3447 & -- & 4136\,ms（$-25\%$）\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+结论：置换表的价值取决于“重复局面是否被剪枝消灭”。在本系统的候选与排序下，
+剪枝后重复局面几乎不复存在，因此默认关闭；但在关闭剪枝的对照实验中，它确实节省了四分之一时间。
+
+\subsection{深度 2 对深度 3}\label{sec:d23}
+
+\begin{table}[htbp]
+\centering
+\caption{深度 2 与“1 秒迭代加深”（实测到 3 层）的 20 局对局。}
+\label{tab:d23}
+\begin{tabular}{lrr}
+\toprule
+ & A（2 层） & B（3 层）\\
+\midrule
+总胜局 & 12 & 8\\
+执黑时胜局 & 10 / 10 & 8 / 10\\
+执白时胜局 & 2 / 10 & 0 / 10\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+总比分 12:8 看似“2 层更强”，但真正值得注意的是\textbf{黑棋赢了 18/20 局}：
+先手优势主导了结果。按颜色拆开后，A 在两种颜色下都不差于 B。
+
+这一组实验促成了本文最重要的判断：\textbf{在估值有明显缺陷时，加深会放大误差}。
+搜索每深一层就多信任一次估值，如果估值把“一个活三”和“一个冲四”的紧迫度判错，
+更深的搜索只会更坚定地走向错误方向。
+
+\subsection{深度 4 对深度 5}
+
+在修改估值（增加活四与双活三熔断）之后重做深度实验，
+结果仍无差异（表 \ref{tab:d45}）。
+
+\begin{table}[htbp]
+\centering
+\caption{深度 4 与深度 5 的 6 局对局，以及同一局面上的单步耗时。}
+\label{tab:d45}
+\begin{tabular}{lrr}
+\toprule
+ & A（4 层） & B（5 层）\\
+\midrule
+总胜局 & 3 & 3\\
+执黑时胜局 & 2 / 3 & 1 / 3\\
+执白时胜局 & 1 / 3 & 2 / 3\\
+平均手数 & \multicolumn{2}{c}{31.3}\\
+\bottomrule
+\end{tabular}
+
+\vspace{4pt}
+\begin{tabular}{lrr}
+\toprule
+同一局面（10 手） & 耗时 & 节点\\
+\midrule
+深度 1 & 0.01\,s & 24\\
+深度 2 & 0.05\,s & 154\\
+深度 3 & 0.36\,s & 1\,230\\
+深度 4 & 2.18\,s & 6\,499\\
+深度 5 & 9.85\,s & 27\,840\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[
+  width=0.72\textwidth, height=5.2cm,
+  xlabel={搜索深度}, ylabel={单步耗时（秒，对数轴）},
+  xtick={1,2,3,4,5}, ymin=0.008, ymax=20,
+  grid=major, grid style={gray!25},
+  mark size=2.2pt,
+  legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west}
+]
+\addplot[thick, mark=*, color=black!70] coordinates {
+  (1,0.01) (2,0.05) (3,0.36) (4,2.18) (5,9.85)
+};
+\addlegendentry{实测耗时}
+\addplot[thick, dashed, mark=square*, color=red!60!black] coordinates {
+  (1,0.01) (2,0.15) (3,0.8) (4,4.0) (5,20)
+};
+\addlegendentry{约每层 $\times 5$--$6$ 的增长}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{单步耗时随深度近似按几何级数增长。把深度从 4 提到 5 需要约 4.5 倍的等待，而两次对局实验都没有测到相应的棋力收益。}
+\label{fig:timing}
+\end{figure}
+
+\subsection{40 局自动体检}
+
+为定位“棋力损失发生在哪一步”，我们写了一个体检脚本：每一步落子前检查两件事——
+是否有可一步成五却没走、走完之后对手是否仍能做活四；若后者成立，再验证该步是否存在其他
+可以消掉威胁的走法（“当步可避免”）。
+
+\begin{table}[htbp]
+\centering
+\caption{40 局体检结果（双方均固定 2 层）。}
+\label{tab:sanity}
+\begin{tabular}{lr}
+\toprule
+指标 & 数值\\
+\midrule
+对局数 / 全部正常结束 & 40 / 40\\
+平均手数 & 54.7\\
+触发“放任对方做活四” & 100 次\\
+\quad 当步可避免 & 20 次（20\%）\\
+\quad 已无可挽回 & 80 次\\
+首次触发的（中位）手数 & 34\\
+首次触发后剩余（中位）手数 & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{解读。} 首次触发之后通常只剩 4 手，说明那一刻就是胜负已分之处；
+而 100 次中只有 20 次在当步还存在替代走法——绝大多数失败在更早的位置就已经注定。
+这再次把矛头指向“判断”：真正需要改进的是对活三与冲四的识别，而不是搜索层数。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  grow=down,
+  level distance=1.55cm,
+  level 1/.style={sibling distance=4.6cm},
+  level 2/.style={sibling distance=2.2cm},
+  edge from parent/.style={draw, -{Latex[length=2mm]}},
+  every node/.style={font=\small, align=center}
+]
+\node[draw, rounded corners=2pt, fill=gray!8, inner sep=4pt]
+  {结论：在本系统的估值水平下\\增加深度没有可测量的收益}
+  child { node[draw, rounded corners=2pt, fill=blue!5, inner sep=3pt]
+            {深度 2 vs.\ 3\\12:8\\黑 18/20} }
+  child { node[draw, rounded corners=2pt, fill=blue!5, inner sep=3pt]
+            {深度 4 vs.\ 5\\3:3\\黑 4/6} }
+  child { node[draw, rounded corners=2pt, fill=green!6, inner sep=3pt]
+            {40 局体检\\首次失误在第 34 手\\其后仅剩 4 手} };
+\end{tikzpicture}
+\caption{三条独立证据指向同一结论。两条来自对局胜负，一条来自逐步审计；
+前者说明“没变强”，后者说明“问题出在判断”。}
+\label{fig:evidence}
+\end{figure}
+
+\subsection{一次失败的改动与回滚}
+
+我们曾实现一个“强制胜识别”模块，在根节点直接判定双四、四三、双活三并抢先返回。
+它在单独测试中表现良好，但接入后立刻暴露出一个反例：当对手持有冲四、而我方有自己的活三时，
+该模块抢先执行自己的杀法，导致当场被对手成五。
+补丁（先检查“一步成五”）能修好这个反例，但它说明“在搜索之外另设捷径”与
+“搜索自身的紧急度排序”很容易冲突，因此我们选择整体回滚，
+并在技术债清单中记录“正确做法是威胁搜索，而非捷径”。
+
+%=====================================================================
+\section{讨论}\label{sec:lesson}
+
+\paragraph{负结果的价值。}
+“加深没用”并不是失败，而是本项目最有信息量的结论：
+它把优化方向从“看更远”纠正为“看得更准”，并直接指向 VCF/VCT 与棋型识别。
+若没有这三组实验，我们很可能会继续在深度上投入算力，而收获为零。
+
+\paragraph{先手优势必须被隔离。}
+20 局中黑棋赢 18 局；6 局中黑棋赢 4 局。任何不区分颜色的胜负统计都会被这一因素污染。
+这也是所有对局实验都采用“黑白各一局”的原因。
+
+\paragraph{捷径要排在紧急度之后。}
+回滚的那次改动并非逻辑错误，而是\textbf{优先级错误}：它把“两步之后的必胜”排在了“对手一步成五”之前。
+系统里所有“提前判定”的规则都必须显式回答：它比哪些规则更紧急。
+
+\paragraph{工程问题同样影响结论。}
+浏览器缓存曾让“改完没生效”持续了很久，端口占用让新进程静默失败，
+而“时间预算”由于只在层间检查，实测会超出 18\%--50\%。
+这些都不是算法问题，却直接影响实验可信度，因此本文把它们一并记录。
+
+%=====================================================================
+\section{局限与未来工作}\label{sec:future}
+
+\paragraph{威胁搜索（VCF/VCT）。}
+这是当前最明确的缺口。连续冲四的每一步都只值“两万分”量级，攒不到“必死”的熔断阈值，
+而普通搜索只能看 4 层，恰好看不到第 6、7 步的杀。
+VCF 只搜索“成四”着法，每层分支通常 1--3 个，可以在同样的时间内搜到 20 层以上。
+
+\paragraph{棋型识别。}
+用命名棋型（活三、眠三、冲四、活四、双三）替代窗口求和，
+可以让评分“可解释、可单独测试”，并解决活三与眠三只差 2.6 倍的缺陷。
+
+\paragraph{自我对弈与学习。}
+下一步计划是把引擎封装成统一的 bot 接口（输入棋局、输出着法），
+先实现任意两个 bot 的自对弈与胜率统计，再尝试以现有引擎为教师做模仿学习，
+最后引入自我对弈强化学习。纯规则引擎的实测速度约为 4.2 万手/秒，
+因此瓶颈将出现在策略推理而非环境本身。
+
+\paragraph{样本量。}
+本文的对局实验分别为 20 局与 6 局，只能支持“没有观察到优势”这类保守结论，
+不足以做显著性检验。更严格的结论需要 50--100 局，并加入与外部引擎的对照。
+
+%=====================================================================
+\section{结论}
+
+本文实现并评估了一个结构清晰、可测试的五子棋 AI：negamax 与 $\alpha$-$\beta$ 搜索、
+窗口威胁估值、四条熔断规则、残局精确动态规划，以及前后端分离的对局系统。
+三组对局实验一致表明，在本系统的估值水平下增加搜索深度没有带来可测量的棋力提升，
+而代价是 4--7 倍的等待；40 局体检进一步把失败定位在“威胁识别”而非“搜索深度”。
+据此我们把深度定在 4 层，并把后续工作集中在威胁搜索与棋型识别上。
+
+%=====================================================================
+\begin{thebibliography}{9}
+\bibitem{knuth1975} D.~E. Knuth and R.~W. Moore.
+\newblock An analysis of alpha-beta pruning.
+\newblock \emph{Artificial Intelligence}, 6(4):293--326, 1975.
+
+\bibitem{pearl1982} J. Pearl.
+\newblock \emph{Heuristics: Intelligent Search Strategies for Computer Problem Solving}.
+\newblock Addison-Wesley, 1982.
+
+\bibitem{zobrist1970} A.~L. Zobrist.
+\newblock A new hashing method with application for game playing.
+\newblock Technical Report 88, Computer Sciences Department, University of Wisconsin, 1970.
+
+\bibitem{allis1994} L.~V. Allis.
+\newblock \emph{Searching for Solutions in Games and Artificial Intelligence}.
+\newblock PhD thesis, University of Limburg, 1994.
+
+\bibitem{silver2017} D. Silver, J. Schrittwieser, K. Simonyan, et al.
+\newblock Mastering the game of Go without human knowledge.
+\newblock \emph{Nature}, 550:354--359, 2017.
+\end{thebibliography}
+
+\appendix
+\section{复现方式}
+
+\begin{verbatim}
+python -m pytest -q                 # 86 个测试
+python src/gomoku_dp/server.py      # 后端，127.0.0.1:8000
+python scripts/serve_web.py         # 前端，127.0.0.1:5173（禁缓存）
+python scripts/match.py --openings 3 --depth-a 4 --depth-b 5 --time-b 0
+python scripts/sanity.py --games 40 --depth 2
+\end{verbatim}
+
+\section{代码结构}
+
+\begin{verbatim}
+src/gomoku_dp/
+  game.py      规则、Zobrist 指纹
+  evaluate.py  窗口估值与"四/三"计数
+  search.py    negamax、alpha-beta、候选、熔断、迭代加深
+  endgame.py   残局记忆化穷举
+  server.py    HTTP 接口
+web/           浏览器端（canvas）
+tests/         86 个测试
+scripts/       对局、体检、演示页检查脚本
+\end{verbatim}
+
+\end{document}

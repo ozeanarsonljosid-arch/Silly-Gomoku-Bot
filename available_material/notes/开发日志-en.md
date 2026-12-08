@@ -222,6 +222,16 @@
 - **Data**: `available_material/experiments/match_depth4_vs_5.json`.
 - **Cost warning**: depth 5 is four to ten times slower per move, and no strength gain has been demonstrated.
 
+### Step 48 · v1 fixed at four plies, plus the course paper
+
+- **v1 depth settled**: `AI_TIME_MS = 5000`, `AI_MAX_DEPTH = 4`. Two match experiments (12:8 at depths 2 vs 3, 3:3 at 4 vs 5) found no gain from depth, while depth 5 costs about ten seconds a move.
+- **Paper**: `docs/paper/main.tex` (Chinese, ctexart with xelatex, 11 pages) and the compiled `main.pdf`.
+  - Sections: introduction, related work, system design, experiments, discussion, limitations and future work, conclusion, appendix
+  - **Four figures**: layered architecture, a sampled position, per-move cost on a log axis, and a three-branch evidence tree
+  - **Seven tables**: window weights, shape scores, fuse rules, transposition table, depth 2 vs 3, depth 4 vs 5, and the 40-game audit
+  - Every number comes from this repository's own runs.
+- **Figure sources**: `fig/board.pdf` from matplotlib; the rest drawn with TikZ/pgfplots.
+
 ## 2026-12-07 · V1 complete
 
 ### Milestone · V1 wrap-up
