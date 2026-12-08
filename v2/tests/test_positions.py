@@ -25,6 +25,36 @@ def build(row):
     return tuple(tuple(r) for r in board)
 
 
+DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
+
+
+def any_five(board) -> bool:
+    """全盘扫描有没有五连。
+
+    不能只问 winner()：它只看 last_move，若五连不在最后一手上就会漏判。
+    """
+    for row in range(15):
+        for col in range(15):
+            player = board[row][col]
+            if not player:
+                continue
+            for drow, dcol in DIRECTIONS:
+                run = 1
+                r, c = row + drow, col + dcol
+                while 0 <= r < 15 and 0 <= c < 15 and board[r][c] == player:
+                    run += 1
+                    r += drow
+                    c += dcol
+                if run >= 5:
+                    return True
+    return False
+
+
+def test_no_position_already_contains_a_five():
+    for row in load_rows():
+        assert not any_five(build(row)), f"{row['id']} 盘面上已经有五连"
+
+
 def test_file_is_not_empty_and_ids_are_unique():
     rows = load_rows()
     ids = [row["id"] for row in rows]
