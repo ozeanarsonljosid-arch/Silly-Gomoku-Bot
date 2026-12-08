@@ -3,9 +3,14 @@ name = "gomoku-v2"
 version = "0.1.0"
 description = "五子棋 v2：可替换的 bot 接口 + 自博弈 + 学习型策略（进行中）"
 requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+# 只有开发依赖；运行时目前不依赖任何第三方库
+dev = ["pytest>=9"]
 
 [tool.pytest.ini_options]
 # 和 v1 一样：让测试直接 import gomoku_v2，不在测试文件里写 sys.path 魔法
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -p no:cacheprovider"

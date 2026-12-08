@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>v2 架构图 · core ← bots ← arena</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --core:#1f5c4d; --bots:#8c3b2e; --arena:#c08a2e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:26px 30px 6px;max-width:960px}
+  h1{margin:0;font-size:21px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13px}
+  .wrap{max-width:960px;margin:0 auto;padding:8px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  svg{width:100%;height:auto;display:block}
+  .box{stroke-width:1.6;rx:10}
+  .note{font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>v2 架构图 · 依赖方向只能向上</h1>
+  <p>截至 commit <code>v2-skeleton</code>（2026-12-08）有效。代码变了这张图要跟着改，否则图会开始说谎。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>① 三个模块与依赖方向</h2>
+    <svg viewBox="0 0 900 430" role="img" aria-label="v2 分层架构">
+      <defs>
+        <marker id="up" viewBox="0 0 10 10" refX="5" refY="1" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M0,10 L5,0 L10,10 z" fill="#9c9384"/>
+        </marker>
+      </defs>
+
+      <!-- arena -->
+      <rect class="box" x="250" y="24" width="400" height="92" fill="#fdf6e6" stroke="#c08a2e"/>
+      <text x="450" y="54" text-anchor="middle" font-size="16" fill="#8a6b1f">arena · 对局编排</text>
+      <text x="450" y="76" text-anchor="middle" font-size="12.5" fill="#7a7166">两个 bot 轮流走 → 记录 → 统计</text>
+      <text x="450" y="98" text-anchor="middle" font-size="12" fill="#8c3b2e">它不知道棋怎么下，只负责提问和记账</text>
+
+      <!-- bots -->
+      <rect class="box" x="250" y="158" width="400" height="104" fill="#fbf0ec" stroke="#8c3b2e"/>
+      <text x="450" y="188" text-anchor="middle" font-size="16" fill="#8c3b2e">bots · 策略</text>
+      <text x="450" y="210" text-anchor="middle" font-size="12.5" fill="#7a7166">random ／ search（包装 v1）／ net（以后）</text>
+      <text x="450" y="232" text-anchor="middle" font-size="12" fill="#7a7166">统一接口：</text>
+      <text x="450" y="250" text-anchor="middle" font-size="12.5" font-family="monospace">choose(position) -&gt; (row, col)</text>
+
+      <!-- core -->
+      <rect class="box" x="250" y="304" width="400" height="96" fill="#eef6f2" stroke="#1f5c4d"/>
+      <text x="450" y="334" text-anchor="middle" font-size="16" fill="#1f5c4d">core · 棋盘与规则</text>
+      <text x="450" y="356" text-anchor="middle" font-size="12.5" fill="#7a7166">落子 · 判赢 · 撤销 · 局面快照</text>
+      <text x="450" y="378" text-anchor="middle" font-size="12" fill="#8c3b2e">它不知道“bot”是什么东西</text>
+
+      <!-- arrows -->
+      <line x1="450" y1="158" x2="450" y2="120" stroke="#9c9384" stroke-width="2" marker-end="url(#up)"/>
+      <line x1="450" y1="304" x2="450" y2="266" stroke="#9c9384" stroke-width="2" marker-end="url(#up)"/>
+      <text x="470" y="142" font-size="12" fill="#7a7166">被调用</text>
+      <text x="470" y="290" font-size="12" fill="#7a7166">被调用</text>
+
+      <!-- forbidden -->
+      <line x1="180" y1="120" x2="180" y2="266" stroke="#b3261e" stroke-width="2" stroke-dasharray="5 5"/>
+      <text x="60" y="196" font-size="12" fill="#b3261e">✗ 禁止反向</text>
+      <text x="60" y="214" font-size="11.5" fill="#b3261e">core 不许 import bots</text>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>② 一局棋的调用顺序</h2>
+    <svg viewBox="0 0 900 250" role="img" aria-label="对局数据流">
+      <defs>
+        <marker id="right" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9c9384"/>
+        </marker>
+      </defs>
+      <g font-size="12.5">
+        <rect x="20" y="40" width="150" height="56" rx="8" fill="#fff" stroke="#d8d0c2"/>
+        <text x="95" y="64" text-anchor="middle">arena</text>
+        <text x="95" y="82" text-anchor="middle" font-size="11" fill="#7a7166">开一局</text>
+
+        <rect x="220" y="40" width="170" height="56" rx="8" fill="#fff" stroke="#d8d0c2"/>
+        <text x="305" y="64" text-anchor="middle">core.new_game()</text>
+        <text x="305" y="82" text-anchor="middle" font-size="11" fill="#7a7166">返回只读局面</text>
+
+        <rect x="440" y="40" width="170" height="56" rx="8" fill="#fff" stroke="#d8d0c2"/>
+        <text x="525" y="64" text-anchor="middle">bot.choose(pos)</text>
+        <text x="525" y="82" text-anchor="middle" font-size="11" fill="#7a7166">返回一个落点</text>
+
+        <rect x="660" y="40" width="180" height="56" rx="8" fill="#fff" stroke="#d8d0c2"/>
+        <text x="750" y="64" text-anchor="middle">core.play(pos, move)</text>
+        <text x="750" y="82" text-anchor="middle" font-size="11" fill="#7a7166">返回新局面</text>
+
+        <g stroke="#9c9384" stroke-width="1.6" marker-end="url(#right)">
+          <line x1="172" y1="68" x2="216" y2="68"/>
+          <line x1="392" y1="68" x2="436" y2="68"/>
+          <line x1="612" y1="68" x2="656" y2="68"/>
+        </g>
+
+        <path d="M750,96 L750,150 L305,150 L305,98" fill="none" stroke="#9c9384"
+              stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#right)"/>
+        <text x="470" y="144" font-size="11.5" fill="#7a7166">没结束就继续（轮到另一个 bot）</text>
+
+        <rect x="660" y="176" width="180" height="52" rx="8" fill="#fdf6e6" stroke="#c08a2e"/>
+        <text x="750" y="198" text-anchor="middle">写进 runs/</text>
+        <text x="750" y="216" text-anchor="middle" font-size="11" fill="#7a7166">棋谱 + 胜负</text>
+        <line x1="750" y1="150" x2="750" y2="172" stroke="#9c9384" stroke-width="1.6" marker-end="url(#right)"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>③ 每个模块负责什么（也负责"不做什么"）</h2>
+    <table>
+      <tr><th>模块</th><th>负责</th><th>明确不负责</th></tr>
+      <tr><td><code>core</code></td><td>棋盘状态、落子、判赢、撤销</td><td>该走哪、怎么评分</td></tr>
+      <tr><td><code>bots</code></td><td>输入局面，输出落点</td><td>谁跟谁下、记不记分</td></tr>
+      <tr><td><code>arena</code></td><td>让两个 bot 下完一局并记录</td><td>任何棋类逻辑</td></tr>
+    </table>
+    <p class="note" style="margin:10px 0 0">
+      v1 的病根：<code>server.py</code>、<code>match.py</code>、<code>sanity.py</code> 三处各自
+      <code>new Searcher(...)</code>——想换一种 bot，要改三个地方。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>④ 决策放哪</h2>
+    <p class="note" style="margin:0">
+      这张图只回答“长什么样”。<b>“为什么这么定”在 <a href="decisions.md">decisions.md</a></b>——
+      每条决策记录选项、选择、理由与代价。图会过时，决策记录不会。
+    </p>
+  </div>
+
+</div>
+</body>
+</html>
