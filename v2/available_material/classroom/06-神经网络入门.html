@@ -284,15 +284,67 @@ Wᵀ (3, 4) 的每一列是一个神经元   ← 这样它才能被"行向量"�
   </div>
 
   <div class="card">
-    <h2>⑥ 损失：怎么量化"错得多离谱"</h2>
+    <h2>⑥ 损失：给"错得多离谱"打一个分</h2>
+
+    <div class="key">
+      <b>先别管公式。</b>损失就是一个<b>罚分</b>：猜得越离谱，罚分越大。
+      训练就是想办法让这个罚分变小。
+    </div>
+
+    <p>网络有两个头，所以有<b>两个罚分</b>，加起来。</p>
+
+    <h3>罚分一：价值头（"这局面我会赢吗"）</h3>
     <table>
-      <tr><th>头</th><th>目标从哪来</th><th>损失函数</th></tr>
-      <tr><td>策略</td><td>MCTS 访问分布 <code>π</code></td><td>交叉熵 <code>−Σ π·log p</code></td></tr>
-      <tr><td>价值</td><td>对局结果 <code>z ∈ {−1,0,+1}</code></td><td>均方误差 <code>(z − v)²</code></td></tr>
+      <tr><th>网络猜的 v</th><th>实际结果 z</th><th>猜错多少</th><th>罚分 = 猜错²</th></tr>
+      <tr><td>0.8</td><td>+1（赢了）</td><td>0.2</td><td><b>0.04</b></td></tr>
+      <tr><td>0.3</td><td>+1（赢了）</td><td>0.7</td><td><b>0.49</b></td></tr>
+      <tr><td>−0.5</td><td>+1（赢了）</td><td>1.5</td><td><b>2.25</b></td></tr>
     </table>
+    <p class="lead">就是"差多少，平方一下"。平方是为了让大错罚得更重，且不分正负。</p>
+    <div class="f">价值罚分 = (z − v)²
+      <small>z = 实际结果（+1 / 0 / −1），v = 网络猜的</small>
+    </div>
+
+    <h3>罚分二：策略头（"该走哪"）</h3>
+    <p>网络给 3 个落点各一个概率；<b>搜索（MCTS）给的是"正确答案"</b>。</p>
+    <table>
+      <tr><th>落点</th><th>搜索认为该走的概率 π</th><th>网络给的概率 p</th></tr>
+      <tr><td>A</td><td>0.7</td><td>0.6</td></tr>
+      <tr><td>B</td><td>0.2</td><td>0.3</td></tr>
+      <tr><td>C</td><td>0.1</td><td>0.1</td></tr>
+    </table>
+    <p><b>罚分规则：对每个落点，看"网络给了多少概率"，取 <code>−log p</code>，再按搜索的概率加权。</b></p>
+    <table>
+      <tr><th>落点</th><th>网络给的 p</th><th>−log p（这一步的罚分）</th><th>按 π 加权</th></tr>
+      <tr><td>A</td><td>0.6</td><td>0.511</td><td>0.7 × 0.511 = 0.358</td></tr>
+      <tr><td>B</td><td>0.3</td><td>1.204</td><td>0.2 × 1.204 = 0.241</td></tr>
+      <tr><td>C</td><td>0.1</td><td>2.303</td><td>0.1 × 2.303 = 0.230</td></tr>
+      <tr><td colspan="3"><b>策略罚分合计</b></td><td><b>0.829</b></td></tr>
+    </table>
+
+    <div class="key">
+      <b>−log p 为什么合理：</b>看几个数就懂——
+      <br/>· p = 0.99 → 罚 0.01（几乎没罚）
+      <br/>· p = 0.60 → 罚 0.51
+      <br/>· p = 0.10 → 罚 2.30（重罚）
+      <br/><b>你给"正确答案"的概率越高，罚得越轻。</b>负号是因为 log 小于 0，加个负号才变成正数罚分。
+    </div>
+    <div class="f">策略罚分 = −Σ π · log p
+      <small>Σ 的意思：把 225 个落点的罚分加起来</small>
+    </div>
+
+    <h3>两个罚分加起来</h3>
     <div class="f">总损失 L = (z − v)² − Σ π·log p
-       <small>两项相加：一个管"判断局面"，一个管"选择落点"</small></div>
-    <p class="lead">这就是 AlphaZero 的损失函数，没有第三项。</p>
+      <small>前一项管"判断局面准不准"，后一项管"选点准不准"</small>
+    </div>
+    <p class="lead">
+      AlphaZero 就这两项，没有第三项。训练时让 L 变小，两个头就同时变准。
+    </p>
+    <div class="key">
+      <b>你不需要会手推它。</b>框架里一行 <code>loss = mse(...) + cross_entropy(...)</code> 就完了；
+      你要能说清的是：<b>两个头、两个罚分、加起来、变小</b>。
+    </div>
+
   </div>
 
   <div class="card">
