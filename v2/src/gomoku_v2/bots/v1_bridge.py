@@ -11,6 +11,7 @@ if str(V1_SRC) not in sys.path:
     sys.path.insert(0, str(V1_SRC))
 
 from gomoku_dp.game import Game          # noqa: E402  （路径先加好再 import）
+from gomoku_dp.search import Searcher    # noqa: E402
 
 from gomoku_v2.core.position import BLACK, EMPTY, SIZE, WHITE, Position
 from gomoku_v2.core.result import is_over, winner
