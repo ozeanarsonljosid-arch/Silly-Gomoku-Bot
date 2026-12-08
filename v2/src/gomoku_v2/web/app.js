@@ -1,9 +1,10 @@
-// 人机对弈前端：画棋盘、点落子、显示倒计时。
+// 人机对弈前端：画木纹棋盘、点交叉点落子、倒计时与暂停。
 
 const SIZE = 15;
-const MARGIN = 20;
-const CELL = (520 - MARGIN * 2) / (SIZE - 1);
-const R = 13;
+const CELL = 33;
+const MARGIN = 30;
+const RADIUS = CELL * 0.42;
+const STARS = [[3, 3], [3, 11], [11, 3], [11, 11], [7, 7]];
 const LIMIT = 30;
 
 const canvas = document.getElementById("board");
@@ -11,62 +12,153 @@ const ctx = canvas.getContext("2d");
 const statusEl = document.getElementById("status");
 const timerEl = document.getElementById("timer");
 const whoEl = document.getElementById("who");
+const pauseBtn = document.getElementById("pause");
+
+canvas.width = MARGIN * 2 + CELL * (SIZE - 1);
+canvas.height = canvas.width;
 
 let state = null;
 let remain = LIMIT;
 let tick = null;
+let paused = false;
 let gameId = new URLSearchParams(location.search).get("id") || "demo";
 
-// ---------- 画 ----------
-function draw() {
-  ctx.clearRect(0, 0, 520, 520);
-  ctx.strokeStyle = "#d8d0c2";
+const pos = (i) => MARGIN + i * CELL;
+
+// ---------- 木纹底 ----------
+function drawWood() {
+  const g = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  g.addColorStop(0, "#f1d6a8");
+  g.addColorStop(0.45, "#e8c38a");
+  g.addColorStop(1, "#dcb377");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = "rgba(150, 105, 60, 0.10)";
   ctx.lineWidth = 1;
-  for (let i = 0; i < SIZE; i++) {
-    const p = MARGIN + i * CELL;
-    ctx.beginPath(); ctx.moveTo(MARGIN, p); ctx.lineTo(520 - MARGIN, p); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(p, MARGIN); ctx.lineTo(p, 520 - MARGIN); ctx.stroke();
-  }
-  if (!state) return;
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const v = state.board[r][c];
-      if (!v) continue;
-      ctx.beginPath();
-      ctx.arc(MARGIN + c * CELL, MARGIN + r * CELL, R, 0, Math.PI * 2);
-      ctx.fillStyle = v === 1 ? "#2b2b2b" : "#fff";
-      ctx.fill();
-      ctx.strokeStyle = v === 1 ? "#2b2b2b" : "#b9b0a1";
-      ctx.stroke();
-    }
-  }
-  if (state.last_move) {
-    const [r, c] = state.last_move;
+  for (let y = 6; y < canvas.height; y += 9) {
     ctx.beginPath();
-    ctx.arc(MARGIN + c * CELL, MARGIN + r * CELL, R + 3, 0, Math.PI * 2);
-    ctx.strokeStyle = "#c08a2e";
-    ctx.lineWidth = 2;
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(canvas.width * 0.3, y - 3, canvas.width * 0.6, y + 3, canvas.width, y);
     ctx.stroke();
-    ctx.lineWidth = 1;
   }
 }
 
-// ---------- 状态文案 ----------
-const TEXT = {
-  playing: "轮到你落子",
-  black_win: "黑棋赢",
-  white_win: "白棋赢",
-  draw: "和棋",
-};
+// ---------- 网格与星位 ----------
+function drawGrid() {
+  ctx.strokeStyle = "#6b4a2f";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < SIZE; i++) {
+    ctx.moveTo(pos(0), pos(i)); ctx.lineTo(pos(SIZE - 1), pos(i));
+    ctx.moveTo(pos(i), pos(0)); ctx.lineTo(pos(i), pos(SIZE - 1));
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = "#6b4a2f";
+  for (const [row, col] of STARS) {
+    ctx.beginPath();
+    ctx.arc(pos(col), pos(row), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---------- 棋子（带高光） ----------
+function drawStone(row, col, value) {
+  const cx = pos(col), cy = pos(row);
+  ctx.save();
+  ctx.shadowColor = "rgba(60, 40, 20, 0.35)";
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 2;
+
+  const g = ctx.createRadialGradient(cx - RADIUS * 0.35, cy - RADIUS * 0.35, RADIUS * 0.2,
+                                     cx, cy, RADIUS);
+  if (value === 1) {
+    g.addColorStop(0, "#5a564d");
+    g.addColorStop(1, "#1c1a16");
+  } else {
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(1, "#e9e2d4");
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = value === 1 ? "#1c1a16" : "#a89d8c";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, RADIUS, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// ---------- 最后一手：红圈 + 四角 ----------
+function drawLastMove() {
+  if (!state || !state.last_move) return;
+  const [row, col] = state.last_move;
+  const cx = pos(col), cy = pos(row), r = RADIUS + 8;
+
+  ctx.strokeStyle = "#c0392b";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * r, cy + dy * (r - 6));
+    ctx.lineTo(cx + dx * r, cy + dy * r);
+    ctx.lineTo(cx + dx * (r - 6), cy + dy * r);
+    ctx.stroke();
+  }
+}
+
+// ---------- 暂停遮罩 ----------
+function drawPauseMask() {
+  ctx.fillStyle = "rgba(251, 249, 244, 0.55)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#6b4a2f";
+  ctx.font = "600 26px -apple-system, 'Microsoft YaHei', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("已暂停", canvas.width / 2, canvas.height / 2 + 8);
+}
+
+function draw() {
+  drawWood();
+  drawGrid();
+  if (state) {
+    for (let row = 0; row < SIZE; row++) {
+      for (let col = 0; col < SIZE; col++) {
+        if (state.board[row][col]) drawStone(row, col, state.board[row][col]);
+      }
+    }
+    drawLastMove();
+  }
+  if (paused) drawPauseMask();
+}
+
+// ---------- 文案 ----------
+function resultText() {
+  if (!state) return "";
+  if (state.status === "draw") return "和棋";
+  const winner = state.status === "black_win" ? 1 : 2;
+  const side = winner === 1 ? "黑棋" : "白棋";
+  return winner === state.human_color ? `${side}赢（你赢了）` : `${side}赢（电脑赢了）`;
+}
 
 function render() {
   draw();
   if (!state) return;
   const myTurn = state.turn === state.human_color && state.status === "playing";
-  statusEl.textContent = TEXT[state.status] || state.status;
-  if (state.status === "playing" && !myTurn) statusEl.textContent = "电脑思考中…";
+
+  if (paused) statusEl.textContent = "已暂停";
+  else if (state.status !== "playing") statusEl.textContent = resultText();
+  else if (myTurn) statusEl.textContent = "轮到你落子";
+  else statusEl.textContent = "电脑思考中…";
+
   whoEl.textContent = state.human_color === 1 ? "你执黑" : "你执白";
-  if (myTurn) startTimer(); else stopTimer();
+  if (myTurn && !paused) startTimer(); else stopTimer();
 }
 
 // ---------- 计时 ----------
@@ -94,7 +186,9 @@ function paintTimer() {
 async function loadGame(color) {
   const res = await fetch(`/games/${gameId}?color=${color}`);
   state = await res.json();
-  redrawAll();
+  remain = LIMIT;
+  paintTimer();
+  render();
 }
 
 async function play(row, col) {
@@ -104,20 +198,17 @@ async function play(row, col) {
     body: JSON.stringify({ row, col }),
   });
   state = await res.json();
-  redrawAll();
-}
-
-function redrawAll() {
-  stopTimer();
   render();
 }
 
 // ---------- 交互 ----------
 canvas.addEventListener("click", (ev) => {
-  if (!state || state.status !== "playing" || state.turn !== state.human_color) return;
+  if (paused || !state || state.status !== "playing") return;
+  if (state.turn !== state.human_color) return;
+
   const rect = canvas.getBoundingClientRect();
-  const x = ev.clientX - rect.left;
-  const y = ev.clientY - rect.top;
+  const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+  const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
   const col = Math.round((x - MARGIN) / CELL);
   const row = Math.round((y - MARGIN) / CELL);
   if (row < 0 || col < 0 || row >= SIZE || col >= SIZE) return;
@@ -125,14 +216,22 @@ canvas.addEventListener("click", (ev) => {
   play(row, col);
 });
 
+pauseBtn.addEventListener("click", () => {
+  paused = !paused;
+  pauseBtn.textContent = paused ? "继续 ⏵" : "暂停 ⏸";
+  render();
+});
+
 document.getElementById("newBlack").addEventListener("click", () => {
   gameId = "demo-" + Date.now();
-  loadGame(1).catch((e) => { statusEl.textContent = "连接后端失败"; });
+  paused = false; pauseBtn.textContent = "暂停 ⏸";
+  loadGame(1).catch(() => { statusEl.textContent = "连不上后端，先运行 launch.cmd"; });
 });
 
 document.getElementById("newWhite").addEventListener("click", () => {
   gameId = "demo-" + Date.now();
-  loadGame(2).catch((e) => { statusEl.textContent = "连接后端失败"; });
+  paused = false; pauseBtn.textContent = "暂停 ⏸";
+  loadGame(2).catch(() => { statusEl.textContent = "连不上后端，先运行 launch.cmd"; });
 });
 
 loadGame(1).catch(() => {

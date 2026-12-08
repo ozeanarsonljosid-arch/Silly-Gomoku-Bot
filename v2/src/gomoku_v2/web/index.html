@@ -6,9 +6,10 @@
 <style>
   body { margin:0; background:#fbf9f4; color:#2b2b2b;
          font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
-  .wrap { display:flex; gap:24px; padding:24px; flex-wrap:wrap; }
-  canvas { background:#fff; border:1px solid #d8d0c2; border-radius:10px; cursor:pointer; }
-  .panel { min-width:220px; }
+  .wrap { display:flex; gap:26px; padding:24px; flex-wrap:wrap; }
+  canvas { border-radius:10px; cursor:pointer;
+           box-shadow:0 6px 18px rgba(107,74,47,.22); }
+  .panel { min-width:230px; }
   h1 { font-size:18px; margin:0 0 4px; color:#1f5c4d; }
   .muted { color:#7a7166; font-size:13px; }
   .status { font-size:15px; font-weight:600; margin:14px 0 6px; }
@@ -17,6 +18,7 @@
   button { font:inherit; font-size:13px; padding:7px 14px; border-radius:8px;
            border:1px solid #d8d0c2; background:#fff; cursor:pointer; margin:6px 6px 0 0; }
   button:hover { background:#f6f1e6; }
+  button:disabled { opacity:.5; cursor:default; }
   .note { font-size:12px; color:#7a7166; margin-top:16px; line-height:1.6; }
 </style>
 </head>
@@ -25,19 +27,20 @@
   <canvas id="board" width="520" height="520"></canvas>
   <div class="panel">
     <h1>五子棋 · 人机对弈</h1>
-    <div class="muted" id="who">执黑先行</div>
+    <div class="muted" id="who">你执黑</div>
 
     <div class="status" id="status">加载中…</div>
     <div class="timer" id="timer">30</div>
     <div class="muted">这一步还剩</div>
 
     <div>
+      <button id="pause">暂停 ⏸</button>
       <button id="newBlack">新局 · 我执黑</button>
       <button id="newWhite">新局 · 我执白</button>
     </div>
 
     <div class="note">
-      点棋盘落子，电脑自动回一手。<br/>
+      点交叉点落子，电脑自动回一手。<br/>
       倒计时目前<b>只是显示</b>，服务端还没判超时（S7）。
     </div>
   </div>
