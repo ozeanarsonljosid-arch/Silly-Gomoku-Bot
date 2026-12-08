@@ -17,7 +17,7 @@
 | `.dsh/skills/` | **给 AI 的技能根**：会话开始时自动发现，一个子目录一个技能 | 不用管，它会自己加载 |
 | └ `project-protocol/` | 协作协议入口，指向 `v2/skills/` | 改协议只改 `v2/skills/` |
 | └ `architecture-diagram/` | 第三方技能（MIT）：生成深色架构图 HTML | 想画架构图时说一句 |
-| `available_material/` | 交付素材：演示页、报告 | 会找即可 |
+| `available_material/` | 交付素材：演示页、报告、**classroom 补课** | 会找即可 |
 
 **只有 `src/gomoku_v2/` 里的三块是你要真正理解的。**
 
