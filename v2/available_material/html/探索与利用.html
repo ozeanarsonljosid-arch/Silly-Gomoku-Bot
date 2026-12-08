@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>探索与利用 · ε-greedy 演示</title>
+<title>探索与利用 · ε-greedy 动画</title>
 <style>
   :root{
     --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
@@ -10,99 +10,100 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--paper);color:var(--ink);
-       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
-  header{padding:26px 30px 4px;max-width:960px}
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:24px 30px 4px;max-width:980px}
   h1{margin:0;font-size:22px}
-  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
-  .wrap{max-width:960px;margin:0 auto;padding:10px 30px 44px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:980px;margin:0 auto;padding:8px 30px 40px}
   .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
   h2{margin:0 0 10px;font-size:15px;color:var(--core)}
   p{margin:8px 0}
-  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
-  th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left}
-  th{color:var(--muted);font-weight:600}
   code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
   .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
-  .stage{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
-  .grid{display:grid;grid-template-columns:repeat(3,90px);gap:6px}
-  .cell{width:90px;height:90px;border:1px solid var(--line);border-radius:8px;
-        background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;
-        font-size:12px;color:var(--muted);cursor:default}
-  .cell b{font-size:18px;color:var(--ink)}
-  .cell.hot{border-color:var(--gold);background:#fff8e6;box-shadow:0 0 0 2px rgba(192,138,46,.25)}
-  .cell.explore{border-color:var(--red);background:#fbeceb}
-  .panel{min-width:280px;flex:1}
-  .stat{font-size:13px;margin:4px 0}
-  .stat b{color:var(--core);font-size:15px}
-  .log{background:#2b2b2b;color:#eee;border-radius:8px;padding:10px 12px;
-       font-size:12.5px;height:180px;overflow:auto;line-height:1.6}
+  .stage{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  .grid{display:grid;grid-template-columns:repeat(3,96px);gap:8px}
+  .cell{width:96px;height:96px;border:1px solid var(--line);border-radius:10px;background:#fff;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;
+        transition:transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease}
+  .cell b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .cell span{font-size:11px;color:var(--muted);margin-top:2px}
+  .cell.explore{background:#fbeceb;border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.18);transform:translateY(-3px)}
+  .cell.exploit{background:#fff8e6;border-color:var(--gold);box-shadow:0 0 0 3px rgba(192,138,46,.22);transform:translateY(-3px)}
+  .panel{min-width:300px;flex:1}
+  .big{font-size:15px;margin:6px 0}
+  .big b{color:var(--core)}
+  .ratio{font-size:13px;color:var(--muted)}
+  .bar{height:10px;background:#eee7da;border-radius:99px;overflow:hidden;margin:8px 0 4px}
+  .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s ease}
+  .history{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px;min-height:16px}
+  .history i{width:12px;height:12px;border-radius:50%;background:#eee7da}
+  .history i.e{background:var(--red)}
+  .history i.x{background:var(--gold)}
   button{font:inherit;font-size:13px;padding:7px 14px;border-radius:8px;
          border:1px solid var(--line);background:#fff;cursor:pointer;margin:6px 6px 0 0}
   button:hover{background:#f6f1e6}
   button.primary{background:var(--core);color:#fff;border-color:var(--core)}
   input[type=range]{width:100%}
+  .legend{font-size:12px;color:var(--muted);margin-top:10px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 10px}
+  .dot.e{background:var(--red)} .dot.x{background:var(--gold)}
   .nav{font-size:13px;margin-top:18px}
   a{color:var(--core)}
 </style>
 </head>
 <body>
 <header>
-  <h1>探索与利用 · ε-greedy 演示</h1>
-  <p>这一页对应代码：<code>v2/src/gomoku_v2/rl/greedy.py</code> 的 <code>choose()</code> 与
-     <code>v2/src/gomoku_v2/rl/explore.py</code> 的 <code>record()</code>。</p>
+  <h1>探索与利用 · ε-greedy 动画</h1>
+  <p>自动播放：每一步先"掷骰子"，掷出的数小于 ε 就随机走（红），否则走 Q 值最高处（金）。</p>
 </header>
 
 <div class="wrap">
 
   <div class="card">
     <div class="key">
-      <b>一句话：</b>每一步先掷骰子。掷出的数小于 ε → <b>探索</b>（随便走一格）；
-      否则 → <b>利用</b>（走当前 Q 值最高的那格）。
-      下面那行统计，就是 <code>ExploreStats</code> 记的东西。
+      <b>看两件事：</b>① 红色（探索）出现的频率，是否接近 ε；
+      ② 金色（利用）是不是总落在分数最高的格子。
+      <br/>代码对应：<code>v2/src/gomoku_v2/rl/greedy.py</code> 与 <code>v2/src/gomoku_v2/rl/explore.py</code>。
     </div>
   </div>
 
   <div class="card">
-    <h2>① 棋盘（数字是该格当前的 Q 值）</h2>
+    <h2>棋盘（数字 = 该格 Q 值）</h2>
     <div class="stage">
       <div id="grid" class="grid"></div>
 
       <div class="panel">
-        <div class="stat">ε（探索率）：<b id="epsVal">0.20</b></div>
+        <div class="big">ε（探索率）：<b id="epsVal">0.20</b></div>
         <input type="range" id="eps" min="0" max="1" step="0.05" value="0.2" />
 
-        <div class="stat" id="lastRoll">还没掷骰子</div>
-        <div class="stat" id="lastPick">——</div>
+        <div class="big" id="roll">…… 准备开始 ……</div>
+        <div class="big" id="pick">&nbsp;</div>
 
-        <div style="margin-top:8px">
-          <button class="primary" id="step">走一步</button>
-          <button id="run20">自动走 20 步</button>
-          <button id="resetStats">清空统计</button>
-          <button id="resetQ">清空 Q 表</button>
+        <div class="ratio" id="summary">0 步，其中探索 0 步（0.0%）</div>
+        <div class="bar"><i id="bar"></i></div>
+
+        <div class="history" id="history"></div>
+
+        <div style="margin-top:10px">
+          <button class="primary" id="toggle">暂停 ⏸</button>
+          <button id="slow">慢</button>
+          <button id="fast">快</button>
+          <button id="reset">重新开始</button>
         </div>
 
-        <div class="stat" style="margin-top:12px">
-          <span id="summary">0 局 / 0 步，其中探索 0 步（0.0%）</span>
+        <div class="legend">
+          <span class="dot e"></span>探索（随机）
+          <span class="dot x"></span>利用（最高分）
         </div>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <h2>② 最近发生的事</h2>
-    <div class="log" id="log">（点「走一步」开始）</div>
-  </div>
-
-  <div class="card">
-    <h2>③ 三个观察点</h2>
-    <table>
-      <tr><th>你看到的</th><th>说明</th></tr>
-      <tr><td>ε = 0 时，永远走 Q 最高的那格</td><td><b>纯利用</b>：不会发现新走法</td></tr>
-      <tr><td>ε = 1 时，每次都是随机</td><td><b>纯探索</b>：等于一个随机玩家</td></tr>
-      <tr><td>统计里的比例 ≈ ε</td><td>参数生效了；差距很大说明传参出错</td></tr>
-    </table>
-    <p>Q 表全为 0 时，「最高分」有 9 个并列——这时贪心也会在它们之间随机挑，
-       所以你会看到落点并不固定。这是 <code>choose()</code> 的细节，不是 bug。</p>
+    <h2>自己拖两次，看差别</h2>
+    <p><b>ε = 0</b>：只有金色，永远走 Q 最高那格——<b>不会发现新走法</b>。</p>
+    <p><b>ε = 1</b>：全是红色，等于一个随机玩家——<b>学过的东西用不上</b>。</p>
+    <p class="ratio">观察：把 ε 拖到 0.2，跑上 50 步左右，探索比例会稳定在 20% 附近。</p>
   </div>
 
   <div class="nav">
@@ -111,35 +112,31 @@
 </div>
 
 <script>
-var Q = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-var stats = { steps: 0, explored: 0, games: 0 };
+var Q = [0.0, 0.0, 0.35, 0.0, 0.90, 0.0, 0.0, 0.0, -0.40];
 var eps = 0.2;
-var logLines = [];
+var steps = 0;
+var explored = 0;
+var speed = 900;
+var timer = null;
+var playing = true;
 
 var gridEl = document.getElementById("grid");
-var logEl = document.getElementById("log");
+var rollEl = document.getElementById("roll");
+var pickEl = document.getElementById("pick");
 var summaryEl = document.getElementById("summary");
-var rollEl = document.getElementById("lastRoll");
-var pickEl = document.getElementById("lastPick");
+var barEl = document.getElementById("bar");
+var historyEl = document.getElementById("history");
 var epsEl = document.getElementById("epsVal");
+var toggleBtn = document.getElementById("toggle");
+var history = [];
 
-function renderGrid(hot, mode) {
+function buildGrid() {
   var html = "";
   for (var i = 0; i < 9; i++) {
-    var cls = "cell";
-    if (i === hot && mode === "explore") cls += " explore";
-    else if (i === hot) cls += " hot";
-    var mark = hot === i ? (mode === "explore" ? "随机" : "最高分") : "";
-    html += '<div class="' + cls + '"><b>' + Q[i].toFixed(2) + "</b><span>" + i + " 号 " + mark + "</span></div>";
+    html += '<div class="cell" id="cell-' + i + '"><b>' + Q[i].toFixed(2)
+      + "</b><span>" + i + " 号</span></div>";
   }
   gridEl.innerHTML = html;
-}
-
-function pushLog(text) {
-  logLines.push(text);
-  if (logLines.length > 40) logLines.shift();
-  logEl.innerHTML = logLines.join("<br/>");
-  logEl.scrollTop = logEl.scrollHeight;
 }
 
 function bestIndexes() {
@@ -152,63 +149,106 @@ function bestIndexes() {
   return out;
 }
 
+function clearFlash() {
+  for (var i = 0; i < 9; i++) {
+    var cell = document.getElementById("cell-" + i);
+    cell.classList.remove("explore", "exploit");
+  }
+}
+
+function paintStats() {
+  var ratio = steps ? explored / steps : 0;
+  summaryEl.textContent = steps + " 步，其中探索 " + explored + " 步（"
+    + (ratio * 100).toFixed(1) + "%）";
+  barEl.style.width = (ratio * 100).toFixed(1) + "%";
+}
+
+function pushHistory(kind) {
+  history.push(kind);
+  if (history.length > 40) history.shift();
+  var html = "";
+  for (var i = 0; i < history.length; i++) {
+    html += '<i class="' + history[i] + '"></i>';
+  }
+  historyEl.innerHTML = html;
+}
+
 function step() {
+  clearFlash();
   var roll = Math.random();
-  var explored = roll < eps;
+  var isExplore = roll < eps;
   var pick;
-  if (explored) {
+
+  if (isExplore) {
     pick = Math.floor(Math.random() * 9);
   } else {
     var best = bestIndexes();
     pick = best[Math.floor(Math.random() * best.length)];
   }
 
-  stats.steps += 1;
-  if (explored) stats.explored += 1;
+  steps += 1;
+  if (isExplore) explored += 1;
 
-  rollEl.innerHTML = "掷出 <b>" + roll.toFixed(2) + "</b>，ε = <b>" + eps.toFixed(2) + "</b> → "
-    + (explored ? "小于 ε，<b>探索</b>" : "不小于 ε，<b>利用</b>");
-  pickEl.innerHTML = "选 <b>" + pick + " 号格</b>（Q = " + Q[pick].toFixed(2) + "）";
-  renderGrid(pick, explored ? "explore" : "hot");
-  pushLog("第 " + stats.steps + " 步：" + (explored ? "探索" : "利用") + " → " + pick + " 号格");
-  paintSummary();
+  rollEl.innerHTML = "掷出 <b>" + roll.toFixed(2) + "</b>，ε = " + eps.toFixed(2)
+    + " → " + (isExplore ? "小于 ε，<b>探索</b>" : "不小于 ε，<b>利用</b>");
+  pickEl.innerHTML = "落在 <b>" + pick + " 号格</b>（Q = " + Q[pick].toFixed(2) + "）";
+
+  var cell = document.getElementById("cell-" + pick);
+  cell.classList.add(isExplore ? "explore" : "exploit");
+  pushHistory(isExplore ? "e" : "x");
+  paintStats();
 }
 
-function paintSummary() {
-  var ratio = stats.steps ? stats.explored / stats.steps : 0;
-  summaryEl.textContent = stats.games + " 局 / " + stats.steps + " 步，其中探索 "
-    + stats.explored + " 步（" + (ratio * 100).toFixed(1) + "%）";
+function schedule() {
+  if (timer) { clearInterval(timer); timer = null; }
+  if (!playing) return;
+  timer = setInterval(step, speed);
 }
 
-document.getElementById("step").addEventListener("click", step);
-
-document.getElementById("run20").addEventListener("click", function () {
-  for (var i = 0; i < 20; i++) step();
-});
-
-document.getElementById("resetStats").addEventListener("click", function () {
-  stats = { steps: 0, explored: 0, games: 0 };
-  logLines = [];
-  logEl.innerHTML = "（统计已清空）";
-  rollEl.textContent = "还没掷骰子";
-  pickEl.textContent = "——";
-  renderGrid(-1, "hot");
-  paintSummary();
-});
-
-document.getElementById("resetQ").addEventListener("click", function () {
-  Q = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  renderGrid(-1, "hot");
-  pushLog("Q 表已清空：所有格子回到 0.00，此时贪心也是在 9 格里随机挑");
-});
+function setSpeed(ms) {
+  speed = ms;
+  schedule();
+  document.getElementById("slow").classList.remove("primary");
+  document.getElementById("fast").classList.remove("primary");
+}
 
 document.getElementById("eps").addEventListener("input", function (ev) {
   eps = parseFloat(ev.target.value);
   epsEl.textContent = eps.toFixed(2);
 });
 
-renderGrid(-1, "hot");
-paintSummary();
+toggleBtn.addEventListener("click", function () {
+  playing = !playing;
+  toggleBtn.textContent = playing ? "暂停 ⏸" : "继续 ⏵";
+  toggleBtn.classList.toggle("primary", playing);
+  schedule();
+});
+
+document.getElementById("slow").addEventListener("click", function () {
+  setSpeed(1500);
+  this.classList.add("primary");
+});
+
+document.getElementById("fast").addEventListener("click", function () {
+  setSpeed(350);
+  this.classList.add("primary");
+});
+
+document.getElementById("reset").addEventListener("click", function () {
+  steps = 0;
+  explored = 0;
+  history = [];
+  clearFlash();
+  historyEl.innerHTML = "";
+  rollEl.textContent = "…… 准备开始 ……";
+  pickEl.innerHTML = "&nbsp;";
+  paintStats();
+});
+
+buildGrid();
+paintStats();
+setTimeout(function () { step(); }, 400);
+schedule();
 </script>
 </body>
 </html>
