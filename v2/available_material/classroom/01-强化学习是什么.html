@@ -63,98 +63,149 @@
   </div>
 
   <div class="card">
-    <h2>① 形式化：一个五元组</h2>
-    <p>强化学习的问题写成 Markov 决策过程（MDP）：</p>
-    <div class="f">M = ⟨ S, A, P, R, γ ⟩
-      <small>S 状态集　A 动作集　P(s′|s,a) 转移概率　R 奖励　γ∈[0,1) 折扣因子</small>
-    </div>
+    <h2>① 我们最大化的到底是什么</h2>
+    <p><b>不是"下一步的奖励"，而是"从现在到结束，所有奖励加起来、并按时间打折"。</b></p>
+
+    <p>假设 γ = 0.9，同一个局面有两条路可走：</p>
     <table>
-      <tr><th>符号</th><th>五子棋里是什么</th></tr>
-      <tr><td>S</td><td>所有可能的棋盘局面（含轮到谁）</td></tr>
-      <tr><td>A</td><td>225 个落点（空位子集）</td></tr>
-      <tr><td>P</td><td>确定性：落下就变，概率 1</td></tr>
-      <tr><td>R</td><td>终局才给：赢 +1，输 −1，和 0（其余步 0）</td></tr>
-      <tr><td>γ</td><td>越接近 1，越在乎"远期的赢"</td></tr>
+      <tr><th>走法</th><th>立刻拿到</th><th>之后</th><th>回报 G</th></tr>
+      <tr><td>A · 吃掉一个小子</td><td>+0.2</td><td>这局后面没戏</td><td><b>0.2</b></td></tr>
+      <tr><td>B · 弃掉这一步，三步后成五</td><td>0</td><td>第 3 步赢，+1</td><td>0.9³ × 1 = <b>0.729</b></td></tr>
     </table>
-    <p class="lead">注意：<b>五子棋的奖励是稀疏的</b>——几十步里只有最后一步非零。这一点决定了很多设计（见 ④）。</p>
+    <p>按"下一步奖励"比，A 赢；按"回报"比，<b>B 赢（0.729 &gt; 0.2）</b>。</p>
+
+    <div class="key">
+      <b>γ 决定你看多远：</b>
+      γ = 0.9 时，10 步之后的 +1 只值 0.9<sup>10</sup> ≈ 0.35；
+      γ = 0.99 时值 0.9；γ = 0.5 时只值 0.001。
+      <b>γ 越小，越短视；γ 越大，越愿意等。</b>
+    </div>
   </div>
 
   <div class="card">
-    <h2>② 目标：最大化回报，不是最大化下一步奖励</h2>
+    <h2>② 回报怎么算</h2>
     <div class="f">G<sub>t</sub> = r<sub>t+1</sub> + γ r<sub>t+2</sub> + γ² r<sub>t+3</sub> + ⋯
-      <small>从第 t 步起的折扣累计奖励</small>
+      <small>每一步的奖励，乘上自己那一步的折扣</small>
     </div>
-    <p>γ = 0.9、连续 3 步各得 1：<code>G = 1 + 0.9 + 0.81 = 2.71</code>。</p>
-    <p class="lead">γ 的作用：让"早赢"比"晚赢"更值钱，也让无穷和收敛。</p>
+    <p>γ = 0.9，连续 3 步各得 1：</p>
+    <table>
+      <tr><th>步</th><th>奖励</th><th>乘的折扣</th><th>折后</th></tr>
+      <tr><td>第 1 步</td><td>1</td><td>1</td><td>1.000</td></tr>
+      <tr><td>第 2 步</td><td>1</td><td>0.9</td><td>0.900</td></tr>
+      <tr><td>第 3 步</td><td>1</td><td>0.81</td><td>0.810</td></tr>
+      <tr><td colspan="3"><b>G 合计</b></td><td><b>2.71</b></td></tr>
+    </table>
+    <p class="lead">五子棋里更简单：中间步奖励全是 0，只有终局那一步是 ±1。
+       所以 G 就是"终局奖励 × γ<sup>中间走了几步</sup>"。</p>
   </div>
 
   <div class="card">
-    <h2>③ Q 函数：对"某个局面下走某步"的估值</h2>
-    <div class="f">Q(s, a) = E[ G<sub>t</sub> | S<sub>t</sub> = s, A<sub>t</sub> = a ]
-      <small>期望，因为对手会动、后面还有随机性</small>
-    </div>
-    <p>最优 Q 满足 Bellman 方程。<b>注意：单人游戏和双人游戏的写法不一样。</b></p>
-
-    <h3>单人（走迷宫、单机游戏）</h3>
-    <div class="f">Q*(s, a) = E[ r + γ · max<sub>a′</sub> Q*(s′, a′) ]
-      <small>下一步还是我走，我挑最好的 → max</small>
-    </div>
-
-    <h3>双人零和（五子棋）</h3>
-    <div class="f">Q*(s, a) = E[ r + γ · min<sub>a′</sub> Q*(s′, a′) ]
-      <small>我走完轮到对手，他会挑对我最不利的 → min</small>
-    </div>
-    <div class="f">或等价的 negamax 写法：　V(s) = max<sub>a</sub> [ r + γ · ( −V(s′) ) ]
-      <small>V 是“轮到走棋那一方”的价值；对手的价值取负就是我的损失</small>
-    </div>
+    <h2>③ Bellman 方程：先看一个人走的情况</h2>
+    <p>一条 3 格的走廊，最右端是终点，走过去得 +1。中间没有奖励。</p>
+    <div class="f">格子0  ──▶  格子1  ──▶  格子2  ──▶  终点(+1)</div>
+    <p>如果 γ = 0.9，三步价值是多少？<b>从终点倒着推：</b></p>
+    <table>
+      <tr><th>位置</th><th>算式</th><th>价值 V</th></tr>
+      <tr><td>格子2</td><td>V = 0 + 0.9 × (终点的 1)</td><td><b>0.9</b></td></tr>
+      <tr><td>格子1</td><td>V = 0 + 0.9 × (格子2 的 0.9)</td><td><b>0.81</b></td></tr>
+      <tr><td>格子0</td><td>V = 0 + 0.9 × (格子1 的 0.81)</td><td><b>0.729</b></td></tr>
+    </table>
     <div class="key">
-      <b>为什么五子棋不是 max：</b>对手不会配合你。用 max 等于假设“我走完之后，
-      下一步还是我挑最好的”，这在双人游戏里是错的。
+      <b>这就是 Bellman 方程：</b>这个位置的价值 = 立刻拿到的奖励 + 折扣 × 下一个位置的价值。
       <br/><br/>
-      v1 搜索里那句 <code>score = -score</code>，就是把 min 写成了负号。
+      <code>V(s) = r + γ · V(s′)</code>
+      <br/><br/>
+      <b>它不是在讲道理，是在说"价值之间互相定义"</b>——知道终点的价值，就能倒推出前面每一格。
     </div>
+    <h3>如果每格有多个出口呢</h3>
+    <p>那就对下一步取最大值（因为下一步还是<b>我</b>在选）：</p>
+    <div class="f">V(s) = r + γ · max<sub>a</sub> V(s′)
+      <small>单人游戏：下一步由我挑，所以挑最好的</small>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>④ 从"一个人走"到"两个人下"：分三步</h2>
+
+    <h3>第 1 步：只有我走</h3>
+    <div class="f">V(s) = r + γ · max<sub>a</sub> V(s′)</div>
+    <p>因为下一步还是我，我挑最好的。</p>
+
+    <h3>第 2 步：多了一个对手，但他乱走</h3>
+    <div class="f">V(s) = r + γ · 平均值<sub>a</sub> V(s′)
+      <small>我不知道他走哪，只能按概率取平均（期望）</small>
+    </div>
+
+    <h3>第 3 步：对手不傻，他会挑对我不利的</h3>
+    <div class="f">V(s) = r + γ · min<sub>a</sub> V(s′)
+      <small>他每一步都在压低我的价值 → 最小值</small>
+    </div>
+
     <div class="key">
-      <b>骨架仍在：</b>Q 值之间互相定义。知道所有 Q*，策略就是每步取 argmax。
-      <b>学习 = 用数据把这个自洽关系逼近。</b>
+      <b>三步只差一个符号：max → 平均 → min。</b>
+      区别来自"谁在选"：我选（max）、瞎选（平均）、对手选（min）。
     </div>
+
+    <h3>negamax 写法：把 min 藏进负号</h3>
+    <p>如果让函数返回"<b>轮到走棋那一方</b>的价值"，那我的 min 就变成他的 max：</p>
+    <div class="f">V(s) = max<sub>a</sub> [ r + γ · ( −V(s′) ) ]
+      <small>对手的价值取负，就是我的损失</small>
+    </div>
+    <p class="lead">v1 搜索里的 <code>score = -score</code>，就是这一行的实现。</p>
   </div>
 
   <div class="card">
-    <h2>④ 两种把数据变成 Q 的方法</h2>
+    <h2>⑤ MC 和 TD：一个等到底，一个走一步就学</h2>
 
-    <h3>方法 A：Monte Carlo（整局结束后回填）</h3>
-    <div class="f">Q(s,a) ← Q(s,a) + α [ G<sub>t</sub> − Q(s,a) ]
-      <small>G 是这一局真实走完的回报</small>
+    <table>
+      <tr><th></th><th>MC（整局回填）</th><th>TD（走一步就更新）</th></tr>
+      <tr><td>什么时候学</td><td>一局结束</td><td>每走一步</td></tr>
+      <tr><td>用什么当目标</td><td>真实的整局回报 <code>G</code></td><td>奖励 + 折扣×下一步的估计 <code>r + γV(s′)</code></td></tr>
+      <tr><td>优点</td><td>无偏</td><td>方差小、能边下边学</td></tr>
+      <tr><td>缺点</td><td>必须等终局；方差大</td><td>用估计当目标，有偏</td></tr>
+    </table>
+
+    <h3>动画：值是怎么从终点"倒着传回来"的</h3>
+    <p class="lead">下面这条走廊终点有 +1。每点一次「跑一局」，就做一局 TD 更新，看价值从终点往回传。</p>
+
+    <div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0">
+      <div id="corridor" style="display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap"></div>
+      <div style="text-align:center;margin-top:12px">
+        <button class="btn primary" id="tdRun">跑一局</button>
+        <button class="btn" id="tdReset">重置</button>
+        <span style="font-size:12px;color:#7a7166;margin-left:8px" id="tdEp">第 0 局</span>
+      </div>
+      <div id="tdLog" style="font-size:12px;color:#7a7166;margin-top:10px;min-height:34px;text-align:center"></div>
     </div>
-    <p>我们课堂里 <a href="02-q学习动画.html">02 页</a> 演示的就是这种：一局下完，赢家 +1、输家 −1，回头把走过的每步朝结果挪一半。</p>
 
-    <h3>方法 B：Temporal Difference（每走一步就估）</h3>
-    <div class="f">Q(s,a) ← Q(s,a) + α [ r + γ · max<sub>a′</sub> Q(s′,a′) − Q(s,a) ]
-      <small>方括号里叫 TD 误差，用“下一步的估计”代替“整局的真实回报”</small>
-    </div>
-    <p><b>差别：</b>MC 要等一局结束、方差大；TD 每步都能学、方差小但有偏差。五子棋奖励稀疏，TD 更常用。</p>
-
-    <h3>手算一个 TD 更新</h3>
-    <p>设 γ = 0.9、α = 0.5，当前 <code>Q(s,a) = 0.2</code>，走完这步拿到 <code>r = 0</code>，
-       下一局面里最好的 <code>Q(s′,a′) = 0.5</code>。</p>
-    <div class="f">目标 = r + γ·max Q(s′,a′) = 0 + 0.9 × 0.5 = 0.45
-误差 = 0.45 − 0.2 = 0.25
-Q ← 0.2 + 0.5 × 0.25 = <b>0.325</b></div>
-  </div>
-
-  <div class="card">
-    <h2>⑤ 探索：为什么不能一直走"当前最好"</h2>
-    <p>用 ε-greedy：</p>
-    <div class="f">以概率 ε 随机选一个动作；以概率 1−ε 选 argmax<sub>a</sub> Q(s,a)
-      <small>我们 02 页里 ε = 0.2</small>
-    </div>
     <p class="lead">
-      不探索会怎样：Q 全是 0 时随便选了一步赢了，之后永远只走那一步——<b>从没试过的动作永远保持 0</b>，也就永远不知道它好不好。
+      观察两件事：<b>①</b> 第 1 局结束后，只有紧挨终点的那格变正；
+      <b>②</b> 之后每跑一局，正值就往左多传一格。这就是 TD 的"自举"：
+      用邻居的估计来更新自己。
     </p>
   </div>
 
+  <h2>⑥ 形式化：MDP 五元组</h2>
+    <p>前面三节讲的东西，可以写成一个五元组：</p>
+    <div class="f">M = ⟨ S, A, P, R, γ ⟩
+      <small>S 状态集　A 动作集　P(s′|s,a) 转移　R 奖励　γ 折扣</small>
+    </div>
+    <table>
+      <tr><th>符号</th><th>五子棋里是什么</th></tr>
+      <tr><td>S</td><td>所有棋盘局面（含轮到谁）</td></tr>
+      <tr><td>A</td><td>225 个落点（空位子集）</td></tr>
+      <tr><td>P</td><td>确定性：落下就变，概率 1</td></tr>
+      <tr><td>R</td><td>终局才给：赢 +1、输 −1、和 0；中间步全是 0</td></tr>
+      <tr><td>γ</td><td>越接近 1，越愿意等（愿意为远期胜利放弃眼前小利）</td></tr>
+    </table>
+    <div class="key">
+      <b>先记住这一条：</b>五子棋的奖励是<b>稀疏</b>的——几十步里只有最后一步非零。
+      这决定了后面为什么必须用 TD/自举，而不能只等整局结果。
+    </div>
+  </div>
+
   <div class="card">
-    <h2>⑥ 表格法：一张真正的表</h2>
+    <h2>⑦ 表格法：一张真正的表</h2>
     <p><b>定义：</b>把每个「状态 + 动作」当作字典的键，分数当作值。</p>
     <div class="f">Q = { (棋盘字符串, 落点) : 分数 }
       <small>查表 O(1)，没有任何计算</small>
@@ -177,7 +228,7 @@ Q ← 0.2 + 0.5 × 0.25 = <b>0.325</b></div>
   </div>
 
   <div class="card">
-    <h2>⑦ 线性近似：把「表」换成「加权和」</h2>
+    <h2>⑧ 线性近似：把「表」换成「加权和」</h2>
     <p><b>定义：</b>不存每个局面，而是存<b>一组权重</b>，用特征算分。</p>
     <div class="f">Q(s,a) = w<sub>1</sub>·f<sub>1</sub>(s,a) + w<sub>2</sub>·f<sub>2</sub>(s,a) + … + w<sub>n</sub>·f<sub>n</sub>(s,a)
       <small>f 是特征（人设计），w 是参数（要学的）</small>
@@ -216,7 +267,7 @@ w<sub>2</sub> ← 0.0 + 0.1 × (−0.5) × 1 = <b>−0.05</b></div>
   </div>
 
   <div class="card">
-    <h2>⑧ 神经网络：让「特征」也由数据学</h2>
+    <h2>⑨ 神经网络：让「特征」也由数据学</h2>
     <p><b>定义：</b>把整个棋盘喂进一个函数，输出分数或落点概率。</p>
     <div class="f">Q(s,a) = f<sub>θ</sub>(s,a)
       <small>θ 是几十万到几十亿个参数；f 是若干层线性变换 + 非线性</small>
@@ -243,7 +294,7 @@ w<sub>2</sub> ← 0.0 + 0.1 × (−0.5) × 1 = <b>−0.05</b></div>
   </div>
 
   <div class="card">
-    <h2>⑨ 三者对比：一句话记住区别</h2>
+    <h2>⑩ 三者对比：一句话记住区别</h2>
     <table>
       <tr><th></th><th>表格</th><th>线性</th><th>网络</th></tr>
       <tr><td>存的是什么</td><td>每个局面的分数</td><td>一组权重</td><td>一大组权重</td></tr>
@@ -261,7 +312,7 @@ w<sub>2</sub> ← 0.0 + 0.1 × (−0.5) × 1 = <b>−0.05</b></div>
   </div>
 
   <div class="card">
-    <h2>⑩ 小测</h2>
+    <h2>⑪ 小测</h2>
 
     <div class="quiz" id="q1">
       <h3>1 · TD 目标怎么算？γ=0.9，r=0，下一步最优 Q=0.5，目标值是多少？</h3>
@@ -321,7 +372,7 @@ w<sub>2</sub> ← 0.0 + 0.1 × (−0.5) × 1 = <b>−0.05</b></div>
   </div>
 
   <div class="card">
-    <h2>⑪ 和 v2 的对应</h2>
+    <h2>⑫ 和 v2 的对应</h2>
     <table>
       <tr><th>本课内容</th><th>用在 v2 哪一步</th></tr>
       <tr><td>MC 回填（④-A）</td><td>02 页演示；M4 的起点</td></tr>
@@ -372,6 +423,66 @@ document.getElementById("check4").addEventListener("click", function () {
     fb.textContent = "不对。225 × 0.477 ≈ 107.3 → 数量级是 10 的 107 次方。";
   }
 });
+
+// ---- TD 走廊动画 ----
+var TD = { V: [0, 0, 0], alpha: 0.5, gamma: 0.9, ep: 0, done: false };
+
+function tdRender(log) {
+  var box = document.getElementById("corridor");
+  if (!box) return;
+  var html = "";
+  for (var i = 0; i < 3; i++) {
+    html += '<div style="text-align:center;min-width:86px">' +
+              '<div style="border:1px solid #d8d0c2;border-radius:8px;padding:10px 6px;' +
+                   'background:' + (TD.V[i] > 0.01 ? "#fbf6ea" : "#fff") + '">' +
+                '<div style="font-size:12px;color:#7a7166">格子 ' + i + '</div>' +
+                '<div style="font-size:15px;font-weight:700;color:#1f5c4d">' + TD.V[i].toFixed(3) + '</div>' +
+              '</div></div>' +
+              '<div style="color:#c08a2e;font-size:18px">→</div>';
+  }
+  html += '<div style="text-align:center;min-width:86px">' +
+            '<div style="border:1px solid #c08a2e;border-radius:8px;padding:10px 6px;background:#fdf6e6">' +
+              '<div style="font-size:12px;color:#7a7166">终点</div>' +
+              '<div style="font-size:15px;font-weight:700;color:#c08a2e">+1</div>' +
+            '</div></div>';
+  box.innerHTML = html;
+  var ep = document.getElementById("tdEp");
+  if (ep) ep.textContent = "第 " + TD.ep + " 局";
+}
+
+function tdReset() {
+  TD.V = [0, 0, 0];
+  TD.ep = 0;
+  tdRender("");
+  var log = document.getElementById("tdLog");
+  if (log) log.textContent = "值全为 0。点「跑一局」开始。";
+}
+
+function tdRunOne() {
+  if (TD.ep >= 12) return;
+  TD.ep += 1;
+  var changed = [];
+  for (var i = 0; i < 3; i++) {
+    var next = (i === 2) ? 1.0 : TD.V[i + 1];   // 走到终点得 1，否则用下一格的估计
+    var target = (i === 2) ? 1.0 : 0 + TD.gamma * next;
+    var before = TD.V[i];
+    TD.V[i] = before + TD.alpha * (target - before);
+    if (Math.abs(TD.V[i] - before) > 1e-6) {
+      changed.push("格子" + i + " " + before.toFixed(3) + "→" + TD.V[i].toFixed(3));
+    }
+  }
+  tdRender();
+  var log = document.getElementById("tdLog");
+  if (log) log.innerHTML = "第 " + TD.ep + " 局更新：" + (changed.join("　") || "无变化");
+}
+
+(function () {
+  var r = document.getElementById("tdRun");
+  var s = document.getElementById("tdReset");
+  if (r) r.addEventListener("click", tdRunOne);
+  if (s) s.addEventListener("click", tdReset);
+  tdRender();
+})();
 </script>
 </body>
 </html>
