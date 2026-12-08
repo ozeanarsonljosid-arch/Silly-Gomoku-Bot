@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>07 · MCTS 动画：访问分布是怎么长出来的</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.78}
+  header{padding:26px 30px 4px;max-width:900px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left}
+  th{color:var(--muted);font-weight:600}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
+  svg{width:100%;height:auto;display:block}
+  .edge{stroke:#c9c1b2;stroke-width:1.6}
+  .nobox{fill:#fff;stroke:#d8d0c2;stroke-width:1.5}
+  .nobox.hot{fill:#fff8e6;stroke:#c08a2e;stroke-width:2.6}
+  button{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;
+         border:1px solid var(--line);background:#fff;cursor:pointer;margin:0 6px 6px 0}
+  button.primary{background:var(--core);color:#fff;border-color:var(--core)}
+  .log{background:#2b2b2b;color:#eee;border-radius:8px;padding:10px 12px;
+       font-size:12.5px;min-height:60px;max-height:150px;overflow:auto}
+  .dist{display:flex;gap:18px;font-size:13px;margin-top:10px;flex-wrap:wrap}
+  .dist div b{color:var(--core)}
+  .nav{display:flex;justify-content:space-between;font-size:13px;margin-top:18px}
+  a{color:var(--core)}
+  .lead{color:#6b6255;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>07 · MCTS 动画：访问分布是怎么长出来的</h1>
+  <p>根节点 3 个候选。点「模拟一次」，看它怎么挑、挑完怎么记账；点「跑 20 次」看分布收敛。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <div class="key">
+      <b>一句话：</b>MCTS 把候选的每一步<b>反复试</b>。
+      试得最多的那步，就是它认为最好的；
+      <b>各步被试次数的比例，叫"访问分布"</b>——这就是它给网络的训练目标。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>① 树长这样</h2>
+    <svg viewBox="0 0 860 260" id="tree" role="img" aria-label="MCTS 树"></svg>
+    <p class="lead" id="hint">还没开始。点下面的「模拟一次」。</p>
+
+    <div style="margin-top:10px">
+      <button class="btn primary" id="one">模拟一次 ▶</button>
+      <button class="btn" id="twenty">跑 20 次</button>
+      <button class="btn" id="reset">重置</button>
+      <span style="font-size:12px;color:#7a7166" id="count">已模拟 0 次</span>
+    </div>
+
+    <div class="dist" id="dist"></div>
+  </div>
+
+  <div class="card">
+    <h2>② 每次模拟做了什么</h2>
+    <div class="log" id="log">（等待第一次模拟）</div>
+  </div>
+
+  <div class="card">
+    <h2>③ 挑选规则（这里简化过）</h2>
+    <table>
+      <tr><th>情况</th><th>挑谁</th><th>为什么</th></tr>
+      <tr><td>有候选还没试过</td><td>先试它</td><td>不试永远不知道它好不好</td></tr>
+      <tr><td>都试过了</td><td>挑"平均分高"的；试得少的额外加分</td><td>分高 = 利用；试得少 = 探索</td></tr>
+    </table>
+    <p class="lead">
+      完整版用一个叫 PUCT 的公式把这两项加起来；这里用简化版，
+      但"先都试一遍，之后偏向好的"这个行为是一样的。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>④ 看懂这三件事，MCTS 就懂了 80%</h2>
+    <table>
+      <tr><th>你会看到</th><th>说明什么</th></tr>
+      <tr><td>前 3 次分别试 A、B、C</td><td><b>探索</b>：每个先各试一次</td></tr>
+      <tr><td>之后 A 被反复试</td><td><b>利用</b>：分高的多试</td></tr>
+      <tr><td>访问比例稳定在 70/20/10 附近</td><td><b>分布收敛</b>：这就是策略目标</td></tr>
+    </table>
+    <div class="key">
+      <b>为什么这是"更强的老师"：</b>网络的第一直觉只是"看一眼"，
+      搜索是"想了 800 次"。让网络模仿后者，下次直觉就更准。
+    </div>
+  </div>
+
+  <div class="nav">
+    <a href="index.html">← 返回课程表</a>
+    <a href="04-自博弈.html">回看：自博弈 →</a>
+  </div>
+</div>
+
+<script>
+var CH = [
+  { name: "A", trueValue: 0.85, n: 0, w: 0 },
+  { name: "B", trueValue: 0.45, n: 0, w: 0 },
+  { name: "C", trueValue: 0.15, n: 0, w: 0 }
+];
+var totalSims = 0;
+var lastPick = -1;
+
+function pick() {
+  // 1) 有没试过的先试
+  for (var i = 0; i < CH.length; i++) if (CH[i].n === 0) return i;
+  // 2) 都试过：Q + 探索奖励（简化 PUCT）
+  var sum = CH.reduce(function (a, c) { return a + c.n; }, 0);
+  var best = -1e18, bi = 0;
+  for (var k = 0; k < CH.length; k++) {
+    var q = CH[k].w / CH[k].n;
+    var explore = 1.4 * Math.sqrt(sum) / (1 + CH[k].n);
+    var score = q + explore;
+    if (score > best) { best = score; bi = k; }
+  }
+  return bi;
+}
+
+function evaluate(idx) {
+  // 真实值 + 噪声：模拟"评估有误差"
+  return Math.max(-1, Math.min(1, CH[idx].trueValue + (Math.random() - 0.5) * 0.2));
+}
+
+function simulateOnce(logLines) {
+  var idx = pick();
+  var firstTime = CH[idx].n === 0;
+  var v = evaluate(idx);
+  CH[idx].n += 1;
+  CH[idx].w += v;
+  totalSims += 1;
+  lastPick = idx;
+
+  var q = (CH[idx].w / CH[idx].n).toFixed(2);
+  var why = firstTime ? "还没试过，先试它" : "平均分/" + "探索加分后最高";
+  if (logLines) {
+    logLines.push("第 " + totalSims + " 次：试 " + CH[idx].name + " → 评分 " + v.toFixed(2) +
+      "（" + why + "）→ " + CH[idx].name + " 累计 " + CH[idx].n + " 次，平均 " + q);
+  }
+}
+
+function render() {
+  var svg = document.getElementById("tree");
+  if (!svg) return;
+  var W = 860, H = 260;
+  var rootX = W / 2, rootY = 50;
+  var xs = [180, 430, 680], y = 180;
+  var s = "";
+  s += '<line class="edge" x1="' + rootX + '" y1="' + (rootY + 28) + '" x2="' + xs[0] + '" y2="' + (y - 28) + '"/>';
+  s += '<line class="edge" x1="' + rootX + '" y1="' + (rootY + 28) + '" x2="' + xs[1] + '" y2="' + (y - 28) + '"/>';
+  s += '<line class="edge" x1="' + rootX + '" y1="' + (rootY + 28) + '" x2="' + xs[2] + '" y2="' + (y - 28) + '"/>';
+
+  s += '<rect class="nobox" x="' + (rootX - 70) + '" y="' + (rootY - 28) + '" width="140" height="56" rx="8"/>';
+  s += '<text x="' + rootX + '" y="' + (rootY - 6) + '" text-anchor="middle" font-size="13" font-weight="600">根（当前局面）</text>';
+  s += '<text x="' + rootX + '" y="' + (rootY + 14) + '" text-anchor="middle" font-size="11" fill="#7a7166">模拟 ' + totalSims + ' 次</text>';
+
+  for (var i = 0; i < 3; i++) {
+    var c = CH[i];
+    var hot = (i === lastPick && totalSims > 0);
+    var q = c.n ? (c.w / c.n).toFixed(2) : "—";
+    s += '<rect class="nobox' + (hot ? " hot" : "") + '" x="' + (xs[i] - 80) + '" y="' + (y - 34) + '" width="160" height="86" rx="8"/>';
+    s += '<text x="' + xs[i] + '" y="' + (y - 12) + '" text-anchor="middle" font-size="15" font-weight="700">' + c.name + '</text>';
+    s += '<text x="' + xs[i] + '" y="' + (y + 8) + '" text-anchor="middle" font-size="12" fill="#1f5c4d">访问 ' + c.n + ' 次</text>';
+    s += '<text x="' + xs[i] + '" y="' + (y + 26) + '" text-anchor="middle" font-size="12" fill="#7a7166">平均分 ' + q + '</text>';
+    s += '<text x="' + xs[i] + '" y="' + (y + 44) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#c08a2e">' +
+      (totalSims ? (100 * c.n / totalSims).toFixed(1) + "%" : "—") + '</text>';
+  }
+  svg.innerHTML = s;
+
+  var dist = document.getElementById("dist");
+  if (dist) {
+    dist.innerHTML =
+      '<div>访问分布（策略目标）：' +
+      CH.map(function (c) {
+        return '<b>' + c.name + '</b> ' + (totalSims ? (100 * c.n / totalSims).toFixed(1) : "0.0") + '%';
+      }).join('　') + '</div>';
+  }
+
+  var cnt = document.getElementById("count");
+  if (cnt) cnt.textContent = "已模拟 " + totalSims + " 次";
+
+  var hint = document.getElementById("hint");
+  if (hint) {
+    if (totalSims === 0) hint.textContent = "还没开始。点下面的「模拟一次」。";
+    else {
+      var leader = CH.slice().sort(function (a, b) { return b.n - a.n; })[0];
+      hint.textContent = "现在被访问最多的是 " + leader.name + "（" + leader.n + " 次）。" +
+        (totalSims >= 10 ? "分布已经比较稳定了。" : "继续跑，分布会更稳。");
+    }
+  }
+}
+
+function pushLog(lines) {
+  var el = document.getElementById("log");
+  if (!el) return;
+  el.innerHTML = lines.join("<br/>");
+  el.scrollTop = el.scrollHeight;
+}
+
+var LOG = [];
+document.getElementById("one").addEventListener("click", function () {
+  simulateOnce(LOG);
+  pushLog(LOG.slice(-30));
+  render();
+});
+
+document.getElementById("twenty").addEventListener("click", function () {
+  for (var i = 0; i < 20; i++) simulateOnce(LOG);
+  pushLog(LOG.slice(-30));
+  render();
+});
+
+document.getElementById("reset").addEventListener("click", function () {
+  CH.forEach(function (c) { c.n = 0; c.w = 0; });
+  totalSims = 0;
+  lastPick = -1;
+  LOG = [];
+  pushLog(["（已重置）"]);
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
