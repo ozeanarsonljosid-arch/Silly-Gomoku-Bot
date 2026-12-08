@@ -94,37 +94,63 @@ def threat_score_for(board: list[list[int]], player: int) -> int:
     return total
 
 
-def evaluate_with_fours(board: list[list[int]], player: int) -> tuple[int, int, int]:
-    """一次扫描同时算五样：净分、我方四数、对方四数、我方"三的方向数"、对方"三的方向数"。
+def evaluate_with_fours(
+    board: list[list[int]], player: int
+) -> tuple[int, int, int, int, int]:
+    """扫一遍棋盘，同时给出"分数"和四种"致命形状"的计数。
 
-    为什么要数"四"：静态分**不知道轮到谁走**。
-    双方都有活四时，谁的"四"分略高，评估就偏向谁——但真正说话的是先手：
-    轮到谁，谁就能立刻成五。
+    ── 参数 ──────────────────────────────────────────────
+        board  : 15×15 的二维列表，0 = 空、1 = 黑、2 = 白
+        player : 站在谁的角度算（1 = 黑，2 = 白）
 
-    返回值 (net, my_fours, opp_fours)：
-        my_fours  ≥ 1  → 我方有四点，下一手成五
-        opp_fours ≥ 2  → 对方有活四/双四，堵不完
-        my_three_dirs  ≥ 2  → 两个不同方向都有三 = 双活三，下一手做活四，对手堵不完
+    ── 返回（5 个整数，顺序不能错）──────────────────────
+        net        静态净分 = 我的窗口分 − 对方的窗口分
+        my_fours   我的"四"窗口数
+        opp_fours  对方的"四"窗口数
+        my_threes  我有"三"的**方向数**
+        opp_threes 对方有"三"的方向数
+
+    ── 什么叫"四"窗口 ───────────────────────────────────
+        长度 5 的格子，里面正好 4 颗我的子、0 颗对方的子。
+        这个窗口那个空格，就是我"下一手能成五"的点。
+
+            ● ● ● ● ○   → 算 1 个（这个窗口 4 颗黑子）
+            ○ ● ● ● ● ○ → 算 2 个（活四，左右各一个窗口，两头都能成五）
+            B ● ● ● ● ○ → 算 1 个（冲四；被堵死的那一边不算）
+
+    ── 什么叫"三的方向数" ───────────────────────────────
+        长度 5 的格子里正好 3 颗我的子、0 颗对方的子。
+        **同一个方向只算一次**——因为一个三的两端都算同一条线，
+        不去重的话，一个普通活三会被数成 2，误判成"双活三"。
+
+            横三 + 竖三   → my_threes = 2（两个方向 → 双活三）
+            只有横三      → my_threes = 1（同方向只记一次）
+
+    ── 为什么要单独数这些 ───────────────────────────────
+        net 是"静态"的，它不知道轮到谁走：
+        双方都有活四时，谁的窗口分高就偏向谁。可真正决定胜负的是先手。
+        所以把四个计数交回调用方，由它在叶子处做"谁说话"的判断。
     """
     opponent = WHITE if player == BLACK else BLACK
-    mine = theirs = 0
-    my_fours = opp_fours = 0
-    my_three_dirs: set[tuple[int, int]] = set()
+    mine = theirs = 0                                   # 两边的窗口分（最后相减）
+    my_fours = opp_fours = 0                            # 两边各有几个"四"窗口
+    my_three_dirs: set[tuple[int, int]] = set()         # 我用方向去重的"三"
     opp_three_dirs: set[tuple[int, int]] = set()
 
     for window, direction in iter_windows_with_dir(board):
         has_me = player in window
         has_opp = opponent in window
+        # 一个窗口里黑白都有 → 谁也连不成五 → 这个窗口对双方都没意义
         if has_me and has_opp:
             continue
 
         if has_me:
-            k = window.count(player)
-            mine += THREAT_SCORE[k]
+            k = window.count(player)                    # 这个窗口里有我几颗子
+            mine += THREAT_SCORE[k]                     # 按子数加分：0/1/10/200/20000/1000000
             if k == 4:
-                my_fours += 1
+                my_fours += 1                           # 4 颗 → 下一手能成五
             elif k == 3:
-                my_three_dirs.add(direction)
+                my_three_dirs.add(direction)            # 3 颗 → 记下方向（同向只记一次）
         elif has_opp:
             k = window.count(opponent)
             theirs += THREAT_SCORE[k]
@@ -133,7 +159,8 @@ def evaluate_with_fours(board: list[list[int]], player: int) -> tuple[int, int, 
             elif k == 3:
                 opp_three_dirs.add(direction)
 
-    # 返回值里多带两个"三个方向数"：两个不同方向都有三 → 双活三/双三
+    # 顺序固定：(净分, 我四, 敌四, 我三方向数, 敌三方向数)
+    # 两个不同方向都有三 → 双活三；两个四窗口 → 活四/双四
     return mine - theirs, my_fours, opp_fours, len(my_three_dirs), len(opp_three_dirs)
 
 

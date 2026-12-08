@@ -361,18 +361,42 @@ class Searcher:
                     # 精确值：必胜 +WIN_SCORE，必败 −WIN_SCORE，和棋 0
                     return WIN_SCORE * exact["result"], None
 
+            # 扫一遍棋盘，拿回 5 个数字：
+            #   value      = 静态净分（我的窗口分 − 对方的）
+            #   my_fours   = 我有几个"四"窗口（4 颗我子 + 0 颗敌子）
+            #   opp_fours  = 对方有几个
+            #   my_threes  = 我有几个"方向"上有三（同方向只算一次）
+            #   opp_threes = 对方有几个
             value, my_fours, opp_fours, my_threes, opp_threes = evaluate_with_fours(
                 game.board, game.turn
             )
-            # 静态分不分先后手，这里补上：谁有四、谁有两个三，谁说话
+
+            # 静态分不知道轮到谁走，所以下面四条**按紧急程度**覆盖它。
+            # 命中哪条就 return 哪条，后面的不再看。
+            #
+            # ① 我有四：● ● ● ● ○ 或 ○ ● ● ● ● ○
+            #    我下一手就成五 —— 这是已经赢了的局面。
             if my_fours >= 1:
-                return WIN_SCORE, None          # 我下一手就成五
+                return WIN_SCORE, None
+
+            # ② 对方有两个四窗口：○ ● ● ● ● ○（活四的两头都成五）
+            #    我一手只能堵一头 —— 堵不完，已经输了。
+            #    注意是 >= 2：冲四（B ● ● ● ● ○）只有 1 个窗口，堵得住，不算输。
             if opp_fours >= 2:
-                return -WIN_SCORE, None         # 对方活四/双四，堵不完
+                return -WIN_SCORE, None
+
+            # ③ 我有两个不同方向的三（横三 + 竖三）：
+            #    我把一个三变成活四 → 他堵一头 → 我补另一头成五。
+            #    他一手只能应付一个方向 —— 两步之内必胜，所以给半分（50 万）。
             if my_threes >= 2:
-                return WIN_SCORE // 2, None     # 双活三：下一手做活四，堵不完
+                return WIN_SCORE // 2, None
+
+            # ④ 对方有两个方向的三：同一件事反过来看，我要输了。
             if opp_threes >= 2:
                 return -WIN_SCORE // 2, None
+
+            # ⑤ 四种致命形状都没有 → 才用静态分
+            #    （静态分最多几万，永远压不过上面的 50 万/100 万）
 
             if self.use_tt:
                 self.tt[(game.hash, 0)] = (value, None)
