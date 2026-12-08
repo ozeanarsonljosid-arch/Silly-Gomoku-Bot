@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>04 · 自博弈：自己跟自己下，为什么能变强</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.78}
+  header{padding:26px 30px 4px;max-width:900px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  h3{margin:14px 0 6px;font-size:13.5px}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .f{font-family:ui-monospace,Consolas,monospace;background:#2b2b2b;color:#ffe9b8;
+     padding:12px 16px;border-radius:8px;font-size:13.5px;margin:10px 0;text-align:center;line-height:1.9}
+  .f small{color:#9aa;font-size:11.5px;display:block;margin-top:6px}
+  .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
+  .quiz{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .quiz h3{margin:0 0 8px;font-size:13.5px;color:var(--gold)}
+  .opt{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;
+       background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;cursor:pointer}
+  .opt:hover{background:#f6f1e6}
+  .opt.right{background:#eaf5ef;border-color:var(--core);color:var(--core)}
+  .opt.wrong{background:#fbeceb;border-color:var(--red);color:var(--red)}
+  .feedback{font-size:12.5px;margin-top:6px;min-height:20px}
+  .nav{display:flex;justify-content:space-between;font-size:13px;margin-top:18px}
+  a{color:var(--core)}
+  .lead{color:#6b6255;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>04 · 自博弈：自己跟自己下，为什么能变强</h1>
+  <p>读完约 15 分钟。讲清四个问题：循环怎么转、为什么有效、两个难题、AlphaZero 怎么绕过去。三道小测。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <div class="key">
+      <b>一句话：</b>自博弈 = 用<b>自己当前的水平</b>当对手，下一批棋；输赢告诉它哪步该改。
+      对手随着它一起变强，所以永远有一个"刚好比你高一点"的陪练。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>① 没有人类棋谱，凭什么变强</h2>
+    <p>AlphaGo Zero 的设定很极端：<b>不学任何人类棋谱，从随机落子开始。</b></p>
+    <p>它靠的是：</p>
+    <table>
+      <tr><th>资源</th><th>从哪来</th></tr>
+      <tr><td>训练数据</td><td><b>自己跟自己下出来的对局</b></td></tr>
+      <tr><td>对错信号</td><td>对局结果（赢 / 输）</td></tr>
+      <tr><td>难度曲线</td><td>对手 = 上一版自己，水平自动递增</td></tr>
+    </table>
+    <p class="lead">围棋上，这条路走了 <b>约 490 万局自博弈、数十块 GPU、三天</b>。</p>
+  </div>
+
+  <div class="card">
+    <h2>② 循环长什么样（四步）</h2>
+    <div class="f">① 拿当前策略，跟"当前策略"下 N 局
+       <small>注意：两边用的是同一份策略</small>
+
+② 记录每一局的轨迹和结果（赢 / 输）
+
+③ 把"结果"当成目标，更新策略
+
+④ 回到 ①（对手 = 刚学过的自己）</div>
+    <div class="key">
+      <b>关键在 ④：</b>对手不是固定的，是"上一秒的你"。
+      所以这是一个<b>目标自己在动的</b>优化问题——后面所有麻烦都来自这一点。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 为什么这样能变强（三条机制）</h2>
+
+    <h3>机制 1：数据分布正好是"你会遇到的局面"</h3>
+    <p>跟人类棋谱学，学的是人类会走的局面；
+       跟自己对弈，学的是<b>你当前策略真正会走到的局面</b>。</p>
+    <p class="lead">这叫 on-policy 数据：训练分布 = 使用分布。少了很多"学了但用不上"的浪费。</p>
+
+    <h3>机制 2：对手自动"刚好高你一点"</h3>
+    <p>如果对手太弱，你下什么都能赢，学不到东西；太强，你一直输，全是负样本。
+       自己打自己，强度天然匹配。</p>
+
+    <h3>机制 3：探索带进来新下法</h3>
+    <p>ε 探索（或 AlphaZero 的选择噪声）保证不会永远走同一条路，
+       否则自博弈会退化成"把一盘棋重复一万遍"。</p>
+  </div>
+
+  <div class="card">
+    <h2>④ 难题一：自己跟自己下，胜率永远是 50%</h2>
+    <p>这是自博弈最反直觉的地方：</p>
+    <div class="f">两边是同一个策略 → 长期胜率必然趋近 50%
+       <small>那你怎么知道"变强了"？</small>
+    </div>
+    <p><b>答案：不能靠自己测。必须留一个固定标尺。</b></p>
+    <table>
+      <tr><th>标尺</th><th>作用</th></tr>
+      <tr><td><b>随机玩家</b></td><td>地板：赢不到 100% 说明连规则都没学会</td></tr>
+      <tr><td><b>冻结的旧版本</b>（如 v1 引擎）</td><td>天花板：能赢它才算真进步</td></tr>
+      <tr><td>多个历史版本互打（联赛）</td><td>防遗忘：新版本不能只会打最新版自己</td></tr>
+    </table>
+    <div class="key">
+      <b>所以我们 v2 一定要留固定对手。</b>
+      v1 的引擎就是最合适的那个——它不动，永远能当标准答案。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 难题二：对手在变，目标也在动</h2>
+    <p>普通监督学习：标签固定，越学越准。
+       自博弈：<b>标签在变</b>，会出现三种病：</p>
+    <table>
+      <tr><th>病症</th><th>表现</th><th>为什么</th></tr>
+      <tr><td><b>震荡</b></td><td>胜率上下摆，不收敛</td><td>刚学会克制上一版，这一版又被克制</td></tr>
+      <tr><td><b>遗忘</b></td><td>旧局面的正确走法忘了</td><td>训练数据只来自新策略，旧局面不再出现</td></tr>
+      <tr><td><b>循环</b></td><td>像石头剪刀布，A 克 B、B 克 C、C 克 A</td><td>双人博弈不满足"单调变强"</td></tr>
+    </table>
+    <h3>三种对策</h3>
+    <table>
+      <tr><th>对策</th><th>做法</th></tr>
+      <tr><td><b>冻结对手</b></td><td>每 N 局才更新对手，给策略一点"追固定目标"的时间</td></tr>
+      <tr><td><b>联赛</b></td><td>保留历史版本，随机抽对手打，防遗忘</td></tr>
+      <tr><td><b>用搜索当老师</b></td><td>下一步的目标不是"对手"，而是"搜索算出来的更好的着法"</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>⑥ AlphaZero 怎么绕过去：让搜索当老师</h2>
+    <p>它的关键设计：<b>不用"对手"当目标，而用"搜索"当目标。</b></p>
+    <div class="f">对每个局面：跑 MCTS → 每个落点的访问次数 → 归一化成"策略目标"
+              对局结束 → 输赢 → 当"价值目标"</div>
+    <table>
+      <tr><th>训练目标</th><th>从哪来</th><th>类比</th></tr>
+      <tr><td>策略（该走哪）</td><td>MCTS 的访问分布</td><td>"搜索比直觉强，让直觉去模仿搜索"</td></tr>
+      <tr><td>价值（这局面好不好）</td><td>对局结果 ±1</td><td>"这盘棋最后赢了，说明整体判断不错"</td></tr>
+    </table>
+    <div class="key">
+      <b>为什么这解决了非平稳：</b>MCTS 是在"当前策略"上做更强的搜索，
+      所以每一步都有一个<b>比策略本身更可靠的老师</b>；目标虽然还在动，但总比自博弈的原始结果稳。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑦ 我们的 v2 怎么落</h2>
+    <table>
+      <tr><th>阶段</th><th>自博弈怎么用</th><th>要注意</th></tr>
+      <tr><td><b>M4（3×3 表格）</b></td><td>同一张 Q 表对打，ε=0.2 探索，MC 回填</td><td>3×3 太小，收敛快，看不出非平稳</td></tr>
+      <tr><td><b>M5（学权重）</b></td><td>用对局结果更新 <code>w</code></td><td>要先冻结对手，否则 w 会震荡</td></tr>
+      <tr><td><b>M6（网络，可选）</b></td><td>AlphaZero 那套：MCTS 产生策略目标</td><td>算力门槛，先缩到 9×9</td></tr>
+    </table>
+    <div class="key">
+      <b>别忘了标尺：</b>每个阶段都要拿 <b>v1 引擎</b>和<b>随机玩家</b>各打 100 局。
+      没有这两个数，任何"变强了"都是感觉。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑧ 小测</h2>
+
+    <div class="quiz" id="q1">
+      <h3>1 · 自己跟自己下，为什么不能只看自博弈胜率？</h3>
+      <button class="opt" data-ok="1">① 因为两边策略相同，胜率长期趋近 50%，看不出进步</button>
+      <button class="opt" data-ok="0">② 因为自博弈没有奖励</button>
+      <button class="opt" data-ok="0">③ 因为随机性太大</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q2">
+      <h3>2 · 自博弈的"非平稳"指什么？</h3>
+      <button class="opt" data-ok="0">① 棋盘大小会变</button>
+      <button class="opt" data-ok="1">② 对手随着自己一起变，训练目标一直在移动</button>
+      <button class="opt" data-ok="0">③ 学习率会变</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q3">
+      <h3>3 · AlphaZero 用什么当"策略目标"？</h3>
+      <button class="opt" data-ok="0">① 人类棋谱</button>
+      <button class="opt" data-ok="0">② 对手的着法</button>
+      <button class="opt" data-ok="1">③ MCTS 搜索出来的访问分布</button>
+      <div class="feedback"></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <a href="index.html">← 返回课程表</a>
+    <a href="05-论文怎么用.html">下一课：论文怎么用 →</a>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll(".opt").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var quiz = btn.parentElement;
+    var box = quiz.querySelector(".feedback");
+    quiz.querySelectorAll(".opt").forEach(function (b) { b.classList.remove("right", "wrong"); });
+    var ok = btn.getAttribute("data-ok") === "1";
+    btn.classList.add(ok ? "right" : "wrong");
+    box.style.color = ok ? "#1f5c4d" : "#b3261e";
+    box.textContent = ok ? "对。" : "再想想：这题问的是「标尺」还是「目标」。";
+  });
+});
+</script>
+</body>
+</html>

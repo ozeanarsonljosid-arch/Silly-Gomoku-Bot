@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>03 · 什么时候才需要神经网络</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.78}
+  header{padding:26px 30px 4px;max-width:900px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  h3{margin:14px 0 6px;font-size:13.5px}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .f{font-family:ui-monospace,Consolas,monospace;background:#2b2b2b;color:#ffe9b8;
+     padding:12px 16px;border-radius:8px;font-size:14px;margin:10px 0;text-align:center;line-height:1.9}
+  .f small{color:#9aa;font-size:11.5px;display:block;margin-top:6px}
+  .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
+  .quiz{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .quiz h3{margin:0 0 8px;font-size:13.5px;color:var(--gold)}
+  .opt{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;
+       background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;cursor:pointer}
+  .opt:hover{background:#f6f1e6}
+  .opt.right{background:#eaf5ef;border-color:var(--core);color:var(--core)}
+  .opt.wrong{background:#fbeceb;border-color:var(--red);color:var(--red)}
+  .feedback{font-size:12.5px;margin-top:6px;min-height:20px}
+  .nav{display:flex;justify-content:space-between;font-size:13px;margin-top:18px}
+  a{color:var(--core)}
+  .lead{color:#6b6255;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>03 · 什么时候才需要神经网络</h1>
+  <p>这一课只回答一个问题：为什么 3×3 用表格就行，15×15 就不行。三张表 + 三道小测。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <div class="key">
+      <b>结论先说：</b>不是"神经网络更先进"，而是<b>状态太多、特征又写不全</b>时，
+      只能让模型自己去学特征。3×3 的状态少到能列表，就不需要它。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>① 状态到底有多少</h2>
+    <p>每格三态（空 / 黑 / 白），格子数 n，总状态数是 3<sup>n</sup>（还要乘"轮到谁"）。</p>
+    <table>
+      <tr><th>棋盘</th><th>状态数</th><th>换算</th></tr>
+      <tr><td>3×3</td><td>3<sup>9</sup> = 19 683</td><td>一万九千</td></tr>
+      <tr><td>5×5</td><td>3<sup>25</sup> ≈ 8.5 × 10<sup>11</sup></td><td>八千亿</td></tr>
+      <tr><td>9×9</td><td>3<sup>81</sup> ≈ 4.4 × 10<sup>38</sup></td><td>比地球沙粒多得多</td></tr>
+      <tr><td>15×15</td><td>3<sup>225</sup> ≈ 10<sup>107</sup></td><td>可观测宇宙原子约 10<sup>80</sup></td></tr>
+    </table>
+    <p class="lead">算一下：10<sup>107</sup> 个状态，每个存 8 字节，就是 10<sup>108</sup> 字节。</p>
+  </div>
+
+  <div class="card">
+    <h2>② 表格法的内存账</h2>
+    <table>
+      <tr><th>棋盘</th><th>条目数（× 225 动作）</th><th>内存（8 字节/条）</th></tr>
+      <tr><td>3×3</td><td>≈ 1.8 × 10<sup>5</sup></td><td>≈ 1.4 MB</td></tr>
+      <tr><td>9×9</td><td>≈ 10<sup>41</sup></td><td>≈ 10<sup>41</sup> 字节</td></tr>
+      <tr><td>15×15</td><td>≈ 10<sup>109</sup></td><td>≈ 10<sup>109</sup> 字节</td></tr>
+    </table>
+    <p>作为对照：全世界所有硬盘加起来大约 10<sup>22</sup> 字节。</p>
+    <div class="key">
+      <b>差了 87 个数量级——不是"慢一点"，是"物理上做不到"。</b>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 线性近似为什么也不够</h2>
+    <p>线性近似把局面压成几个人工特征：</p>
+    <div class="f">Q = w₁·活三数 + w₂·冲四数 + w₃·活二数 + …</div>
+    <p><b>问题一：特征写不全。</b>下面这些，光靠"数个数"表达不出来：</p>
+    <table>
+      <tr><th>局面</th><th>为什么数个数不够</th></tr>
+      <tr><td>双活三</td><td>两个活三 ≠ 一个活三 × 2；它是"同时威胁两处"，是<b>组合</b></td></tr>
+      <tr><td>跳三 <code>●●○●</code></td><td>和三连的子数一样，威胁却不同（中间补子）</td></tr>
+      <tr><td>远距离呼应</td><td>两颗子隔 5 格，也算一个潜在威胁，但"活二数"不区分距离</td></tr>
+    </table>
+    <p><b>问题二：特征组合会爆炸。</b>想表达两两组合，就要加 <code>n(n−1)/2</code> 个特征；
+       10 个基础特征 → 45 个组合特征；20 个 → 190 个。</p>
+    <div class="key">
+      <b>线性模型的表达力上限，就是"你想到了哪些特征"。</b>
+      没想到的，永远学不到。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>④ 神经网络到底多做了什么</h2>
+    <p>就两件事，都很具体：</p>
+
+    <h3>1. 非线性组合</h3>
+    <div class="f">隐藏层 = 对输入做"加权和 + 非线性"
+      <small>于是"两个活三同时存在"这种组合，可以被某一层自动表达出来</small>
+    </div>
+
+    <h3>2. 参数共享（卷积）</h3>
+    <p>同一个 3×3 卷积核扫过整张棋盘——<b>不管威胁出现在左上角还是右下角，用的是同一组参数</b>。</p>
+    <div class="key">
+      <b>这一条特别重要：</b>它把"平移不变性"写进了结构里。
+      所以网络在棋盘中央学会的模式，角落也能用；而表格法里中央和角落是<b>完全无关</b>的两格。
+    </div>
+
+    <h3>3. 于是有了"泛化"的第三种形态</h3>
+    <table>
+      <tr><th></th><th>泛化方式</th></tr>
+      <tr><td>表格</td><td>无</td></tr>
+      <tr><td>线性</td><td>靠"人工特征相同"而共享</td></tr>
+      <tr><td>网络</td><td>靠"结构相似"而共享（卷积 + 非线性）</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 参数量对比（这张表值得记住）</h2>
+    <table>
+      <tr><th>方法</th><th>参数量</th><th>需要多少数据</th></tr>
+      <tr><td>表格（15×15）</td><td>10<sup>109</sup></td><td>不可能</td></tr>
+      <tr><td>线性（10 个特征）</td><td>10</td><td>几千局可能就够</td></tr>
+      <tr><td>小卷积网络（三层）</td><td>≈ 10<sup>4</sup> ~ 10<sup>5</sup></td><td>几万 ~ 几十万局</td></tr>
+      <tr><td>AlphaGo Zero 的网络</td><td>≈ 10<sup>6</sup> ~ 10<sup>7</sup></td><td>约 490 万局自博弈</td></tr>
+    </table>
+    <p class="lead">注意最后一行：<b>"网络能表达"不等于"能训出来"</b>。490 万局、数十块 GPU、三天——这是门槛。</p>
+  </div>
+
+  <div class="card">
+    <h2>⑥ 那代价是什么</h2>
+    <table>
+      <tr><th>代价</th><th>具体表现</th></tr>
+      <tr><td>样本</td><td>几十万局起步；少了就过拟合（背棋谱而不是学棋理）</td></tr>
+      <tr><td>算力</td><td>本机 CPU 上跑 15×15 自博弈，慢到无法迭代</td></tr>
+      <tr><td>可解释</td><td>说不出"为什么这步好"，调试只能靠指标</td></tr>
+      <tr><td>工程</td><td>数据管道、检查点、评估基线，每一样都比模型本身花时间</td></tr>
+    </table>
+    <div class="key">
+      <b>所以我们的路线是：</b>M4 用表格（3×3）把 RL 循环跑通 → M5 用线性（学我们现有特征）→
+      M6 才考虑网络（并且先缩到 9×9）。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑦ 判据：什么时候用哪个</h2>
+    <table>
+      <tr><th>如果你的情况是</th><th>用</th></tr>
+      <tr><td>状态少于百万，能遍历</td><td>表格</td></tr>
+      <tr><td>状态很多，但你能写出有意义的特征</td><td>线性 / 手工特征 + 权重</td></tr>
+      <tr><td>状态爆炸，且特征写不全（空间模式、组合威胁）</td><td>神经网络</td></tr>
+      <tr><td>算力 < 一张 GPU 周</td><td>先别用神经网络</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>⑧ 小测</h2>
+
+    <div class="quiz" id="q1">
+      <h3>1 · 9×9 棋盘的状态数大约是？</h3>
+      <button class="opt" data-ok="0">① 10<sup>9</sup></button>
+      <button class="opt" data-ok="1">② 10<sup>38</sup></button>
+      <button class="opt" data-ok="0">③ 10<sup>80</sup></button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q2">
+      <h3>2 · 线性近似最大的局限是什么？</h3>
+      <button class="opt" data-ok="0">① 学得太慢</button>
+      <button class="opt" data-ok="1">② 表达力受"你写了哪些特征"限制，没写的学不到</button>
+      <button class="opt" data-ok="0">③ 不能用梯度下降</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q3">
+      <h3>3 · 卷积的"参数共享"解决了什么问题？</h3>
+      <button class="opt" data-ok="1">① 同一个威胁模式在棋盘任何位置都用同一组参数识别</button>
+      <button class="opt" data-ok="0">② 让训练变快</button>
+      <button class="opt" data-ok="0">③ 让棋盘变小</button>
+      <div class="feedback"></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <a href="index.html">← 返回课程表</a>
+    <a href="04-自博弈.html">下一课：自博弈为什么能变强 →</a>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll(".opt").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var quiz = btn.parentElement;
+    var box = quiz.querySelector(".feedback");
+    quiz.querySelectorAll(".opt").forEach(function (b) { b.classList.remove("right", "wrong"); });
+    var ok = btn.getAttribute("data-ok") === "1";
+    btn.classList.add(ok ? "right" : "wrong");
+    box.style.color = ok ? "#1f5c4d" : "#b3261e";
+    box.textContent = ok ? "对。" : "再想想：这题问的是「表达力」还是「训练速度」。";
+  });
+});
+</script>
+</body>
+</html>
