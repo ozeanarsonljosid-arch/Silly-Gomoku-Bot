@@ -24,6 +24,10 @@ def work_dir():
     path.mkdir(parents=True)
     yield path
     shutil.rmtree(path, ignore_errors=True)
+    try:
+        TEST_RUNS.rmdir()          # 父目录空了就一起删，避免 runs/_test 残留
+    except OSError:
+        pass
 
 
 def make_records(count: int):
