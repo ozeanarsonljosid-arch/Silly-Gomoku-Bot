@@ -38,3 +38,13 @@ def play(position: Position, move: tuple) -> Position:
         turn=WHITE if position.turn == BLACK else BLACK,
         last_move=(row, col),
     )
+
+
+def legal_moves(position: Position) -> list[tuple]:
+    """所有还能落子的点。"""
+    return [
+        (row, col)
+        for row in range(SIZE)
+        for col in range(SIZE)
+        if position.board[row][col] == EMPTY
+    ]
