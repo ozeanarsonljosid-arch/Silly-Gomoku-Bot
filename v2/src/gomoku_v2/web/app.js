@@ -135,7 +135,13 @@ function resultText() {
 
 function render() {
   draw();
-  if (!state) return;
+  if (!state) {
+    statusEl.textContent = "请选择执黑或执白";
+    whoEl.textContent = "还没开局";
+    stopTimer();
+    paintTimer();
+    return;
+  }
   const myTurn = state.turn === state.human_color && state.status === "playing";
 
   if (state.status !== "playing") statusEl.textContent = resultText();
@@ -163,6 +169,7 @@ function startTimer() {
 }
 
 function paintTimer() {
+  if (!state) { timerEl.textContent = "—"; timerEl.classList.remove("danger"); return; }
   timerEl.textContent = Math.max(remain, 0);
   timerEl.classList.toggle("danger", remain <= 10);
 }
@@ -211,6 +218,5 @@ document.getElementById("newWhite").addEventListener("click", () => {
   loadGame(2).catch(() => { statusEl.textContent = "连不上后端，先运行 launch.cmd"; });
 });
 
-loadGame(1).catch(() => {
-  statusEl.textContent = "连不上后端，先运行 launch.cmd";
-});
+paintTimer();
+render();
