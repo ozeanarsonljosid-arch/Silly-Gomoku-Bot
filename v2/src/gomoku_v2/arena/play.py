@@ -12,6 +12,16 @@ from gomoku_v2.core.result import is_over, winner
 from gomoku_v2.core.rules import new_game, play
 
 
+def step(position, black, white):
+    """轮到谁就问谁，落一子，返回新局面。
+
+    单独抽出来，是为了让"跑完一整局"和"人机一步一步下"共用同一段逻辑。
+    """
+    player = black if position.turn == BLACK else white
+    move = player.choose(position)
+    return play(position, move)
+
+
 def run(black, white, opening=(), max_plies: int = 225) -> Record:
     """下一整局，返回 Record。"""
     started = time.perf_counter()
@@ -23,10 +33,8 @@ def run(black, white, opening=(), max_plies: int = 225) -> Record:
         moves.append(tuple(move))
 
     while not is_over(position) and len(moves) < max_plies:
-        player = black if position.turn == BLACK else white
-        move = player.choose(position)
-        position = play(position, move)
-        moves.append(tuple(move))
+        position = step(position, black, white)
+        moves.append(position.last_move)
 
     return _make_record(black, white, moves, position, started, max_plies)
 

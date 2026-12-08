@@ -2,7 +2,7 @@
 
 import json
 
-from gomoku_v2.arena.play import run
+from gomoku_v2.arena.play import run, step
 from gomoku_v2.arena.record import Record
 from gomoku_v2.bots.random_player import RandomPlayer
 from gomoku_v2.core.result import is_over, winner
@@ -44,3 +44,20 @@ def test_record_serialises_to_one_json_line():
     assert "\n" not in line
     data = json.loads(line)
     assert set(data) == {"black", "white", "moves", "result", "plies", "seconds"}
+
+
+def test_step_places_one_stone_and_flips_turn():
+    from gomoku_v2.core.position import BLACK, WHITE
+    from gomoku_v2.core.rules import new_game
+
+    black = RandomPlayer(seed=11)
+    white = RandomPlayer(seed=12)
+    position = new_game()
+
+    after = step(position, black, white)
+
+    assert after.turn == WHITE              # 黑走完轮到白
+    assert after.last_move is not None
+    row, col = after.last_move
+    assert after.board[row][col] == BLACK
+    assert position.turn == BLACK           # 旧局面没变
