@@ -35,7 +35,7 @@ GAMES: dict[str, Game] = {}
 def route(path: str) -> tuple[int, dict]:
     """GET：把网址变成 (状态码, 响应内容)。纯函数，方便测试。"""
     if path == "/health":
-        return 200, {"ok": True, "service": "gomoku-dp", "version": "0.1.0"}
+        return 200, {"ok": True, "service": "gomoku-dp", "version": "1.0.0"}
 
     # GET /games/{id} —— 页面一打开就来问"现在棋盘什么样"
     parts = [p for p in path.split("/") if p]
