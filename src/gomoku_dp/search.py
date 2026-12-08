@@ -275,11 +275,18 @@ class Searcher:
                     "verdict": self.verdict,
                 }
 
+        # 「必堵熔断」：对方下一步就能成五，而我没有成五点
+        #   → 这一步只能堵，别的走法一概不看。
+        #   这不算启发式：对方要成五时，我只有"堵"或"自己先成五"两条路，
+        #   后一条已被上面的 my_wins 排除。
+        my_wins, opp_wins = find_fatal(game.board, game.turn)
+        must_block = opp_wins if (opp_wins and not my_wins) else None
+
         if self.time_limit_ms is not None:
-            return self._choose_iterative(game)
+            return self._choose_iterative(game, must_block)
 
         self.reached_depth = self.depth
-        score, move = self._negamax(game, self.depth, -INF, INF)
+        score, move = self._negamax(game, self.depth, -INF, INF, must_block)
         row, col = move if move else (None, None)
 
         return {
@@ -293,7 +300,7 @@ class Searcher:
             "verdict": self.verdict,
         }
 
-    def _choose_iterative(self, game) -> dict:
+    def _choose_iterative(self, game, root_moves=None) -> dict:
         """迭代加深：1 层、2 层、3 层……直到时间用完。
 
         为什么这样做：
@@ -313,7 +320,7 @@ class Searcher:
                 break
 
             t0 = time.perf_counter()
-            score, move = self._negamax(game, depth, -INF, INF)
+            score, move = self._negamax(game, depth, -INF, INF, root_moves)
             prev_ms = (time.perf_counter() - t0) * 1000
             best_score, best_move, reached = score, move, depth
 
@@ -333,7 +340,7 @@ class Searcher:
             "verdict": self.verdict,
         }
 
-    def _negamax(self, game, depth: int, alpha: int, beta: int):
+    def _negamax(self, game, depth: int, alpha: int, beta: int, root_moves=None):
         """返回 (当前走子方的分数, 最佳走法)。
 
         分数是"轮到走棋这一方"的视角——所以递归返回后要取负。
@@ -413,9 +420,15 @@ class Searcher:
         cut = False
 
         last_move = game.history[-1][:2] if game.history else None
-        for row, col in candidates(
-            game.board, game.turn, candidate_limit(game.board), last_move
-        ):
+        # 根节点被「必堵熔断」限制时，只试那些点；其余层照常生成候选
+        if root_moves:
+            moves = root_moves
+        else:
+            moves = candidates(
+                game.board, game.turn, candidate_limit(game.board), last_move
+            )
+
+        for row, col in moves:
             game.play(row, col)                                  # 试着走
             score, _ = self._negamax(game, depth - 1, -beta, -alpha)
             game.undo()                                          # 收回来

@@ -379,3 +379,52 @@ def test_double_three_is_scored_as_nearly_won():
 
     result = Searcher(depth=1).choose(game)
     assert result["score"] <= -(WIN_SCORE // 2)
+
+# ---------- 必堵熔断：对方要成五时，只许堵 ----------
+
+def test_must_block_when_opponent_can_make_five():
+    """深度 1（搜索本身看不见下一步）也必须堵 —— 靠的是根节点的"必堵"规则。"""
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (4, 5, 6, 7):          # 白冲四，成五点只有 (8,8)
+        game.board[8][col] = WHITE
+    game.board[8][3] = BLACK          # 左端被堵
+    for col in (5, 6, 7):             # 黑自己有活三（诱惑它去进攻）
+        game.board[5][col] = BLACK
+    game.turn = BLACK
+    game.rebuild_hash()
+
+    result = Searcher(depth=1).choose(game)
+    assert (result["row"], result["col"]) == (8, 8)
+
+
+def test_own_five_beats_blocking():
+    """自己能成五时，先成五，不要堵。"""
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (4, 5, 6, 7):          # 黑自己四连，两端 (9,3)/(9,8) 都能成五
+        game.board[9][col] = BLACK
+    for col in (4, 5, 6, 7):          # 白也四连
+        game.board[8][col] = WHITE
+    game.turn = BLACK
+    game.rebuild_hash()
+
+    result = Searcher(depth=1).choose(game)
+    assert (result["row"], result["col"]) in [(9, 3), (9, 8)]
+
+
+def test_live_four_against_us_still_returns_a_move():
+    """对方活四堵不完，但程序不能崩，也要给出一手。"""
+    from gomoku_dp.game import BLACK, WHITE
+
+    game = blank()
+    for col in (4, 5, 6, 7):
+        game.board[8][col] = WHITE     # 两端都空 = 活四
+    game.board[10][10] = BLACK
+    game.turn = BLACK
+    game.rebuild_hash()
+
+    result = Searcher(depth=1).choose(game)
+    assert result["row"] is not None
