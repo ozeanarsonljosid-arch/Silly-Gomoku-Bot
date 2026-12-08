@@ -166,7 +166,10 @@ function startTimer() {
   tick = setInterval(() => {
     remain -= 1;
     paintTimer();
-    if (remain <= 0) stopTimer();
+    if (remain <= 0) {
+      stopTimer();
+      syncWithServer();     // 归零后必须问一次服务端，否则界面永远停在旧状态
+    }
   }, 1000);
 }
 
@@ -227,3 +230,23 @@ document.getElementById("newWhite").addEventListener("click", () => {
 
 paintTimer();
 render();
+
+// 向服务端要一次权威状态（超时是服务端判定的，本地算不出来）
+async function syncWithServer() {
+  if (!state) return;
+  try {
+    const res = await fetch(`/games/${gameId}?color=${state.human_color}&limit=${LIMIT}`);
+    state = await res.json();
+    syncRemain();
+    render();
+  } catch (err) {
+    statusEl.textContent = "连不上后端";
+  }
+}
+
+// 切回标签页时也对一次表（后台标签的定时器会被浏览器降频）
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state && state.status === "playing" && !state.timed_out) {
+    syncWithServer();
+  }
+});
