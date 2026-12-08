@@ -36,6 +36,14 @@
            padding:10px 12px;font-size:13.5px;min-height:70px}
   code{background:#f3efe6;padding:1px 5px;border-radius:4px;font-size:12px}
   .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#eee7da;color:#6b6255;margin-left:6px}
+  .quiz{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .quiz h3{margin:0 0 8px;font-size:13.5px;color:var(--gold)}
+  .opt{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;
+       background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;cursor:pointer}
+  .opt:hover{background:#f6f1e6}
+  .opt.right{background:#eaf5ef;border-color:var(--core);color:var(--core)}
+  .opt.wrong{background:#fbeceb;border-color:var(--red);color:var(--red)}
+  .feedback{font-size:12.5px;margin-top:6px;min-height:20px}
 </style>
 </head>
 <body>
@@ -151,6 +159,42 @@
       公式的推导在 <a href="01-强化学习是什么.html">01</a> 的 §②；
       TD（不等整局）在 <a href="01-强化学习是什么.html">01</a> 的 §⑤。
     </p>
+  </div>
+
+  <div class="card">
+    <h2>小测（先玩，再答）</h2>
+
+    <div class="quiz" id="q1">
+      <h3>1 · 为什么「评估 20 局」要先把 ε 设成 0？</h3>
+      <button class="opt" data-ok="0">① 让评估跑得更快</button>
+      <button class="opt" data-ok="1">② 因为 ε&gt;0 时会随机走，测出来的是「乱走 + 学习」的混合体</button>
+      <button class="opt" data-ok="0">③ 因为 ε 会清空 Q 表</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q2">
+      <h3>2 · 一局结束后，MC 回填更新的是哪些格？</h3>
+      <button class="opt" data-ok="0">① 只更新最后一手</button>
+      <button class="opt" data-ok="1">② 这一局走过的<b>每一步</b>，各自用「从那一刻起算的 G」</button>
+      <button class="opt" data-ok="0">③ 随机挑一步更新</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q3">
+      <h3>3 · 这页 Q 表的键（key）是什么？</h3>
+      <button class="opt" data-ok="0">① 只用一个落点编号</button>
+      <button class="opt" data-ok="0">② 整个棋盘的得分</button>
+      <button class="opt" data-ok="1">③ 棋盘字符串 + 落点（例如 <code>"102100000|7"</code>）</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q4">
+      <h3>4 · 为什么输的一方「每一步」都被扣分？</h3>
+      <button class="opt" data-ok="1">① MC 把整局结果归因到整条轨迹，这是它的高方差来源</button>
+      <button class="opt" data-ok="0">② 因为那些步真的都是坏棋</button>
+      <button class="opt" data-ok="0">③ 因为程序写错了</button>
+      <div class="feedback"></div>
+    </div>
   </div>
 
   <div class="nav">
@@ -425,6 +469,28 @@ btnReset.addEventListener("click", () => {
 // 初始画一个空盘
 drawBoard(new Array(9).fill(0), -1);
 updateStats();
+
+// ---- 小测判分 ----
+document.querySelectorAll(".opt").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var quiz = btn.parentElement;
+    var box = quiz.querySelector(".feedback");
+    quiz.querySelectorAll(".opt").forEach(function (b) { b.classList.remove("right", "wrong"); });
+    var ok = btn.getAttribute("data-ok") === "1";
+    btn.classList.add(ok ? "right" : "wrong");
+    box.style.color = ok ? "#1f5c4d" : "#b3261e";
+    if (ok) {
+      box.textContent = "对。" + (
+        quiz.id === "q1" ? " 评估要的是「学到的策略」，不是「探索行为」。 " :
+        quiz.id === "q2" ? " 每一手都有自己的 G，离终局越近越大。 " :
+        quiz.id === "q3" ? " 键必须是「局面 + 落点」，缺一不可。 " :
+        " 这正是 MC 方差大、TD 想解决的问题。"
+      );
+    } else {
+      box.textContent = "再想想：评估、回填范围、键的组成、结果归因。";
+    }
+  });
+});
 </script>
 </body>
 </html>
