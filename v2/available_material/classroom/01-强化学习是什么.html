@@ -15,7 +15,22 @@
   header{padding:26px 30px 4px;max-width:900px}
   h1{margin:0;font-size:22px}
   header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
-  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
+  .layout{max-width:1180px;margin:0 auto;padding:10px 30px 44px;
+          display:grid;grid-template-columns:250px 1fr;gap:24px;align-items:start}
+  .wrap{max-width:900px;margin:0;padding:0}
+  aside.sym{position:sticky;top:18px;background:#fff;border:1px solid var(--line);
+            border-radius:12px;padding:12px 12px 8px;font-size:12px;
+            max-height:calc(100vh - 36px);overflow:auto}
+  aside.sym h2{margin:0 0 8px;font-size:13px;color:var(--core)}
+  aside.sym table{width:100%;border-collapse:collapse;margin:0}
+  aside.sym td{border-bottom:1px dashed #eee7da;padding:5px 4px;vertical-align:top;line-height:1.5}
+  aside.sym td.s{width:52px;font-family:ui-monospace,Consolas,monospace;
+                 color:var(--gold);font-weight:700;white-space:nowrap}
+  aside.sym .hint{margin:8px 0 4px;color:#7a7166;font-size:11px;line-height:1.5}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    aside.sym{position:static;max-height:none}
+  }
   .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
   h2{margin:0 0 10px;font-size:15px;color:var(--core)}
   h3{margin:16px 0 6px;font-size:13.5px}
@@ -53,7 +68,29 @@
   <p>读完约 20 分钟。定义、推导、三种表示法（表格 / 线性 / 网络）；七道小测。</p>
 </header>
 
-<div class="wrap">
+<div class="layout">
+  <aside class="sym">
+    <h2>符号表（常驻）</h2>
+    <table>
+      <tr><td class="s">S</td><td>所有局面</td></tr>
+      <tr><td class="s">A</td><td>所有动作（落点）</td></tr>
+      <tr><td class="s">P</td><td>转移：落了就变</td></tr>
+      <tr><td class="s">R</td><td>奖励：终局 ±1</td></tr>
+      <tr><td class="s">γ</td><td>折扣：越远越不值钱</td></tr>
+      <tr><td class="s">G<sub>t</sub></td><td>从第 t 步起的回报（一个数）</td></tr>
+      <tr><td class="s">V(s)</td><td>局面的价值</td></tr>
+      <tr><td class="s">Q(s,a)</td><td>局面下走这步的价值</td></tr>
+      <tr><td class="s">α</td><td>学习率：一次挪多少</td></tr>
+      <tr><td class="s">ε</td><td>探索率：多大概率乱走</td></tr>
+      <tr><td class="s">f</td><td>特征：数出来的一个量</td></tr>
+      <tr><td class="s">w</td><td>权重：特征值多少分</td></tr>
+      <tr><td class="s">E[·]</td><td>期望：按概率平均</td></tr>
+      <tr><td class="s">max/min</td><td>我选最好 / 对手选最差</td></tr>
+    </table>
+    <div class="hint">滚动时这里不动。看到不认识的符号，先回这里查。</div>
+  </aside>
+
+  <div class="wrap">
 
   <div class="card">
     <div class="lead">
@@ -385,6 +422,7 @@ w<sub>2</sub> ← 0.0 + 0.1 × (−0.5) × 1 = <b>−0.05</b></div>
   <div class="nav">
     <a href="index.html">← 返回课程表</a>
     <a href="02-q学习动画.html">下一课：看 Q 表怎么被改写 →</a>
+  </div>
   </div>
 </div>
 
