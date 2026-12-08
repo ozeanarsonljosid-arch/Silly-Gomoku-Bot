@@ -188,7 +188,8 @@ is_over(position) -> bool          # winner() 非空，或棋盘满了</div>
     <h3>run(black, white, opening) → Record</h3>
     <div class="sig">run(black: Player, white: Player,
     opening: list[tuple[int, int]] = (),
-    max_plies: int = 225) -> Record</div>
+    max_plies: int = 225,
+    move_limit: float = 30.0) -> Record</div>
     <table>
       <tr><th>输入</th><td>两个 Player；可选的固定开局；手数上限（防死循环）</td></tr>
       <tr><th>输出</th><td><code>Record</code>（谁赢、走了哪些步、几手、耗时）</td></tr>
@@ -203,6 +204,9 @@ is_over(position) -> bool          # winner() 非空，或棋盘满了</div>
     result: str,        # "black_win" / "white_win" / "draw" / "max_plies"
     plies: int,
     seconds: float,
+    move_limit: float,          # 每步限额（秒）
+    move_seconds: list[float],  # 每一步用了多久
+    timed_out: str | None,      # 谁超时（"black" / "white" / None）
 )
 # 输出格式（一行一局）：
 {"black": "random", "white": "random", "moves": [[7,7],[7,8]],
