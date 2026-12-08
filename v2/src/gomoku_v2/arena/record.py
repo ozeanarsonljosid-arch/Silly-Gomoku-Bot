@@ -14,6 +14,9 @@ class Record:
     result: str          # black_win / white_win / draw / max_plies
     plies: int
     seconds: float
+    move_limit: float
+    move_seconds: list
+    timed_out: str | None
 
     def to_jsonl(self) -> str:
         """一行 JSON（便于追加到 runs/games.jsonl）。"""
