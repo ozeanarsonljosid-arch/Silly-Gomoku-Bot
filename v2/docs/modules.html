@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>v2 模块清单 · 每个模块的输入输出</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+  header{padding:26px 30px 4px;max-width:980px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:980px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  h3{margin:14px 0 6px;font-size:13.5px}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:12.8px;margin:8px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  code{background:#f3efe6;padding:1px 5px;border-radius:4px;font-size:12px}
+  pre{background:#2b2b2b;color:#eee;padding:12px 14px;border-radius:8px;overflow:auto;font-size:12.5px;line-height:1.7}
+  pre .c{color:#8faa8f}
+  .sig{font-family:ui-monospace,Consolas,monospace;background:#fbf6ea;border:1px solid var(--line);
+       border-radius:8px;padding:8px 12px;font-size:12.5px;margin:8px 0;white-space:pre-wrap}
+  .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:10px 14px;margin:10px 0}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#eee7da;color:#6b6255;margin-left:6px}
+  .tag.now{background:#eaf5ef;color:var(--core)}
+  .tag.later{background:#fbeceb;color:var(--red)}
+  .nav{display:flex;justify-content:space-between;font-size:13px;margin-top:18px}
+  a{color:var(--core)}
+</style>
+</head>
+<body>
+<header>
+  <h1>v2 模块清单</h1>
+  <p>每个模块：<b>干什么、吃什么、吐什么</b>。不做理论，只做接口对照表。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>总览（先看这张表）</h2>
+    <table>
+      <tr><th>模块</th><th>作用</th><th>输入</th><th>输出</th><th>状态</th></tr>
+      <tr>
+        <td><code>core.Position</code></td>
+        <td>局面快照（不可变）</td>
+        <td>—（数据类）</td>
+        <td>—</td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>core.new_game()</code></td>
+        <td>摆一盘空棋</td>
+        <td>无</td>
+        <td><code>Position</code>（空盘，黑先）</td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>core.play(pos, move)</code></td>
+        <td>落子，返回新局面</td>
+        <td><code>Position</code> + <code>(row, col)</code></td>
+        <td>新的 <code>Position</code></td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>core.winner(pos)</code></td>
+        <td>谁赢了</td>
+        <td><code>Position</code></td>
+        <td><code>1</code> / <code>2</code> / <code>None</code></td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>core.is_over(pos)</code></td>
+        <td>结束了吗</td>
+        <td><code>Position</code></td>
+        <td><code>bool</code></td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>bots.Player</code></td>
+        <td>下棋者的接口</td>
+        <td><code>Position</code></td>
+        <td><code>(row, col)</code></td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>bots.RandomPlayer</code></td>
+        <td>随机选一个空点</td>
+        <td><code>Position</code></td>
+        <td><code>(row, col)</code></td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>arena.run(black, white)</code></td>
+        <td>让两个玩家下完一局</td>
+        <td>两个 <code>Player</code></td>
+        <td><code>Record</code></td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>arena.Record</code></td>
+        <td>一局的结果</td>
+        <td>—（数据类）</td>
+        <td>可写成 JSONL</td>
+        <td><span class="tag now">M0</span></td>
+      </tr>
+      <tr>
+        <td><code>bots.SearchPlayer</code></td>
+        <td>包装 v1 引擎</td>
+        <td><code>Position</code></td>
+        <td><code>(row, col)</code></td>
+        <td><span class="tag later">M2</span></td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>① core · 局面与规则</h2>
+
+    <h3>Position（不可变数据）</h3>
+    <div class="sig">Position(
+    board: tuple[tuple[int, ...], ...]   # 15×15，0 空 / 1 黑 / 2 白
+    turn: int                            # 轮到谁
+    last_move: tuple[int, int] | None    # 上一手在哪
+)</div>
+    <table>
+      <tr><th>谁创建它</th><td><code>new_game()</code> 和 <code>play()</code></td></tr>
+      <tr><th>谁能改它</th><td><b>谁都不能</b>（frozen）；想改就造一个新的</td></tr>
+      <tr><th>谁读它</th><td>bot（读棋盘和 turn）、arena（读 turn 决定问谁）</td></tr>
+    </table>
+
+    <h3>new_game() → Position</h3>
+    <div class="sig">new_game() -> Position
+# 输入：无
+# 输出：15×15 全空、turn = 1（黑先）、last_move = None</div>
+
+    <h3>play(position, move) → Position</h3>
+    <div class="sig">play(position: Position, move: tuple[int, int]) -> Position
+# 输入：旧局面 + 落点
+# 输出：新局面（棋盘多一个子、turn 翻转、last_move 更新）
+# 旧局面一个字节都不改
+# 出错：越界 / 该格已有子 / 已终局 → 抛 ValueError</div>
+
+    <h3>winner / is_over</h3>
+    <div class="sig">winner(position) -> int | None     # 1 / 2 / None（看最后一手是否连五）
+is_over(position) -> bool          # winner() 非空，或棋盘满了</div>
+    <div class="key">
+      <b>为什么只查最后一手：</b>之前的局面每次落子后都查过，只有新落的那颗子可能成五。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② bots · 玩家</h2>
+
+    <h3>Player（接口）</h3>
+    <div class="sig">class Player:
+    name: str
+    def choose(self, position: Position) -> tuple[int, int]: ...</div>
+    <table>
+      <tr><th>输入</th><td>一个局面（只读）</td></tr>
+      <tr><th>输出</th><td>一个合法落点</td></tr>
+      <tr><th>约定</th><td>可以很慢（人类玩家会卡住等点击）；不许改局面</td></tr>
+      <tr><th>不负责</th><td>不开局、不判赢、不记分</td></tr>
+    </table>
+
+    <h3>RandomPlayer</h3>
+    <div class="sig">class RandomPlayer(Player):
+    def choose(self, position) -> tuple[int, int]:
+        return random.choice(合法空点列表)     # 约 3 行</div>
+
+    <h3>SearchPlayer（M2 才写）</h3>
+    <div class="sig">class SearchPlayer(Player):
+    def choose(self, position) -> tuple[int, int]:
+        board = 把 Position 还原成 v1 的 Game
+        return v1_engine.choose(board)         # 包装，不重写</div>
+  </div>
+
+  <div class="card">
+    <h2>③ arena · 对局编排</h2>
+
+    <h3>run(black, white, opening) → Record</h3>
+    <div class="sig">run(black: Player, white: Player,
+    opening: list[tuple[int, int]] = (),
+    max_plies: int = 225) -> Record</div>
+    <table>
+      <tr><th>输入</th><td>两个 Player；可选的固定开局；手数上限（防死循环）</td></tr>
+      <tr><th>输出</th><td><code>Record</code>（谁赢、走了哪些步、几手、耗时）</td></tr>
+      <tr><th>内部循环</th><td>读 <code>position.turn</code> → 问对应的人 → <code>play</code> → 直到 <code>is_over</code></td></tr>
+      <tr><th>不负责</th><td>棋类逻辑（判赢交给 core）</td></tr>
+    </table>
+
+    <h3>Record（数据）</h3>
+    <div class="sig">Record(
+    black: str, white: str,
+    moves: list[tuple[int, int]],
+    result: str,        # "black_win" / "white_win" / "draw" / "max_plies"
+    plies: int,
+    seconds: float,
+)
+# 输出格式（一行一局）：
+{"black": "random", "white": "random", "moves": [[7,7],[7,8]],
+ "result": "draw", "plies": 9, "seconds": 0.01}</div>
+  </div>
+
+  <div class="card">
+    <h2>④ 一局棋的完整数据流（谁传给谁）</h2>
+    <pre>① arena.run(黑, 白)
+      │
+      ├─ position = core.new_game()                 ← 空 Position
+      │
+      ├─ while not core.is_over(position):
+      │     │
+      │     ├─ player = 黑 if position.turn == 1 else 白
+      │     ├─ move   = player.choose(position)     ← Position 进去，坐标出来
+      │     ├─ position = core.play(position, move) ← 新 Position
+      │     └─ （可选）记录这一步
+      │
+      └─ return Record(...)                         ← 写进 runs/</pre>
+    <div class="key">
+      <b>整条链上只有一个可变的东西：<code>position</code> 这个变量名本身。</b>
+      它每次指向一个新对象，旧对象永远不变。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 你现在只需要记住三个签名</h2>
+    <div class="sig">new_game() -> Position
+choose(position) -> (row, col)
+play(position, move) -> Position</div>
+    <p class="lead">其余全是这三者的组合。</p>
+  </div>
+
+  <div class="nav">
+    <a href="README.md">← 三分钟读懂架构</a>
+    <a href="architecture.html">看分层图 →</a>
+  </div>
+</div>
+</body>
+</html>

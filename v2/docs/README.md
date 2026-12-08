@@ -2,6 +2,7 @@
 
 > 这一页不讲代码，只讲**三件事**：谁负责什么、一局棋怎么走、为什么这么分。
 > 想看图：[architecture.html](architecture.html)（分层） · [class-diagram.html](class-diagram.html)（类）
+> 想看接口：[modules.html](modules.html)（每个模块吃什么、吐什么）
 > 想知道"为什么这么定"：[decisions.md](decisions.md)
 
 ---
