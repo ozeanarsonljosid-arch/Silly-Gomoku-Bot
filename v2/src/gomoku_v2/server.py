@@ -5,6 +5,9 @@
 """
 
 import json
+import os
+import threading
+import webbrowser
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -67,9 +70,18 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def open_browser_later(url: str) -> None:
+    """等一下再开浏览器，免得服务还没开始监听就访问。"""
+    if os.environ.get("GOMOKU_NO_BROWSER") == "1":
+        return
+    threading.Timer(0.8, webbrowser.open, args=(url,)).start()
+
+
 def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"[backend] http://{HOST}:{PORT}")
+    url = f"http://{HOST}:{PORT}/"
+    print(f"[backend] {url}")
+    open_browser_later(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
