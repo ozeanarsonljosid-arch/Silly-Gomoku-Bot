@@ -5,12 +5,14 @@
 """
 
 import json
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from gomoku_v2.arena.routing import get_game, post_move
 
 HOST, PORT = "127.0.0.1", 8000
+WEB_DIR = Path(__file__).parent / "web"
 SESSIONS: dict = {}
 
 
@@ -24,6 +26,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_file(self, name: str) -> None:
+        if "/" in name or name.startswith("."):
+            return self._send(404, {"error": "not_found"})
+        path = WEB_DIR / name
+        if not path.is_file():
+            return self._send(404, {"error": "not_found"})
+        body = path.read_bytes()
+        kind = "text/html" if name.endswith(".html") else "application/javascript"
+        self.send_response(200)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self) -> None:                     # noqa: N802
         url = urlparse(self.path)
         parts = [p for p in url.path.split("/") if p]
@@ -32,7 +48,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 2 and parts[0] == "games":
             color = int(parse_qs(url.query).get("color", ["1"])[0])
             return self._send(*get_game(SESSIONS, parts[1], color))
-        return self._send(404, {"error": "not_found"})
+
+        name = "index.html" if url.path in ("/", "") else url.path.lstrip("/")
+        return self._send_file(name)
 
     def do_POST(self) -> None:                    # noqa: N802
         parts = [p for p in urlparse(self.path).path.split("/") if p]

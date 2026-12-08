@@ -1,18 +1,11 @@
 @echo off
-REM ===== gomoku v2 launcher =====
-REM 1) Jump to the folder containing this file (works even if started elsewhere).
 cd /d "%~dp0"
-
-REM 2) Tell Python where our package lives: <this folder>\src
 set PYTHONPATH=%~dp0src
-
-REM 3) Show the address to open in a browser.
-echo [gomoku v2] backend running at: http://127.0.0.1:8000/games/demo
-REM 4) How to stop it.
+REM 1) Show the address. Open it in a browser to play.
+echo [gomoku v2] open in browser: http://127.0.0.1:8000/
+REM 2) How to stop the server.
 echo Press Ctrl+C in this window to stop.
-
-REM 5) Start the HTTP server (module gomoku_v2.server). This blocks until stopped.
+REM 3) Start the HTTP server (module gomoku_v2.server). Blocks until stopped.
 python -m gomoku_v2.server
-
-REM 6) If the server exits with an error, keep the window open so you can read it.
+REM 4) Keep the window open if the server crashed, so the error stays readable.
 pause
