@@ -93,12 +93,28 @@
     <div class="f">Q(s, a) = E[ G<sub>t</sub> | S<sub>t</sub> = s, A<sub>t</sub> = a ]
       <small>期望，因为对手会动、后面还有随机性</small>
     </div>
-    <p>最优 Q 满足 Bellman 最优方程：</p>
+    <p>最优 Q 满足 Bellman 方程。<b>注意：单人游戏和双人游戏的写法不一样。</b></p>
+
+    <h3>单人（走迷宫、单机游戏）</h3>
     <div class="f">Q*(s, a) = E[ r + γ · max<sub>a′</sub> Q*(s′, a′) ]
-      <small>“这步的长期价值 = 眼前奖励 + 折扣后的下一步最好价值”</small>
+      <small>下一步还是我走，我挑最好的 → max</small>
+    </div>
+
+    <h3>双人零和（五子棋）</h3>
+    <div class="f">Q*(s, a) = E[ r + γ · min<sub>a′</sub> Q*(s′, a′) ]
+      <small>我走完轮到对手，他会挑对我最不利的 → min</small>
+    </div>
+    <div class="f">或等价的 negamax 写法：　V(s) = max<sub>a</sub> [ r + γ · ( −V(s′) ) ]
+      <small>V 是“轮到走棋那一方”的价值；对手的价值取负就是我的损失</small>
     </div>
     <div class="key">
-      <b>这是全部 RL 的骨架：</b>Q 值之间互相定义。知道所有 Q*，策略就是每步取 argmax。
+      <b>为什么五子棋不是 max：</b>对手不会配合你。用 max 等于假设“我走完之后，
+      下一步还是我挑最好的”，这在双人游戏里是错的。
+      <br/><br/>
+      v1 搜索里那句 <code>score = -score</code>，就是把 min 写成了负号。
+    </div>
+    <div class="key">
+      <b>骨架仍在：</b>Q 值之间互相定义。知道所有 Q*，策略就是每步取 argmax。
       <b>学习 = 用数据把这个自洽关系逼近。</b>
     </div>
   </div>
@@ -183,6 +199,14 @@ Q ← 0.2 + 0.5 × 0.25 = <b>0.325</b></div>
       <button class="btn primary" id="check4">检查</button>
       <div class="feedback" id="fb4"></div>
     </div>
+
+    <div class="quiz" id="q5">
+      <h3>5 · 五子棋里，我走完之后轮到对手，他会怎么对待我的价值？</h3>
+      <button class="opt" data-ok="0">① 最大化它（配合我）</button>
+      <button class="opt" data-ok="1">② 最小化它（挑对我最不利的应手）</button>
+      <button class="opt" data-ok="0">③ 与我无关，只看他自己的奖励</button>
+      <div class="feedback"></div>
+    </div>
   </div>
 
   <div class="card">
@@ -215,6 +239,7 @@ document.querySelectorAll(".opt").forEach(function (btn) {
       box.textContent = "对。" + (
         quiz.id === "q1" ? " 目标就是 r + γ·maxQ = 0 + 0.9×0.5 = 0.45。" :
         quiz.id === "q2" ? " 一个等真实结果，一个用自举（bootstrap）估计。" :
+        quiz.id === "q5" ? " 所以双人博弈的 Bellman 用 min；negamax 把它写成取负。" :
         " 没试过的动作 Q 保持 0，贪心策略永远不会选它，探索才可能发现它更好。"
       );
     } else {
