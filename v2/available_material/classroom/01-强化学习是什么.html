@@ -50,7 +50,7 @@
 <body>
 <header>
   <h1>01 · 强化学习：定义、回报与 Q 更新</h1>
-  <p>读完约 12 分钟。前一段是直觉，后面是定义与推导；四道小测。</p>
+  <p>读完约 20 分钟。定义、推导、三种表示法（表格 / 线性 / 网络）；七道小测。</p>
 </header>
 
 <div class="wrap">
@@ -154,19 +154,114 @@ Q ← 0.2 + 0.5 × 0.25 = <b>0.325</b></div>
   </div>
 
   <div class="card">
-    <h2>⑥ 状态数：为什么表格法会死</h2>
+    <h2>⑥ 表格法：一张真正的表</h2>
+    <p><b>定义：</b>把每个「状态 + 动作」当作字典的键，分数当作值。</p>
+    <div class="f">Q = { (棋盘字符串, 落点) : 分数 }
+      <small>查表 O(1)，没有任何计算</small>
+    </div>
+    <h3>怎么学</h3>
+    <p>走一步 → 更新那一格。没走过的格子永远是 0。</p>
+    <div class="f">Q[(s,a)] ← Q[(s,a)] + α [ G − Q[(s,a)] ]</div>
+    <h3>要存多少</h3>
     <table>
-      <tr><th>棋盘</th><th>状态数</th><th>表格法</th></tr>
-      <tr><td>3×3</td><td>3<sup>9</sup> = <b>19 683</b></td><td>✅ 存得下</td></tr>
-      <tr><td>9×9</td><td>3<sup>81</sup> ≈ 4.4 × 10<sup>38</sup></td><td>❌</td></tr>
-      <tr><td>15×15</td><td>3<sup>225</sup> ≈ 10<sup>107</sup></td><td>❌ 宇宙原子数约 10<sup>80</sup></td></tr>
+      <tr><th>棋盘</th><th>状态数</th><th>条目数（× 225 个动作）</th></tr>
+      <tr><td>3×3</td><td>3<sup>9</sup> = 19 683</td><td>≈ 17.7 万</td></tr>
+      <tr><td>9×9</td><td>3<sup>81</sup> ≈ 4.4 × 10<sup>38</sup></td><td>存不下</td></tr>
+      <tr><td>15×15</td><td>3<sup>225</sup> ≈ 10<sup>107</sup></td><td>存不下（宇宙原子约 10<sup>80</sup>）</td></tr>
     </table>
-    <p><b>结论：</b>表格法只适合玩具规模。规模一大，必须换成"参数化表示"（线性权重或网络），
-       让没见过的局面也能借相似局面的经验——这叫泛化。</p>
+    <div class="key">
+      <b>致命缺陷：不会泛化。</b>两个只差一颗子的局面，在表里是<b>两个完全无关的键</b>；
+      一个学过、一个没学过，后者仍然是 0。
+    </div>
+    <p class="lead">适合：玩具规模（M4 的 3×3）。不适合：真实棋盘。</p>
   </div>
 
   <div class="card">
-    <h2>⑦ 小测</h2>
+    <h2>⑦ 线性近似：把「表」换成「加权和」</h2>
+    <p><b>定义：</b>不存每个局面，而是存<b>一组权重</b>，用特征算分。</p>
+    <div class="f">Q(s,a) = w<sub>1</sub>·f<sub>1</sub>(s,a) + w<sub>2</sub>·f<sub>2</sub>(s,a) + … + w<sub>n</sub>·f<sub>n</sub>(s,a)
+      <small>f 是特征（人设计），w 是参数（要学的）</small>
+    </div>
+    <h3>五子棋的特征可以是什么</h3>
+    <table>
+      <tr><th>特征</th><th>含义</th></tr>
+      <tr><td>f<sub>1</sub></td><td>落子后形成的「活三」数</td></tr>
+      <tr><td>f<sub>2</sub></td><td>「冲四」数</td></tr>
+      <tr><td>f<sub>3</sub></td><td>「活二」数</td></tr>
+      <tr><td>f<sub>4</sub></td><td>离已有棋子的距离（越小越优先）</td></tr>
+    </table>
+    <div class="key">
+      <b>这正是 v1 的估值！</b>那组 <code>0 / 1 / 10 / 200 / 20000</code> 就是我们手调的 <b>w</b>。
+      M5 要做的事：让自博弈把它们学出来，而不是手调。
+    </div>
+    <h3>怎么学（权重版本）</h3>
+    <div class="f">w<sub>i</sub> ← w<sub>i</sub> + α (G − Q) · f<sub>i</sub>
+      <small>误差 × 该特征的值；表格法就是所有 f 都是独热的特例</small>
+    </div>
+    <h3>手算一次</h3>
+    <p>设 α = 0.1，当前 w = (0.5, 0.0)，局面特征 f = (活三 3 个, 冲四 1 个)，
+       这局回报 G = 1.0。</p>
+    <div class="f">Q = 0.5×3 + 0.0×1 = 1.5
+误差 = G − Q = 1.0 − 1.5 = −0.5
+w<sub>1</sub> ← 0.5 + 0.1 × (−0.5) × 3 = <b>0.35</b>
+w<sub>2</sub> ← 0.0 + 0.1 × (−0.5) × 1 = <b>−0.05</b></div>
+    <p class="lead">
+      <b>泛化从哪来：</b>改一次 w<sub>1</sub>，<b>所有含活三的局面</b>的估值都跟着变。
+      这是表格法做不到的。
+    </p>
+    <p class="lead">
+      <b>局限：</b>表达能力受特征限制。特征里没写的东西（比如「双活三」这种组合），
+      它永远学不到。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>⑧ 神经网络：让「特征」也由数据学</h2>
+    <p><b>定义：</b>把整个棋盘喂进一个函数，输出分数或落点概率。</p>
+    <div class="f">Q(s,a) = f<sub>θ</sub>(s,a)
+      <small>θ 是几十万到几十亿个参数；f 是若干层线性变换 + 非线性</small>
+    </div>
+    <h3>和线性近似的唯一区别</h3>
+    <table>
+      <tr><th></th><th>线性</th><th>神经网络</th></tr>
+      <tr><td>特征</td><td><b>人设计</b>（活三数、冲四数…）</td><td><b>自己学</b>（隐藏层）</td></tr>
+      <tr><td>参数</td><td>几个到几十个</td><td>十万到十亿</td></tr>
+      <tr><td>能表达</td><td>特征的线性组合</td><td>任意复杂函数</td></tr>
+    </table>
+    <h3>怎么学</h3>
+    <p>更新骨架完全一样，只是梯度要用反向传播算：</p>
+    <div class="f">θ ← θ + α (目标 − Q) · ∇<sub>θ</sub>Q
+      <small>∇ 是"每个参数该往哪调"的向量；表格法和线性都是它的特例</small>
+    </div>
+    <h3>代价（为什么不是一上来就用它）</h3>
+    <table>
+      <tr><td>要数据</td><td>自博弈几万到几百万局</td></tr>
+      <tr><td>要算力</td><td>GPU；本机 CPU 上跑 15×15 会慢到无法迭代</td></tr>
+      <tr><td>不可解释</td><td>说不出"为什么这步好"</td></tr>
+      <tr><td>易过拟合</td><td>数据少时会背棋谱而不是学棋理</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>⑨ 三者对比：一句话记住区别</h2>
+    <table>
+      <tr><th></th><th>表格</th><th>线性</th><th>网络</th></tr>
+      <tr><td>存的是什么</td><td>每个局面的分数</td><td>一组权重</td><td>一大组权重</td></tr>
+      <tr><td>特征</td><td>无（局面本身）</td><td>人设计</td><td>自己学</td></tr>
+      <tr><td>泛化</td><td>❌ 没有</td><td>✅ 靠特征</td><td>✅✅ 很强</td></tr>
+      <tr><td>数据需求</td><td>覆盖所有状态</td><td>中等</td><td>很大</td></tr>
+      <tr><td>可解释</td><td>完全</td><td>系数可读</td><td>差</td></tr>
+      <tr><td>我们哪一步</td><td>M4</td><td>M5</td><td>M6（可选）</td></tr>
+    </table>
+    <div class="key">
+      <b>一句话：</b>三种方法是同一个更新公式
+      <code>参数 ← 参数 + α × 误差 × 梯度</code>，
+      区别只在<b>参数是什么、特征从哪来</b>。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑩ 小测</h2>
 
     <div class="quiz" id="q1">
       <h3>1 · TD 目标怎么算？γ=0.9，r=0，下一步最优 Q=0.5，目标值是多少？</h3>
@@ -207,10 +302,26 @@ Q ← 0.2 + 0.5 × 0.25 = <b>0.325</b></div>
       <button class="opt" data-ok="0">③ 与我无关，只看他自己的奖励</button>
       <div class="feedback"></div>
     </div>
+
+    <div class="quiz" id="q6">
+      <h3>6 · 表格法为什么不能用于 15×15？</h3>
+      <button class="opt" data-ok="0">① 因为格子太多，画不下</button>
+      <button class="opt" data-ok="1">② 因为状态数约 10<sup>107</sup>，表存不下，而且没见过的局面永远是 0</button>
+      <button class="opt" data-ok="0">③ 因为表格法算得慢</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q7">
+      <h3>7 · 线性近似的「泛化」是从哪来的？</h3>
+      <button class="opt" data-ok="1">① 特征共享：改一个权重，所有含该特征的局面的估值都跟着变</button>
+      <button class="opt" data-ok="0">② 因为它把表存得更小</button>
+      <button class="opt" data-ok="0">③ 因为它用了神经网络</button>
+      <div class="feedback"></div>
+    </div>
   </div>
 
   <div class="card">
-    <h2>⑧ 和 v2 的对应</h2>
+    <h2>⑪ 和 v2 的对应</h2>
     <table>
       <tr><th>本课内容</th><th>用在 v2 哪一步</th></tr>
       <tr><td>MC 回填（④-A）</td><td>02 页演示；M4 的起点</td></tr>
@@ -240,6 +351,8 @@ document.querySelectorAll(".opt").forEach(function (btn) {
         quiz.id === "q1" ? " 目标就是 r + γ·maxQ = 0 + 0.9×0.5 = 0.45。" :
         quiz.id === "q2" ? " 一个等真实结果，一个用自举（bootstrap）估计。" :
         quiz.id === "q5" ? " 所以双人博弈的 Bellman 用 min；negamax 把它写成取负。" :
+        quiz.id === "q6" ? " 状态数爆炸 + 无泛化，两条都致命。" :
+        quiz.id === "q7" ? " 这正是「参数化」的全部意义：一次更新，影响一片局面。" :
         " 没试过的动作 Q 保持 0，贪心策略永远不会选它，探索才可能发现它更好。"
       );
     } else {
