@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 实验输出：保留目录占位，不提交具体结果
+runs/*
+!runs/.gitkeep
+
+# 以后训练用的数据与权重
+data/
+*.pt
+*.npz
+*.npy
