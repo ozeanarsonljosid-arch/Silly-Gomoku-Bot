@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>negamax 逐步动画 · 递归、取负、回溯</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --max:#1f5c4d; --min:#8c3b2e; --gold:#c08a2e; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:26px 30px 6px;max-width:1080px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1080px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:16px;color:var(--max)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+  .demo{display:grid;grid-template-columns:400px 1fr;gap:16px}
+  @media (max-width:900px){ .demo{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  .edge{stroke:#c9c1b2;stroke-width:1.6}
+  .edge.chosen{stroke:var(--gold);stroke-width:3}
+  .n circle{fill:#fff;stroke:var(--line);stroke-width:1.6;transition:all .2s}
+  .n text{font-size:13px;fill:var(--ink);text-anchor:middle}
+  .n .val{font-size:12.5px;fill:var(--gold);font-weight:700}
+  .n .who{font-size:11px;fill:var(--muted)}
+  .n.active circle{stroke:var(--gold);stroke-width:3.4;fill:#fff8e6}
+  .n.done circle{stroke:var(--max)}
+  pre{background:#2b2b2b;color:#eee;padding:12px 14px;border-radius:8px;overflow:auto;
+      font-size:12.5px;line-height:1.75;margin:0}
+  pre .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.hi{background:#3d3a33;border-left-color:var(--gold);color:#ffe9b8}
+  button{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);
+         background:#fff;cursor:pointer;margin:0 8px 0 0}
+  button:hover{background:#f6f1e6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  .caption{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+           font-size:13.5px;min-height:64px;margin-top:10px}
+  .stepno{color:var(--muted);font-size:12px}
+  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>negamax 逐步动画 · 递归、取负、回溯</h1>
+  <p>一棵只有 4 个叶子的树，17 步走完。每一步都在回答同一个问题：<b>这个分数是站在谁的角度算的？</b></p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>① 流程图：这个函数只做五件事</h2>
+    <svg viewBox="0 0 960 172" role="img" aria-label="negamax 流程图">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#b9b0a0"/>
+        </marker>
+      </defs>
+      <g font-size="12.5" fill="#2b2b2b">
+        <rect x="8" y="34" width="150" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="83" y="58" text-anchor="middle">① 已经终局？</text>
+        <text x="83" y="78" text-anchor="middle" fill="#7a7166">赢 / 输 / 和</text>
+        <text x="83" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">出口：直接返回</text>
+
+        <rect x="196" y="34" width="150" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="271" y="58" text-anchor="middle">② depth 用完？</text>
+        <text x="271" y="78" text-anchor="middle" fill="#7a7166">= 到叶子了</text>
+        <text x="271" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">出口：估值后返回</text>
+
+        <rect x="384" y="34" width="170" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="469" y="58" text-anchor="middle">③ 对每个候选</text>
+        <text x="469" y="78" text-anchor="middle" fill="#7a7166">落子 → 递归 → 撤销</text>
+
+        <rect x="592" y="34" width="170" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="677" y="58" text-anchor="middle">④ 取负、比大小</text>
+        <text x="677" y="78" text-anchor="middle" fill="#7a7166">更新 best / alpha</text>
+        <text x="677" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">剪枝也在这里</text>
+
+        <rect x="800" y="34" width="150" height="66" rx="9" fill="#fbf6ea" stroke="#c08a2e"/>
+        <text x="875" y="58" text-anchor="middle">⑤ 返回</text>
+        <text x="875" y="78" text-anchor="middle" fill="#7a7166">（分, 走法）</text>
+        <text x="875" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">交给上一层</text>
+
+        <g stroke="#b9b0a0" stroke-width="1.5" marker-end="url(#arw)">
+          <line x1="158" y1="67" x2="192" y2="67"/>
+          <line x1="346" y1="67" x2="380" y2="67"/>
+          <line x1="554" y1="67" x2="588" y2="67"/>
+          <line x1="762" y1="67" x2="796" y2="67"/>
+        </g>
+        <text x="8" y="142" font-size="12" fill="#7a7166">①② 是出口：命中就返回，不再往下走。③④⑤ 是主循环。</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>② 伪代码 · 点「下一步」看它走到哪一行</h2>
+    <div class="demo">
+      <div>
+        <pre id="code"></pre>
+        <div class="legend">
+          <span><span class="dot" style="background:#c08a2e"></span>正在执行</span>
+          <span><span class="dot" style="background:#1f5c4d"></span>已算完</span>
+        </div>
+      </div>
+      <div>
+        <svg id="tree" viewBox="0 0 800 250" role="img" aria-label="搜索树"></svg>
+        <div class="caption" id="caption"></div>
+        <div style="margin-top:10px">
+          <button class="primary" id="next">下一步 ▶</button>
+          <button id="auto">自动播放</button>
+          <button id="reset">重来</button>
+          <span class="stepno" id="stepno"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 符号小抄（看不懂符号时查这张表）</h2>
+    <table>
+      <tr><th>符号</th><th>白话说</th><th>代码里的名字</th></tr>
+      <tr><td><code>game</code></td><td>棋盘 + 轮到谁走</td><td><code>Game</code> 对象</td></tr>
+      <tr><td><code>depth</code></td><td>还能往下看几层；到 0 就不再往下，直接估值</td><td><code>depth</code></td></tr>
+      <tr><td><code>alpha</code></td><td>我这一层目前能保证拿到的<b>最低</b>分</td><td><code>alpha</code></td></tr>
+      <tr><td><code>beta</code></td><td>上一层愿意接受的<b>最高</b>分</td><td><code>beta</code></td></tr>
+      <tr><td><code>score</code></td><td>子节点返回的分，<b>永远是「轮到走棋的人」的视角</b></td><td>返回值第 1 项</td></tr>
+      <tr><td><code>-score</code></td><td>换成我的视角：他好就是我不好的</td><td><code>score = -score</code></td></tr>
+      <tr><td>叶子</td><td><code>depth == 0</code>，用估值函数打分</td><td><code>evaluate_with_fours</code></td></tr>
+    </table>
+    <p style="font-size:13px;color:#7a7166;margin:6px 0 0">
+      剪枝（α-β）这一页没画，单独在 <a href="04-α-β剪枝.html">04-α-β剪枝</a>；
+      英文版：<a href="08-negamax-animation-en.html">negamax step by step</a>。
+    </p>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  "negamax(game, depth, alpha, beta):",
+  "    nodes += 1                       # 数一数算了多少节点",
+  "    if 已经终局: return ±(WIN+depth)  # ① 出口：谁赢了",
+  "    if depth == 0:                   # ② 出口：到叶子",
+  "        return 估值(game), None",
+  "",
+  "    best = -∞ ;  best_move = None",
+  "    for 每个候选走法 m:               # ③ 主循环",
+  "        game.play(m)                 #    落子",
+  "        score = -negamax(...)        #    递归，回来取负",
+  "        game.undo()                  #    撤销",
+  "        if score > best: best, best_move = score, m",
+  "        if score > alpha: alpha = score",
+  "        if alpha >= beta: break       #    剪枝（本页不演）",
+  "    return best, best_move           # ⑤ 交给上一层",
+];
+
+var TREE = {
+  root:{x:400,y:34,label:"根",who:"我 · 取最大"},
+  A:{x:200,y:118,label:"A",who:"对手 · 取最小"},
+  B:{x:600,y:118,label:"B",who:"对手 · 取最小"},
+  A1:{x:100,y:202,label:"A1",who:"叶子"},
+  A2:{x:300,y:202,label:"A2",who:"叶子"},
+  B1:{x:500,y:202,label:"B1",who:"叶子"},
+  B2:{x:700,y:202,label:"B2",who:"叶子"}
+};
+var EDGES = [["root","A"],["root","B"],["A","A1"],["A","A2"],["B","B1"],["B","B2"]];
+
+var STEPS = [
+ {line:0, node:"root", vals:{}, cap:"第 1 步：从根开始。depth=2，还能往下走 2 层。视角是「要做决定的这一方」。"},
+ {line:6, node:"root", vals:{}, cap:"第 2 步：根要挑<b>最大</b>的分。best 先设成 −∞，然后开始试候选。"},
+ {line:7, node:"root", vals:{}, cap:"第 3 步：取第一个候选 A，<b>落子</b>，然后递归进去。"},
+ {line:2, node:"A", vals:{}, cap:"第 4 步：进入 A，depth=1。现在轮到<b>对手</b>，所以 A 要挑<b>最小</b>的分。"},
+ {line:8, node:"A", vals:{}, cap:"第 5 步：A 取它的第一个候选 A1，继续递归。"},
+ {line:4, node:"A1", vals:{A1:"+5"}, cap:"第 6 步：A1 的 depth=0 —— 到底了，不往下走，直接<b>估值 +5</b>。"},
+ {line:9, node:"A", vals:{A1:"+5", A:"−5"}, cap:"第 7 步：回到 A。子节点给 +5，可那是<b>对手视角</b>；换成我的视角要<b>取负 → −5</b>。"},
+ {line:11, node:"A", vals:{A1:"+5", A:"−5"}, cap:"第 8 步：A 记录目前最好的值 −5（对 A 来说，「最好」是<b>最小</b>）。"},
+ {line:8, node:"A", vals:{A1:"+5", A:"−5"}, cap:"第 9 步：A 再试第二个候选 A2。"},
+ {line:4, node:"A2", vals:{A1:"+5", A2:"+9", A:"−5"}, cap:"第 10 步：A2 也是叶子，估值 <b>+9</b>。"},
+ {line:9, node:"A", vals:{A1:"+5", A2:"+9", A:"−5"}, cap:"第 11 步：回到 A 取负 → <b>−9</b>。A 要最小，−5 比 −9 小，所以<b>不换</b>。"},
+ {line:14, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5"}, cap:"第 12 步：A 算完返回 −5。回到根，<b>取负 → +5</b>，根记下 +5（对应走法 A）。"},
+ {line:7, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5"}, cap:"第 13 步：根试第二个候选 B。"},
+ {line:9, node:"B", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B:"−2"}, cap:"第 14 步：B 试 B1 → 叶子 +2 → 取负 <b>−2</b>，B 目前最优 −2。"},
+ {line:9, node:"B", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B2:"+7", B:"−2"}, cap:"第 15 步：B 再试 B2 → 叶子 +7 → 取负 <b>−7</b>。B 要最小，仍选 −2。"},
+ {line:14, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B2:"+7", B:"−2"}, cap:"第 16 步：B 返回 −2 → 根取负 → <b>+2</b>。比 +5 小，<b>不换</b>。"},
+ {line:14, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B2:"+7", B:"−2"}, cap:"第 17 步：根算完，返回 <b>+5</b>，选择 <b>A</b>。这就是电脑这一步棋。"}
+];
+
+var codeEl = document.getElementById("code");
+var treeEl = document.getElementById("tree");
+var capEl = document.getElementById("caption");
+var stepEl = document.getElementById("stepno");
+var NS = "http://www.w3.org/2000/svg";
+var nodeEls = {};
+var valEls = {};
+var edgeEls = {};
+
+function mk(tag, attrs, text) {
+  var n = document.createElementNS(NS, tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+}
+
+function renderCode(active) {
+  var html = "";
+  for (var i = 0; i < CODE.length; i++) {
+    html += '<span class="ln' + (i === active ? " hi" : "") + '">' + (CODE[i] || " ") + "</span>";
+  }
+  codeEl.innerHTML = html;
+}
+
+function renderTree() {
+  treeEl.innerHTML = "";
+  for (var i = 0; i < EDGES.length; i++) {
+    var a = TREE[EDGES[i][0]], b = TREE[EDGES[i][1]];
+    var line = mk("line", {x1:a.x, y1:a.y, x2:b.x, y2:b.y, "class":"edge"});
+    treeEl.appendChild(line);
+    edgeEls[EDGES[i][0] + ">" + EDGES[i][1]] = line;
+  }
+  for (var id in TREE) {
+    var n = TREE[id];
+    var g = mk("g", {"class":"n", transform:"translate(" + n.x + "," + n.y + ")"});
+    g.appendChild(mk("circle", {r:26}));
+    g.appendChild(mk("text", {y:4}, n.label));
+    var v = mk("text", {y:44, "class":"val"}, "");
+    g.appendChild(v);
+    g.appendChild(mk("text", {y:-34, "class":"who"}, n.who));
+    treeEl.appendChild(g);
+    nodeEls[id] = g;
+    valEls[id] = v;
+  }
+}
+
+var step = 0;
+
+function paint() {
+  var s = STEPS[step];
+  renderCode(s ? s.line : -1);
+
+  for (var id in nodeEls) {
+    nodeEls[id].setAttribute("class", "n");
+    valEls[id].textContent = "";
+  }
+  if (s) {
+    for (var k in s.vals) valEls[k].textContent = s.vals[k];
+    nodeEls[s.node].setAttribute("class", "n active");
+    for (var j = 0; j < step; j++) {
+      var prev = STEPS[j].node;
+      if (prev !== s.node && nodeEls[prev]) nodeEls[prev].setAttribute("class", "n done");
+    }
+  }
+  for (var key in edgeEls) edgeEls[key].setAttribute("class", "edge");
+  if (step === STEPS.length - 1) edgeEls["root>A"].setAttribute("class", "edge chosen");
+
+  capEl.innerHTML = s ? s.cap : "已走完。点「重来」可以再看一遍。";
+  stepEl.textContent = "第 " + Math.min(step + 1, STEPS.length) + " / " + STEPS.length + " 步";
+}
+
+document.getElementById("next").addEventListener("click", function () {
+  if (step < STEPS.length - 1) step += 1;
+  paint();
+});
+document.getElementById("reset").addEventListener("click", function () {
+  step = 0;
+  paint();
+});
+var timer = null;
+document.getElementById("auto").addEventListener("click", function () {
+  if (timer) { clearInterval(timer); timer = null; return; }
+  timer = setInterval(function () {
+    if (step >= STEPS.length - 1) { clearInterval(timer); timer = null; return; }
+    step += 1; paint();
+  }, 1100);
+});
+
+renderTree();
+paint();
+</script>
+</body>
+</html>

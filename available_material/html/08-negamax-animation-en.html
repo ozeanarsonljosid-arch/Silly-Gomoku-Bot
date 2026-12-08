@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>negamax step by step · recursion, negation, backtracking</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --max:#1f5c4d; --min:#8c3b2e; --gold:#c08a2e; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:26px 30px 6px;max-width:1080px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1080px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:16px;color:var(--max)}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:6px 8px;text-align:left;vertical-align:top}
+  .demo{display:grid;grid-template-columns:400px 1fr;gap:16px}
+  @media (max-width:900px){ .demo{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  .edge{stroke:#c9c1b2;stroke-width:1.6}
+  .edge.chosen{stroke:var(--gold);stroke-width:3}
+  .n circle{fill:#fff;stroke:var(--line);stroke-width:1.6;transition:all .2s}
+  .n text{font-size:13px;fill:var(--ink);text-anchor:middle}
+  .n .val{font-size:12.5px;fill:var(--gold);font-weight:700}
+  .n .who{font-size:11px;fill:var(--muted)}
+  .n.active circle{stroke:var(--gold);stroke-width:3.4;fill:#fff8e6}
+  .n.done circle{stroke:var(--max)}
+  pre{background:#2b2b2b;color:#eee;padding:12px 14px;border-radius:8px;overflow:auto;
+      font-size:12.5px;line-height:1.75;margin:0}
+  pre .ln{display:block;padding:0 6px;border-left:3px solid transparent;white-space:pre}
+  pre .ln.hi{background:#3d3a33;border-left-color:var(--gold);color:#ffe9b8}
+  button{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);
+         background:#fff;cursor:pointer;margin:0 8px 0 0}
+  button:hover{background:#f6f1e6}
+  button.primary{background:var(--max);color:#fff;border-color:var(--max)}
+  .caption{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+           font-size:13.5px;min-height:64px;margin-top:10px}
+  .stepno{color:var(--muted);font-size:12px}
+  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>negamax step by step · recursion, negation, backtracking</h1>
+  <p>A tree with four leaves, walked through in seventeen steps. Every step answers one question: <b>whose point of view is this score from?</b></p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>① Flowchart: the function does five things</h2>
+    <svg viewBox="0 0 960 172" role="img" aria-label="negamax flowchart">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#b9b0a0"/>
+        </marker>
+      </defs>
+      <g font-size="12.5" fill="#2b2b2b">
+        <rect x="8" y="34" width="150" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="83" y="58" text-anchor="middle">① Game over?</text>
+        <text x="83" y="78" text-anchor="middle" fill="#7a7166">win / loss / draw</text>
+        <text x="83" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">exit: return now</text>
+
+        <rect x="196" y="34" width="150" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="271" y="58" text-anchor="middle">② depth used up?</text>
+        <text x="271" y="78" text-anchor="middle" fill="#7a7166">= a leaf</text>
+        <text x="271" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">exit: evaluate, return</text>
+
+        <rect x="384" y="34" width="170" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="469" y="58" text-anchor="middle">③ for every candidate</text>
+        <text x="469" y="78" text-anchor="middle" fill="#7a7166">play → recurse → undo</text>
+
+        <rect x="592" y="34" width="170" height="66" rx="9" fill="#fff" stroke="#d8d0c2"/>
+        <text x="677" y="58" text-anchor="middle">④ negate, compare</text>
+        <text x="677" y="78" text-anchor="middle" fill="#7a7166">update best / alpha</text>
+        <text x="677" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">pruning lives here</text>
+
+        <rect x="800" y="34" width="150" height="66" rx="9" fill="#fbf6ea" stroke="#c08a2e"/>
+        <text x="875" y="58" text-anchor="middle">⑤ return</text>
+        <text x="875" y="78" text-anchor="middle" fill="#7a7166">(score, move)</text>
+        <text x="875" y="94" text-anchor="middle" fill="#8c3b2e" font-size="11">to the caller</text>
+
+        <g stroke="#b9b0a0" stroke-width="1.5" marker-end="url(#arw)">
+          <line x1="158" y1="67" x2="192" y2="67"/>
+          <line x1="346" y1="67" x2="380" y2="67"/>
+          <line x1="554" y1="67" x2="588" y2="67"/>
+          <line x1="762" y1="67" x2="796" y2="67"/>
+        </g>
+        <text x="8" y="142" font-size="12" fill="#7a7166">①② are exits: return immediately. ③④⑤ are the main loop.</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>② Pseudocode · press Next to walk it</h2>
+    <div class="demo">
+      <div>
+        <pre id="code"></pre>
+        <div class="legend">
+          <span><span class="dot" style="background:#c08a2e"></span>running</span>
+          <span><span class="dot" style="background:#1f5c4d"></span>finished</span>
+        </div>
+      </div>
+      <div>
+        <svg id="tree" viewBox="0 0 800 250" role="img" aria-label="search tree"></svg>
+        <div class="caption" id="caption"></div>
+        <div style="margin-top:10px">
+          <button class="primary" id="next">Next ▶</button>
+          <button id="auto">Play</button>
+          <button id="reset">Reset</button>
+          <span class="stepno" id="stepno"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ Symbol cheat sheet</h2>
+    <table>
+      <tr><th>Symbol</th><th>In plain words</th><th>Name in the code</th></tr>
+      <tr><td><code>game</code></td><td>the board and whose turn it is</td><td>the <code>Game</code> object</td></tr>
+      <tr><td><code>depth</code></td><td>how many plies are left; at 0 it stops and evaluates</td><td><code>depth</code></td></tr>
+      <tr><td><code>alpha</code></td><td>the <b>lowest</b> score this node can already guarantee</td><td><code>alpha</code></td></tr>
+      <tr><td><code>beta</code></td><td>the <b>highest</b> score the caller will accept</td><td><code>beta</code></td></tr>
+      <tr><td><code>score</code></td><td>a child's score, <b>always from the mover's point of view</b></td><td>first item of the returned tuple</td></tr>
+      <tr><td><code>-score</code></td><td>flip it to my view: good for them is bad for me</td><td><code>score = -score</code></td></tr>
+      <tr><td>leaf</td><td><code>depth == 0</code>; scored by the evaluation</td><td><code>evaluate_with_fours</code></td></tr>
+    </table>
+    <p style="font-size:13px;color:#7a7166;margin:6px 0 0">
+      Pruning (alpha-beta) is not drawn here; see <a href="04-alpha-beta-en.html">04 alpha-beta</a>.
+      Chinese original: <a href="08-negamax动画.html">negamax 逐步动画</a>.
+    </p>
+  </div>
+</div>
+
+<script>
+var CODE = [
+  "negamax(game, depth, alpha, beta):",
+  "    nodes += 1                       # count the nodes visited",
+  "    if game over: return ±(WIN+depth) # ① exit: someone won",
+  "    if depth == 0:                   # ② exit: a leaf",
+  "        return evaluate(game), None",
+  "",
+  "    best = -inf ;  best_move = None",
+  "    for each candidate move m:       # ③ main loop",
+  "        game.play(m)                 #    place it",
+  "        score = -negamax(...)        #    recurse, negate on return",
+  "        game.undo()                  #    take it back",
+  "        if score > best: best, best_move = score, m",
+  "        if score > alpha: alpha = score",
+  "        if alpha >= beta: break       #    pruning (not shown here)",
+  "    return best, best_move           # ⑤ hand it to the caller",
+];
+
+var TREE = {
+  root:{x:400,y:34,label:"root",who:"me · maximise"},
+  A:{x:200,y:118,label:"A",who:"them · minimise"},
+  B:{x:600,y:118,label:"B",who:"them · minimise"},
+  A1:{x:100,y:202,label:"A1",who:"leaf"},
+  A2:{x:300,y:202,label:"A2",who:"leaf"},
+  B1:{x:500,y:202,label:"B1",who:"leaf"},
+  B2:{x:700,y:202,label:"B2",who:"leaf"}
+};
+var EDGES = [["root","A"],["root","B"],["A","A1"],["A","A2"],["B","B1"],["B","B2"]];
+
+var STEPS = [
+ {line:0, node:"root", vals:{}, cap:"Step 1: start at the root. depth=2, two plies still to go. The score is from the side that must decide."},
+ {line:6, node:"root", vals:{}, cap:"Step 2: the root wants the <b>largest</b> score. best starts at minus infinity, then we try candidates."},
+ {line:7, node:"root", vals:{}, cap:"Step 3: take the first candidate A, <b>place</b> it, then recurse."},
+ {line:2, node:"A", vals:{}, cap:"Step 4: enter A, depth=1. It is the <b>opponent's</b> turn, so A wants the <b>smallest</b> score."},
+ {line:8, node:"A", vals:{}, cap:"Step 5: A takes its first candidate A1 and recurses."},
+ {line:4, node:"A1", vals:{A1:"+5"}, cap:"Step 6: A1 has depth=0 — a leaf, so it stops and <b>evaluates to +5</b>."},
+ {line:9, node:"A", vals:{A1:"+5", A:"−5"}, cap:"Step 7: back in A. The child returned +5, but that is the <b>opponent's view</b>; flip it to mine: <b>−5</b>."},
+ {line:11, node:"A", vals:{A1:"+5", A:"−5"}, cap:"Step 8: A records −5 as its best so far (for A, best means <b>smallest</b>)."},
+ {line:8, node:"A", vals:{A1:"+5", A:"−5"}, cap:"Step 9: A tries its second candidate A2."},
+ {line:4, node:"A2", vals:{A1:"+5", A2:"+9", A:"−5"}, cap:"Step 10: A2 is a leaf too, evaluating to <b>+9</b>."},
+ {line:9, node:"A", vals:{A1:"+5", A2:"+9", A:"−5"}, cap:"Step 11: negate in A → <b>−9</b>. A wants the minimum, and −5 is smaller, so <b>nothing changes</b>."},
+ {line:14, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5"}, cap:"Step 12: A returns −5. In the root that becomes <b>+5</b>, recorded together with move A."},
+ {line:7, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5"}, cap:"Step 13: the root tries its second candidate B."},
+ {line:9, node:"B", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B:"−2"}, cap:"Step 14: B tries B1 → leaf +2 → <b>−2</b>, which is B's best so far."},
+ {line:9, node:"B", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B2:"+7", B:"−2"}, cap:"Step 15: B tries B2 → leaf +7 → <b>−7</b>. B wants the minimum, so −2 stays."},
+ {line:14, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B2:"+7", B:"−2"}, cap:"Step 16: B returns −2 → the root sees <b>+2</b>, smaller than +5, so <b>nothing changes</b>."},
+ {line:14, node:"root", vals:{A1:"+5", A2:"+9", A:"−5", root:"+5", B1:"+2", B2:"+7", B:"−2"}, cap:"Step 17: the root returns <b>+5</b> and plays <b>A</b>. That is the computer's move."}
+];
+
+var codeEl = document.getElementById("code");
+var treeEl = document.getElementById("tree");
+var capEl = document.getElementById("caption");
+var stepEl = document.getElementById("stepno");
+var NS = "http://www.w3.org/2000/svg";
+var nodeEls = {};
+var valEls = {};
+var edgeEls = {};
+
+function mk(tag, attrs, text) {
+  var n = document.createElementNS(NS, tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+}
+
+function renderCode(active) {
+  var html = "";
+  for (var i = 0; i < CODE.length; i++) {
+    html += '<span class="ln' + (i === active ? " hi" : "") + '">' + (CODE[i] || " ") + "</span>";
+  }
+  codeEl.innerHTML = html;
+}
+
+function renderTree() {
+  treeEl.innerHTML = "";
+  for (var i = 0; i < EDGES.length; i++) {
+    var a = TREE[EDGES[i][0]], b = TREE[EDGES[i][1]];
+    var line = mk("line", {x1:a.x, y1:a.y, x2:b.x, y2:b.y, "class":"edge"});
+    treeEl.appendChild(line);
+    edgeEls[EDGES[i][0] + ">" + EDGES[i][1]] = line;
+  }
+  for (var id in TREE) {
+    var n = TREE[id];
+    var g = mk("g", {"class":"n", transform:"translate(" + n.x + "," + n.y + ")"});
+    g.appendChild(mk("circle", {r:26}));
+    g.appendChild(mk("text", {y:4}, n.label));
+    var v = mk("text", {y:44, "class":"val"}, "");
+    g.appendChild(v);
+    g.appendChild(mk("text", {y:-34, "class":"who"}, n.who));
+    treeEl.appendChild(g);
+    nodeEls[id] = g;
+    valEls[id] = v;
+  }
+}
+
+var step = 0;
+
+function paint() {
+  var s = STEPS[step];
+  renderCode(s ? s.line : -1);
+
+  for (var id in nodeEls) {
+    nodeEls[id].setAttribute("class", "n");
+    valEls[id].textContent = "";
+  }
+  if (s) {
+    for (var k in s.vals) valEls[k].textContent = s.vals[k];
+    nodeEls[s.node].setAttribute("class", "n active");
+    for (var j = 0; j < step; j++) {
+      var prev = STEPS[j].node;
+      if (prev !== s.node && nodeEls[prev]) nodeEls[prev].setAttribute("class", "n done");
+    }
+  }
+  for (var key in edgeEls) edgeEls[key].setAttribute("class", "edge");
+  if (step === STEPS.length - 1) edgeEls["root>A"].setAttribute("class", "edge chosen");
+
+  capEl.innerHTML = s ? s.cap : "Done. Press Reset to watch it again.";
+  stepEl.textContent = "step " + Math.min(step + 1, STEPS.length) + " / " + STEPS.length;
+}
+
+document.getElementById("next").addEventListener("click", function () {
+  if (step < STEPS.length - 1) step += 1;
+  paint();
+});
+document.getElementById("reset").addEventListener("click", function () {
+  step = 0;
+  paint();
+});
+var timer = null;
+document.getElementById("auto").addEventListener("click", function () {
+  if (timer) { clearInterval(timer); timer = null; return; }
+  timer = setInterval(function () {
+    if (step >= STEPS.length - 1) { clearInterval(timer); timer = null; return; }
+    step += 1; paint();
+  }, 1100);
+});
+
+renderTree();
+paint();
+</script>
+</body>
+</html>
