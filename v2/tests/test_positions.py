@@ -59,7 +59,7 @@ def test_file_is_not_empty_and_ids_are_unique():
     rows = load_rows()
     ids = [row["id"] for row in rows]
 
-    assert len(rows) >= 5
+    assert len(rows) == 20
     assert len(ids) == len(set(ids))
 
 
