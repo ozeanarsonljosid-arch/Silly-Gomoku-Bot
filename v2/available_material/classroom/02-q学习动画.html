@@ -62,9 +62,12 @@
           <button class="primary" id="newGame">新一局</button>
           <button id="backfill" disabled>开始回填 ▶</button>
           <button id="step" disabled>下一步</button>
+          <button id="batch">连下 20 局</button>
+          <button id="eval">评估 20 局</button>
           <button id="reset">清空 Q 表</button>
         </div>
         <p style="font-size:12px;color:#7a7166;margin:6px 0 0" id="stats"></p>
+        <p style="font-size:12px;color:#7a7166;margin:2px 0 0" id="stats2"></p>
       </div>
     </div>
   </div>
@@ -77,6 +80,24 @@
       </thead>
       <tbody id="rows"></tbody>
     </table>
+  </div>
+
+  <div class="card">
+    <h2>为什么这里用 MC，不用 TD</h2>
+    <table>
+      <tr><th></th><th>MC（本页用的）</th><th>TD</th></tr>
+      <tr><td>目标</td><td>整局真实回报 <code>G</code></td><td><code>r + γ·Q(s′)</code>（一步真 + 后面估）</td></tr>
+      <tr><td>3×3 合适吗</td><td>✅ 一局才 5~9 手，一局就填满</td><td>⚠️ 一局只往回传一格，慢</td></tr>
+      <tr><td>适合什么时候</td><td>回合短、能下完</td><td>回合长、要边下边学</td></tr>
+    </table>
+    <p class="lead">
+      TD 的"值从终点往回传"在 <a href="01-强化学习是什么.html">01 的 ⑤ 节</a>有动画。
+      那里用一条 3 格走廊，比在这里硬塞 TD 更清楚。
+    </p>
+    <div class="key">
+      <b>一句话：</b><code>G</code> 是这一局<b>采样</b>出来的数，<code>Q</code> 是本子上<b>累积的估计</b>；
+      更新式就是拿这一局去拉本子一把。
+    </div>
   </div>
 
   <div class="card">
@@ -95,6 +116,7 @@
 <script>
 const N = 3, SIZE = 300, PAD = 30, STEP = (SIZE - PAD * 2) / N;
 const ALPHA = 0.5;
+var EPS = 0.2;   // 探索率：20% 的概率随机走
 let Q = {};                 // key: state|move  -> value
 let game = null;            // {moves:[{player,cell}], states:[...], winner}
 let fillIdx = -1;           // 回填进度
@@ -133,7 +155,7 @@ function qOf(board, cell) {
 function pickMove(board, player) {
   const empties = emptyCells(board);
   // ε = 0.2 探索：偶尔随机，避免一直走同一条路
-  if (Math.random() < 0.2) return empties[Math.floor(Math.random() * empties.length)];
+  if (Math.random() < EPS) return empties[Math.floor(Math.random() * empties.length)];
   let best = -Infinity, bestCells = [];
   for (const c of empties) {
     const v = qOf(board, c);
@@ -239,7 +261,7 @@ function renderTable() {
 
 function updateStats() {
   statsEl.textContent =
-    `Q 表里现在有 ${Object.keys(Q).length} 条记录（局面 + 落点 → 分数）`;
+    `Q 表：${Object.keys(Q).length} 条记录　已学 ${learned} 局　探索率 ε = ${EPS}`;
 }
 
 function drawBoard(board, hlCell) {
@@ -268,8 +290,80 @@ function drawBoard(board, hlCell) {
 }
 
 btnNew.addEventListener("click", newGame);
+document.getElementById("batch").addEventListener("click", function () { batchLearn(20); });
+document.getElementById("eval").addEventListener("click", function () { evaluate(20); });
 btnBack.addEventListener("click", startBackfill);
 btnStep.addEventListener("click", applyOne);
+// ---- 批量学习：不下动画，直接跑 N 局并做 MC 回填 ----
+var learned = 0;
+
+function playAndLearn() {
+  var board = new Array(9).fill(0);
+  var moves = [], states = [];
+  var player = 1, winner = 0;
+
+  for (var ply = 0; ply < 9; ply++) {
+    var empties = emptyCells(board);
+    if (!empties.length) break;
+    var cell = pickMove(board, player);
+    states.push(board.slice());
+    moves.push({ player: player, cell: cell });
+    board[cell] = player;
+    winner = winnerOf(board);
+    if (winner) break;
+    player = 3 - player;
+  }
+
+  for (var i = 0; i < moves.length; i++) {
+    var m = moves[i];
+    var key = stateKey(states[i]) + "|" + m.cell;
+    var before = Q[key] === undefined ? 0 : Q[key];
+    var r = winner === 0 ? 0 : (winner === m.player ? 1 : -1);
+    Q[key] = before + ALPHA * (r - before);
+  }
+  learned += 1;
+  return winner;
+}
+
+function batchLearn(n) {
+  var counts = { 1: 0, 2: 0, 0: 0 };
+  for (var i = 0; i < n; i++) counts[playAndLearn()] += 1;
+  capEl.innerHTML = "学了 " + n + " 局（不做动画）。黑赢 " + counts[1] +
+    "，白赢 " + counts[2] + "，和 " + counts[0] + "。";
+  updateStats();
+}
+
+// ---- 评估：关掉探索（ε=0），看学到的策略表现 ----
+function evaluate(n) {
+  var savedQ = Q, savedEps = EPS;
+  EPS = 0;
+  var counts = { 1: 0, 2: 0, 0: 0 }, plies = 0;
+  for (var i = 0; i < n; i++) {
+    var board = new Array(9).fill(0), player = 1, winner = 0, ply = 0;
+    for (ply = 0; ply < 9; ply++) {
+      var empties = emptyCells(board);
+      if (!empties.length) break;
+      // 贪心：始终取 Q 最大的点（EPS=0 时 pickMove 即贪心）
+      var cell = pickMove(board, player);
+      board[cell] = player;
+      winner = winnerOf(board);
+      if (winner) { ply += 1; break; }
+      player = 3 - player;
+    }
+    counts[winner] += 1;
+    plies += ply;
+  }
+  EPS = savedEps;
+  Q = savedQ;
+  var s2 = document.getElementById("stats2");
+  if (s2) {
+    s2.textContent = "评估 " + n + " 局（不让步、不探索）：黑赢 " + counts[1] +
+      "，白赢 " + counts[2] + "，和 " + counts[0] +
+      "，平均 " + (plies / n).toFixed(1) + " 手";
+  }
+  capEl.innerHTML = "上面是<b>关掉探索</b>后的表现——这才是「学到的策略」真正的样子。";
+}
+
 btnReset.addEventListener("click", () => {
   Q = {};
   game = null;
