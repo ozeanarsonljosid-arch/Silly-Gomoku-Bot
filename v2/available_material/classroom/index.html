@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>课堂 · 补课材料</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.75}
+  header{padding:26px 30px 4px;max-width:900px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){ .grid{grid-template-columns:1fr} }
+  a.lesson{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;
+           padding:14px 16px;text-decoration:none;color:var(--ink);transition:all .15s}
+  a.lesson:hover{background:var(--soft);border-color:var(--gold)}
+  a.lesson .no{font-size:11px;color:var(--gold);font-weight:700;letter-spacing:.06em}
+  a.lesson h3{margin:2px 0 6px;font-size:15px}
+  a.lesson p{margin:0;font-size:12.5px;color:var(--muted)}
+  .soon{border-style:dashed;opacity:.7;cursor:default}
+  .soon:hover{background:#fff;border-color:var(--line)}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;
+       background:#eee7da;color:#6b6255;margin-left:6px;vertical-align:1px}
+  .tag.done{background:#eaf5ef;color:var(--core)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>课堂 · 补课材料</h1>
+  <p>一篇只讲一个概念；每篇都有检查问题。答不上来就别往下读。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>怎么用</h2>
+    <div class="key">
+      <b>1.</b> 一次读一篇，读完做文末的小测。<br/>
+      <b>2.</b> 答错就停在那一段，换例子重想——不要往下赶。<br/>
+      <b>3.</b> 每篇都标了「对应 v2 的哪一步」，读的时候能对上项目。
+    </div>
+    <p style="font-size:13px;color:#7a7166;margin:8px 0 0">
+      只有「会随时间变」的东西才做动画；定义和对比用文字 + 表格。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>课程表</h2>
+    <div class="grid">
+      <a class="lesson" href="01-强化学习是什么.html">
+        <div class="no">LESSON 01</div>
+        <h3>强化学习到底是什么 <span class="tag done">已写 · 含小测</span></h3>
+        <p>回答"RL 是不是必须上神经网络"。三种记法：表格 / 权重 / 网络。</p>
+      </a>
+
+      <a class="lesson" href="02-q学习动画.html">
+        <div class="no">LESSON 02</div>
+        <h3>Q 表是怎么学会的 <span class="tag done">已写 · 交互动画</span></h3>
+        <p>下一盘 3×3，看奖励怎么倒着把每一步的分数改写。</p>
+      </a>
+
+      <div class="lesson soon">
+        <div class="no">LESSON 03</div>
+        <h3>什么时候才需要神经网络 <span class="tag">待写</span></h3>
+        <p>为什么 15×15 记不下，而 3×3 可以。用一张表说清。</p>
+      </div>
+
+      <div class="lesson soon">
+        <div class="no">LESSON 04</div>
+        <h3>自博弈：自己跟自己下怎么变强 <span class="tag">待写</span></h3>
+        <p>两个 bot 互打，胜率为什么会慢慢爬。计划做成动画。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>和项目的对应</h2>
+    <table>
+      <tr><th>课程</th><th>对应 v2 的哪一步</th></tr>
+      <tr><td>01、02</td><td>M4（小棋盘表格 RL）</td></tr>
+      <tr><td>03</td><td>M6（可选，需要算力）</td></tr>
+      <tr><td>04</td><td>M4 / M5（自博弈产数据）</td></tr>
+    </table>
+    <p style="font-size:13px;color:#7a7166;margin:8px 0 0">
+      <b>M0–M3 不需要读这里的任何一篇。</b>先把框架跑通，再来补理论。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>推荐顺序</h2>
+    <p style="margin:0">
+      先读 <a href="01-强化学习是什么.html">01</a>（6 分钟，3 道小测），
+      再玩 <a href="02-q学习动画.html">02</a>（5 分钟，玩三局）。
+      玩完回头想一个问题：<b>如果赢的那步其实是臭棋，会怎样？</b>
+    </p>
+  </div>
+</div>
+</body>
+</html>
