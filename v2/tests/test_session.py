@@ -1,4 +1,6 @@
-"""前置 2 的测试：人机对弈的会话（不涉及 HTTP）。"""
+"""人机对弈的会话测试（不涉及 HTTP），含服务端计时。"""
+
+import time
 
 import pytest
 
@@ -43,3 +45,34 @@ def test_human_move_rejects_an_occupied_cell():
 
     with pytest.raises(ValueError):
         session.human_move((7, 7))
+
+def test_session_reports_remaining_seconds():
+    session = Session(RandomPlayer(seed=20), human_color=BLACK, move_limit=5.0)
+
+    data = session.snapshot()
+
+    assert 0 < data["remain"] <= 5.0
+    assert data["timed_out"] is None
+
+
+def test_session_forfeits_when_time_runs_out():
+    session = Session(RandomPlayer(seed=21), human_color=BLACK, move_limit=0.01)
+    time.sleep(0.05)
+
+    data = session.snapshot()
+
+    assert data["timed_out"] == "human"
+    assert data["status"] == "white_win"
+    assert data["remain"] == 0
+
+
+def test_move_after_timeout_is_not_applied():
+    session = Session(RandomPlayer(seed=22), human_color=BLACK, move_limit=0.01)
+    time.sleep(0.05)
+    before = session.position
+
+    data = session.human_move((7, 7))
+
+    assert data["timed_out"] == "human"
+    assert session.position is before
+

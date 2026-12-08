@@ -9,14 +9,15 @@ from gomoku_v2.bots.random_player import RandomPlayer
 from gomoku_v2.core.position import BLACK, WHITE
 
 
-def get_game(sessions: dict, game_id: str, human_color: int = BLACK):
+def get_game(sessions: dict, game_id: str, human_color: int = BLACK,
+             move_limit: float = 30.0):
     """取一局；没有就新建。返回 (状态码, 数据)。"""
     if human_color not in (BLACK, WHITE):
         return 400, {"error": "bad_color"}
 
     session = sessions.get(game_id)
     if session is None:
-        session = Session(RandomPlayer(), human_color=human_color)
+        session = Session(RandomPlayer(), human_color=human_color, move_limit=move_limit)
         sessions[game_id] = session
     return 200, session.snapshot()
 

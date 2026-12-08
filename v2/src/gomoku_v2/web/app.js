@@ -5,7 +5,8 @@ const CELL = 33;
 const MARGIN = 30;
 const RADIUS = CELL * 0.42;
 const STARS = [[3, 3], [3, 11], [11, 3], [11, 11], [7, 7]];
-const LIMIT = 30;
+const PARAMS = new URLSearchParams(location.search);
+const LIMIT = Number(PARAMS.get("limit")) || 30;
 
 const canvas = document.getElementById("board");
 const ctx = canvas.getContext("2d");
@@ -19,7 +20,7 @@ canvas.height = canvas.width;
 let state = null;
 let remain = LIMIT;
 let tick = null;
-let gameId = new URLSearchParams(location.search).get("id") || "demo";
+let gameId = PARAMS.get("id") || "demo";
 
 const pos = (i) => MARGIN + i * CELL;
 
@@ -144,7 +145,8 @@ function render() {
   }
   const myTurn = state.turn === state.human_color && state.status === "playing";
 
-  if (state.status !== "playing") statusEl.textContent = resultText();
+  if (state.timed_out) statusEl.textContent = "你超时了，电脑赢了";
+  else if (state.status !== "playing") statusEl.textContent = resultText();
   else if (myTurn) statusEl.textContent = "轮到你落子";
   else statusEl.textContent = "电脑思考中…";
 
@@ -176,11 +178,15 @@ function paintTimer() {
 
 // ---------- 网络 ----------
 async function loadGame(color) {
-  const res = await fetch(`/games/${gameId}?color=${color}`);
+  const res = await fetch(`/games/${gameId}?color=${color}&limit=${LIMIT}`);
   state = await res.json();
-  remain = LIMIT;
-  paintTimer();
+  syncRemain();
   render();
+}
+
+function syncRemain() {
+  remain = state && state.remain != null ? Math.ceil(state.remain) : LIMIT;
+  paintTimer();
 }
 
 async function play(row, col) {
@@ -190,12 +196,13 @@ async function play(row, col) {
     body: JSON.stringify({ row, col }),
   });
   state = await res.json();
+  syncRemain();
   render();
 }
 
 // ---------- 交互 ----------
 canvas.addEventListener("click", (ev) => {
-  if (!state || state.status !== "playing") return;
+  if (!state || state.status !== "playing" || state.timed_out) return;
   if (state.turn !== state.human_color) return;
 
   const rect = canvas.getBoundingClientRect();

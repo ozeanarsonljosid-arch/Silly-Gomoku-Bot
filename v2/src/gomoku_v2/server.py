@@ -49,8 +49,10 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["health"]:
             return self._send(200, {"ok": True})
         if len(parts) == 2 and parts[0] == "games":
-            color = int(parse_qs(url.query).get("color", ["1"])[0])
-            return self._send(*get_game(SESSIONS, parts[1], color))
+            query = parse_qs(url.query)
+            color = int(query.get("color", ["1"])[0])
+            limit = float(query.get("limit", ["30"])[0])
+            return self._send(*get_game(SESSIONS, parts[1], color, limit))
 
         name = "index.html" if url.path in ("/", "") else url.path.lstrip("/")
         return self._send_file(name)
@@ -78,7 +80,11 @@ def open_browser_later(url: str) -> None:
 
 
 def main() -> None:
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    try:
+        server = ThreadingHTTPServer((HOST, PORT), Handler)
+    except OSError:
+        print(f"[backend] 端口 {PORT} 被占用：先关掉另一个 launch.cmd 窗口，再启动")
+        return
     url = f"http://{HOST}:{PORT}/"
     print(f"[backend] {url}")
     open_browser_later(url)
