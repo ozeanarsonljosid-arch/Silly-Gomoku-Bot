@@ -1,0 +1,46 @@
+"""S18.1 的测试：一局能下完、赢家涨输家跌、和棋不变、表开始有条目。"""
+
+import random
+
+from gomoku_v2.rl.board3 import BLACK, WHITE, is_over
+from gomoku_v2.rl.explore import ExploreStats
+from gomoku_v2.rl.mc import backfill, play_and_learn, play_game
+from gomoku_v2.rl.qtable import QTable
+
+
+def test_play_game_produces_a_finished_position_and_a_trajectory():
+    game = play_game(QTable(), random.Random(1), epsilon=0.5)
+
+    assert is_over(game["board"]) is True
+    assert 3 <= len(game["trajectory"]) <= 9
+    assert game["winner"] in (None, BLACK, WHITE)
+
+
+def test_backfill_raises_the_winner_and_lowers_the_loser():
+    table = QTable()
+    trajectory = [("b1|0", BLACK), ("w1|1", WHITE), ("b2|2", BLACK)]
+
+    updated = backfill(table, trajectory, champion=BLACK, alpha=0.5)
+
+    assert updated == 3
+    assert table.get("b1|0") == 0.5     # 赢家：0 → +0.5
+    assert table.get("b2|2") == 0.5
+    assert table.get("w1|1") == -0.5    # 输家：0 → −0.5
+
+
+def test_backfill_with_a_draw_leaves_zero_targets_at_zero():
+    table = QTable()
+    backfill(table, [("x|0", BLACK)], champion=None, alpha=0.5)
+
+    assert table.get("x|0") == 0.0
+
+
+def test_play_and_learn_fills_the_table_and_counts_the_game():
+    table = QTable()
+    stats = ExploreStats()
+
+    game = play_and_learn(table, random.Random(2), epsilon=0.2, stats=stats)
+
+    assert len(table) >= 3              # 走过的每一步都进了表
+    assert stats.games == 1
+    assert stats.steps == len(game["trajectory"])
