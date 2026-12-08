@@ -38,3 +38,22 @@ def win_rate(stats: dict, side: str) -> float:
         return 0.0
     key = "black_win" if side == "black" else "white_win"
     return stats[key] / stats["games"]
+
+def format_table(stats: dict, title: str = "") -> str:
+    """把统计字典排成给人看的几行文本（脚本和批量入口共用）。"""
+    lines = []
+    if title:
+        lines.append(f"{title}（{stats['games']} 局）")
+    else:
+        lines.append(f"{stats['games']} 局")
+    lines.append(f"  黑胜     {stats['black_win']:>4}  ({win_rate(stats, 'black'):.1%})")
+    lines.append(f"  白胜     {stats['white_win']:>4}  ({win_rate(stats, 'white'):.1%})")
+    lines.append(f"  和棋     {stats['draw']:>4}")
+    lines.append(f"  满手数   {stats['max_plies']:>4}")
+    lines.append(f"  超时     {stats['timeouts']:>4}")
+    lines.append(f"  平均手数 {stats['avg_plies']:>7.1f}")
+    lines.append(
+        f"  平均每步 {stats['avg_move_ms']:>7.3f} 毫秒"
+        f"　最快 {stats['min_move_ms']:.3f} / 最慢 {stats['max_move_ms']:.3f}"
+    )
+    return "\n".join(lines)
