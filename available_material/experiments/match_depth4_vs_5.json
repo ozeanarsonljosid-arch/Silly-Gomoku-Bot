@@ -1,0 +1,53 @@
+{
+  "A": "深度 4",
+  "B": "深度 5",
+  "games": 6,
+  "a_wins": 3,
+  "b_wins": 3,
+  "draws": 0,
+  "total_seconds": 212.4,
+  "detail": [
+    {
+      "opening": 1,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 43,
+      "seconds": 33.2
+    },
+    {
+      "opening": 1,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 25,
+      "seconds": 31.9
+    },
+    {
+      "opening": 2,
+      "a_color": "黑",
+      "winner": "A",
+      "plies": 25,
+      "seconds": 28.2
+    },
+    {
+      "opening": 2,
+      "a_color": "白",
+      "winner": "A",
+      "plies": 44,
+      "seconds": 53.4
+    },
+    {
+      "opening": 3,
+      "a_color": "黑",
+      "winner": "B",
+      "plies": 26,
+      "seconds": 32.6
+    },
+    {
+      "opening": 3,
+      "a_color": "白",
+      "winner": "B",
+      "plies": 25,
+      "seconds": 33.1
+    }
+  ]
+}

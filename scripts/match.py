@@ -39,14 +39,14 @@ OPENINGS = [
 MAX_PLIES = 120   # 超过就算和棋（两个引擎互相堵死的局面）
 
 
-def make_engine(side: str, depth: int, time_ms: int | None):
-    """side: 'A' 用固定深度；'B' 用时间预算。"""
-    if side == "B" and time_ms:
+def make_engine(depth: int | None, time_ms: int | None):
+    """给了时间预算就用预算，否则用固定深度。"""
+    if time_ms:
         return Searcher(time_limit_ms=time_ms)
     return Searcher(depth=depth)
 
 
-def play_one(opening, a_is_black: bool, depth_a: int, time_b: int):
+def play_one(opening, a_is_black: bool, depth_a: int, depth_b: int, time_a: int, time_b: int):
     """下一盘。返回 (winner, plies, seconds)。winner 是 'A' / 'B' / 'draw'。"""
     game = Game()
     for row, col in opening:
@@ -55,8 +55,8 @@ def play_one(opening, a_is_black: bool, depth_a: int, time_b: int):
         game.play(row, col)
 
     engines = {
-        "A": make_engine("A", depth_a, None),
-        "B": make_engine("B", depth_a, time_b),
+        "A": make_engine(depth_a, time_a),
+        "B": make_engine(depth_b, time_b),
     }
 
     started = time.perf_counter()
@@ -81,6 +81,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--openings", type=int, default=len(OPENINGS))
     parser.add_argument("--depth-a", type=int, default=2)
+    parser.add_argument("--depth-b", type=int, default=None)
+    parser.add_argument("--time-a", type=int, default=0)
     parser.add_argument("--time-b", type=int, default=1000)
     parser.add_argument("--out", default="available_material/experiments/match.json")
     args = parser.parse_args()
@@ -88,12 +90,16 @@ def main() -> int:
     openings = OPENINGS[: args.openings]
     games = []
 
-    print(f"A = 固定深度 {args.depth_a}    B = {args.time_b} ms 迭代加深")
+    depth_b = args.depth_b if args.depth_b else args.depth_a
+    print(f"A = {'%d 层' % args.depth_a if not args.time_a else '%d ms' % args.time_a}"
+          f"    B = {'%d 层' % depth_b if not args.time_b else '%d ms' % args.time_b}")
     print(f"开局 {len(openings)} 个 × 黑白各一局 = {len(openings) * 2} 局\n")
 
     for index, opening in enumerate(openings):
         for a_is_black in (True, False):
-            winner, plies, secs = play_one(opening, a_is_black, args.depth_a, args.time_b)
+            winner, plies, secs = play_one(
+                opening, a_is_black, args.depth_a, depth_b, args.time_a, args.time_b
+            )
             color = "黑" if a_is_black else "白"
             games.append({
                 "opening": index + 1,
@@ -109,8 +115,8 @@ def main() -> int:
     draws = sum(1 for g in games if g["winner"] == "draw")
 
     summary = {
-        "A": f"固定深度 {args.depth_a}",
-        "B": f"{args.time_b} ms 迭代加深",
+        "A": f"深度 {args.depth_a}" if not args.time_a else f"{args.time_a} ms",
+        "B": f"深度 {depth_b}" if not args.time_b else f"{args.time_b} ms",
         "games": len(games),
         "a_wins": a_wins,
         "b_wins": b_wins,

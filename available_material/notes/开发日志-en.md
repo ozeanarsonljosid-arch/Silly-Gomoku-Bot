@@ -211,6 +211,17 @@
 - **Recorded** as item 6 in `docs/tech-debt.md`, right after the threaded server.
 - **No code tonight**: the previous shortcut caused a regression; tomorrow it gets a proper VCF.
 
+### Step 47 · Depth 4 versus depth 5, on the board
+
+- **Question**: the server was moved from 4 plies to 5 (about ten seconds a move); did that make it stronger?
+- **Method**: `scripts/match.py --openings 3 --depth-a 4 --depth-b 5 --time-b 0`. Three fixed openings played with each colour, six games; both sides at a fixed depth, sharing the same evaluation, candidates and endgame solver.
+- **Result**: **A (depth 4) 3 wins, B (depth 5) 3 wins, no draws**. 31.3 plies and 212 seconds in total.
+- **By colour**: A as black 2-1; A as white 1-2. **Black won 4 of 6**, so the first-move advantage is still there.
+- **Per-move cost**: at ten stones, depth 4 takes 2.3 s and depth 5 takes 10.0 s; at twenty stones 1.1 s versus 10.3 s; at thirty stones 0.3 s versus 0.4 s, because the endgame solver takes over.
+- **Conclusion**: **six games is far too small**; the honest reading is "no advantage visible for depth 5", consistent with the earlier 12:8 result. Fifty games would be needed to claim anything.
+- **Data**: `available_material/experiments/match_depth4_vs_5.json`.
+- **Cost warning**: depth 5 is four to ten times slower per move, and no strength gain has been demonstrated.
+
 ## 2026-12-07 · V1 complete
 
 ### Milestone · V1 wrap-up
