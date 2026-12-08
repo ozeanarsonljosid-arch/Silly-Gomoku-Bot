@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Q 表是怎么学会的 · 3×3 演示</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:24px 30px 4px;max-width:1040px}
+  h1{margin:0;font-size:21px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:1040px;margin:0 auto;padding:8px 30px 40px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  .demo{display:grid;grid-template-columns:320px 1fr;gap:18px}
+  @media (max-width:860px){ .demo{grid-template-columns:1fr} }
+  svg{width:100%;height:auto;display:block}
+  .cell{fill:#fff;stroke:#d8d0c2;stroke-width:1.4;cursor:pointer;transition:fill .2s}
+  .cell.hl{fill:#fff8e6;stroke:var(--gold);stroke-width:2.6}
+  .q{font-size:11px;fill:var(--gold);text-anchor:middle;font-weight:700}
+  .stone{font-size:20px;text-anchor:middle}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border-bottom:1px solid #eee7da;padding:5px 7px;text-align:left}
+  td.num{font-variant-numeric:tabular-nums;text-align:right}
+  button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;
+         border:1px solid var(--line);background:#fff;cursor:pointer;margin:0 6px 6px 0}
+  button.primary{background:var(--core);color:#fff;border-color:var(--core)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .caption{background:var(--soft);border:1px solid var(--line);border-radius:10px;
+           padding:10px 12px;font-size:13.5px;min-height:70px}
+  code{background:#f3efe6;padding:1px 5px;border-radius:4px;font-size:12px}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#eee7da;color:#6b6255;margin-left:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Q 表是怎么学会的</h1>
+  <p>3×3 棋盘，三连就赢。点「新一局」让两个 bot 下一盘，再点「回填」看分数怎么被奖励改写。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <div class="demo">
+      <div>
+        <svg viewBox="0 0 300 300" id="board" role="img" aria-label="3×3 棋盘"></svg>
+        <p style="font-size:12.5px;color:#7a7166;margin:8px 0 0">
+          格子里的小数字 = 当前 Q 值（对这步的评价）。<br/>
+          空心格 = 还能下；黑/白圆 = 已有子。
+        </p>
+      </div>
+
+      <div>
+        <div class="caption" id="caption">点「新一局」开始。</div>
+        <div style="margin-top:10px">
+          <button class="primary" id="newGame">新一局</button>
+          <button id="backfill" disabled>开始回填 ▶</button>
+          <button id="step" disabled>下一步</button>
+          <button id="reset">清空 Q 表</button>
+        </div>
+        <p style="font-size:12px;color:#7a7166;margin:6px 0 0" id="stats"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>这一局的每一步（回填时按顺序改分数）</h2>
+    <table>
+      <thead>
+        <tr><th>手</th><th>谁</th><th>落点</th><th>这步原来的 Q</th><th>更新后</th><th>说明</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>三句话看懂这个演示</h2>
+    <ol style="font-size:13.5px;margin:0;padding-left:22px">
+      <li><b>Q 值</b>就是"在这个局面下走这步，我估计能拿多少分"。开局全是 0——它什么都不知道。</li>
+      <li>一局结束，赢的一方拿 <b>+1</b>，输的一方拿 <b>−1</b>。然后<b>回头</b>把这一局走过的每步都朝这个结果调整：<code>Q ← Q + α × (奖励 − Q)</code>。</li>
+      <li>下次再遇到同样的局面，它就会偏向"上次让我赢的那步"。<b>没有任何人告诉它规则，只有结果。</b></li>
+    </ol>
+    <p style="font-size:12.5px;color:#7a7166;margin:10px 0 0">
+      α（学习率）固定为 0.5，所以一次回填就走到奖励的一半——你能肉眼看见数字变化。
+    </p>
+  </div>
+</div>
+
+<script>
+const N = 3, SIZE = 300, PAD = 30, STEP = (SIZE - PAD * 2) / N;
+const ALPHA = 0.5;
+let Q = {};                 // key: state|move  -> value
+let game = null;            // {moves:[{player,cell}], states:[...], winner}
+let fillIdx = -1;           // 回填进度
+let rowsShown = [];
+
+const boardEl = document.getElementById("board");
+const capEl = document.getElementById("caption");
+const rowsEl = document.getElementById("rows");
+const statsEl = document.getElementById("stats");
+const btnNew = document.getElementById("newGame");
+const btnBack = document.getElementById("backfill");
+const btnStep = document.getElementById("step");
+const btnReset = document.getElementById("reset");
+
+function stateKey(board) { return board.join(""); }
+
+function emptyCells(board) {
+  const out = [];
+  for (let i = 0; i < 9; i++) if (board[i] === 0) out.push(i);
+  return out;
+}
+
+function winnerOf(board) {
+  const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (const [a,b,c] of L) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+  }
+  return 0;
+}
+
+function qOf(board, cell) {
+  const k = stateKey(board) + "|" + cell;
+  return Q[k] === undefined ? 0 : Q[k];
+}
+
+function pickMove(board, player) {
+  const empties = emptyCells(board);
+  // ε = 0.2 探索：偶尔随机，避免一直走同一条路
+  if (Math.random() < 0.2) return empties[Math.floor(Math.random() * empties.length)];
+  let best = -Infinity, bestCells = [];
+  for (const c of empties) {
+    const v = qOf(board, c);
+    if (v > best + 1e-9) { best = v; bestCells = [c]; }
+    else if (Math.abs(v - best) <= 1e-9) bestCells.push(c);
+  }
+  return bestCells[Math.floor(Math.random() * bestCells.length)];
+}
+
+function newGame() {
+  const board = new Array(9).fill(0);
+  const moves = [], states = [];
+  let player = 1, winner = 0;
+
+  for (let ply = 0; ply < 9; ply++) {
+    const empties = emptyCells(board);
+    if (!empties.length) break;
+    const cell = pickMove(board, player);
+    states.push(board.slice());
+    moves.push({ player, cell });
+    board[cell] = player;
+    winner = winnerOf(board);
+    if (winner) break;
+    player = 3 - player;
+  }
+
+  game = { moves, states, winner, finalBoard: board.slice() };
+  fillIdx = -1;
+  rowsShown = [];
+  rowsEl.innerHTML = "";
+  renderTable();
+  drawBoard(game.finalBoard, -1);
+  btnBack.disabled = false;
+  btnStep.disabled = true;
+  capEl.innerHTML = winner
+    ? `第 ${moves.length} 手，<b>${winner === 1 ? "黑" : "白"}棋赢</b>。现在点「开始回填」，看分数怎么被改写。`
+    : "和棋。点「开始回填」看分数怎么被改写。";
+  updateStats();
+}
+
+function rewardFor(player) {
+  if (!game.winner) return 0;
+  return game.winner === player ? 1 : -1;
+}
+
+function startBackfill() {
+  if (!game) return;
+  fillIdx = 0;
+  btnBack.disabled = true;
+  btnStep.disabled = false;
+  applyOne();
+}
+
+function applyOne() {
+  if (!game || fillIdx >= game.moves.length) {
+    btnStep.disabled = true;
+    capEl.innerHTML = "回填完了。再点「新一局」，你会发现它这次下得更像话了。";
+    drawBoard(game.finalBoard, -1);
+    return;
+  }
+
+  const move = game.moves[fillIdx];
+  const boardBefore = game.states[fillIdx];
+  const key = stateKey(boardBefore) + "|" + move.cell;
+  const before = Q[key] === undefined ? 0 : Q[key];
+  const r = rewardFor(move.player);
+  const after = before + ALPHA * (r - before);
+  Q[key] = after;
+
+  rowsShown.push({
+    ply: fillIdx + 1,
+    player: move.player,
+    cell: move.cell,
+    before, after, r
+  });
+  renderTable();
+  drawBoard(boardBefore, move.cell);
+
+  const who = move.player === 1 ? "黑" : "白";
+  const sign = r > 0 ? "+1（赢）" : (r < 0 ? "−1（输）" : "0（和）");
+  capEl.innerHTML =
+    `第 ${fillIdx + 1} 手：${who}棋走 <b>(${Math.floor(move.cell / 3)}, ${move.cell % 3})</b>，` +
+    `这局它的结果是 <b>${sign}</b>。<br/>` +
+    `这步的 Q 从 <b>${before.toFixed(2)}</b> 变成 <b>${after.toFixed(2)}</b>` +
+    `（公式：Q ← ${before.toFixed(2)} + 0.5 × (${r} − ${before.toFixed(2)})）`;
+
+  fillIdx++;
+  if (fillIdx >= game.moves.length) btnStep.disabled = true;
+  updateStats();
+}
+
+function renderTable() {
+  rowsEl.innerHTML = rowsShown.map(x => `
+    <tr>
+      <td class="num">${x.ply}</td>
+      <td>${x.player === 1 ? "黑" : "白"}</td>
+      <td class="num">(${Math.floor(x.cell / 3)}, ${x.cell % 3})</td>
+      <td class="num">${x.before.toFixed(2)}</td>
+      <td class="num"><b>${x.after.toFixed(2)}</b></td>
+      <td style="color:#7a7166">奖励 ${x.r > 0 ? "+1" : x.r < 0 ? "−1" : "0"}</td>
+    </tr>`).join("");
+}
+
+function updateStats() {
+  statsEl.textContent =
+    `Q 表里现在有 ${Object.keys(Q).length} 条记录（局面 + 落点 → 分数）`;
+}
+
+function drawBoard(board, hlCell) {
+  let svg = "";
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const i = r * N + c;
+      const x = PAD + c * STEP, y = PAD + r * STEP;
+      const isHl = i === hlCell;
+      svg += `<rect class="cell${isHl ? " hl" : ""}" x="${x}" y="${y}" width="${STEP}" height="${STEP}" rx="6"/>`;
+      if (game && game.finalBoard[i] !== 0 && !isHl) {
+        // 终局棋盘上的子
+        svg += `<text class="stone" x="${x + STEP / 2}" y="${y + STEP / 2 + 7}">${game.finalBoard[i] === 1 ? "●" : "○"}</text>`;
+      }
+      if (board[i] === 0) {
+        const q = qOf(board, i);
+        if (Math.abs(q) > 0.001) {
+          svg += `<text class="q" x="${x + STEP / 2}" y="${y + STEP - 8}">${q.toFixed(2)}</text>`;
+        }
+      } else {
+        svg += `<text class="stone" x="${x + STEP / 2}" y="${y + STEP / 2 + 7}">${board[i] === 1 ? "●" : "○"}</text>`;
+      }
+    }
+  }
+  boardEl.innerHTML = svg;
+}
+
+btnNew.addEventListener("click", newGame);
+btnBack.addEventListener("click", startBackfill);
+btnStep.addEventListener("click", applyOne);
+btnReset.addEventListener("click", () => {
+  Q = {};
+  game = null;
+  rowsShown = [];
+  rowsEl.innerHTML = "";
+  boardEl.innerHTML = "";
+  capEl.textContent = "Q 表已清空（所有分数回到 0）。点「新一局」重新开始。";
+  btnBack.disabled = true;
+  btnStep.disabled = true;
+  updateStats();
+});
+
+// 初始画一个空盘
+drawBoard(new Array(9).fill(0), -1);
+updateStats();
+</script>
+</body>
+</html>
