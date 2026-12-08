@@ -348,18 +348,64 @@ Wᵀ (3, 4) 的每一列是一个神经元   ← 这样它才能被"行向量"�
   </div>
 
   <div class="card">
-    <h2>⑦ 反向传播：一个参数的链式法则</h2>
-    <p>设输出 <code>v = w·x</code>，目标 <code>z</code>，损失 <code>L = (z − v)²</code>。</p>
-    <div class="f">∂L/∂v = 2(v − z)
-∂v/∂w = x
-∂L/∂w = 2(v − z)·x        ← 链式法则，把两段乘起来</div>
-    <p>数值例子：<code>x = 3, w = 0.5, z = 1</code> → <code>v = 1.5</code>，误差 0.5。</p>
-    <div class="f">∂L/∂w = 2 × (1.5 − 1) × 3 = 3
-w ← 0.5 − 0.1 × 3 = <b>0.2</b>　（学习率 0.1）</div>
+    <h2>⑦ 反向传播：怎么知道该往哪调</h2>
+
     <div class="key">
-      <b>反向传播不是新数学</b>，就是把链式法则从输出往输入逐层乘回去。
-      框架替你做了这件事，但你要能解释"梯度是什么、为什么要减去它"。
+      <b>先问一个更朴素的问题：</b>参数 w 应该调大还是调小？
+      <br/>答案不用公式——<b>把 w 稍微挪一下，看损失变大还是变小</b>。
     </div>
+
+    <p>设 <code>x = 3</code>、<code>z = 1</code>（目标）、<code>v = w·x</code>、损失 <code>L = (z − v)²</code>。
+       我们试三个 w，看 L 怎么变：</p>
+    <table>
+      <tr><th>w</th><th>v = 3w</th><th>L = (1 − v)²</th><th>相对于 w=0.5</th></tr>
+      <tr><td>0.49</td><td>1.47</td><td>0.221</td><td>损失<b>变小</b></td></tr>
+      <tr><td><b>0.50</b></td><td>1.50</td><td><b>0.250</b></td><td>基准</td></tr>
+      <tr><td>0.51</td><td>1.53</td><td>0.281</td><td>损失<b>变大</b></td></tr>
+    </table>
+    <div class="key">
+      <b>结论：w 往小调，损失会变小。</b>
+      <br/>往左挪 0.01，损失少了 0.029；往右挪 0.01，损失多了 0.031。
+      <br/><b>这个"每动一点，损失变多少"就叫梯度（斜率）。</b>
+    </div>
+    <div class="f">梯度 ≈ (0.281 − 0.221) / (0.51 − 0.49) = 0.06 / 0.02 = <b>3</b>
+      <small>梯度是正的 → w 增大时损失增大 → 所以 w 要减小</small>
+    </div>
+
+    <h3>于是有了更新规则</h3>
+    <div class="f">w ← w − α · 梯度
+w ← 0.5 − 0.1 × 3 = <b>0.2</b>
+      <small>α = 0.1 是学习率：一次挪多大的步子</small>
+    </div>
+    <p class="lead">
+      新 w = 0.2 → v = 0.6 → 损失 = (1−0.6)² = 0.16，比 0.25 小了。
+      <b>但还没到最小：真正最优是 w = 1/3 ≈ 0.333（此时 v = 1，损失 0）。</b>
+      所以会继续更新，一步步逼近。
+    </p>
+
+    <h3>自己拖一下（这条曲线是抛物线）</h3>
+    <div style="background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span style="font-size:13px">w =</span>
+        <input type="range" id="wRange" min="0" max="1" step="0.01" value="0.50" style="flex:1;min-width:220px" />
+        <span style="font-size:13px;font-weight:700;color:#1f5c4d" id="wVal">0.50</span>
+      </div>
+      <div id="wInfo" style="font-size:13px;margin-top:10px;color:#2b2b2b"></div>
+    </div>
+    <p class="lead">把滑块拖到 0.33 附近，损失会变成 0——那就是这条小问题的最优解。</p>
+
+    <h3>那"链式法则"和"反向传播"是什么</h3>
+    <p><b>链式法则：把两段敏感度相乘。</b></p>
+    <div class="f">w 变一点，v 变多少？　→ 3（因为 v = 3w）
+v 变一点，L 变多少？　→ 2(v − z) = 2×0.5 = 1
+所以 w 变一点，L 变多少 = 3 × 1 = <b>3</b>（和上面的实验一致）</div>
+    <p><b>反向传播：</b>网络有几十万个参数，不可能一个个去"试一下"。
+       于是<b>从输出往回，把这两段敏感度一层层乘回去</b>，一次性算出所有参数的梯度。</p>
+    <div class="key">
+      <b>记住这句就够：</b>反向传播 = <b>把"试一下"这件事，用乘法一次算完</b>。
+      它不是新数学，是链式法则的批量应用；框架里就是一句 <code>loss.backward()</code>。
+    </div>
+
   </div>
 
   <div class="card">
@@ -622,6 +668,27 @@ function cvReset() {
       }, 650);
     });
   }
+})();
+
+// ---- 反向传播滑块 ----
+(function () {
+  var r = document.getElementById("wRange");
+  if (!r) return;
+  function upd() {
+    var w = parseFloat(r.value);
+    var v = 3 * w;
+    var L = Math.pow(1 - v, 2);
+    var grad = 2 * (v - 1) * 3;   // 2(v-z)*x，z=1，x=3
+    document.getElementById("wVal").textContent = w.toFixed(2);
+    var dir = Math.abs(grad) < 0.05 ? "已经到最优点附近（梯度≈0）"
+            : (grad > 0 ? "梯度为正 → w 该调小（往左拖）" : "梯度为负 → w 该调大（往右拖）");
+    document.getElementById("wInfo").innerHTML =
+      "v = 3w = <b>" + v.toFixed(2) + "</b>　" +
+      "损失 L = (1 − v)² = <b>" + L.toFixed(3) + "</b>　" +
+      "梯度 = <b>" + grad.toFixed(2) + "</b><br/>" + dir;
+  }
+  r.addEventListener("input", upd);
+  upd();
 })();
 </script>
 </body>
