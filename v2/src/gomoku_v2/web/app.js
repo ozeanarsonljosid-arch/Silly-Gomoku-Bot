@@ -1,4 +1,4 @@
-// 人机对弈前端：画木纹棋盘、点交叉点落子、倒计时与暂停。
+// 人机对弈前端：画木纹棋盘、点交叉点落子、倒计时。
 
 const SIZE = 15;
 const CELL = 33;
@@ -12,7 +12,6 @@ const ctx = canvas.getContext("2d");
 const statusEl = document.getElementById("status");
 const timerEl = document.getElementById("timer");
 const whoEl = document.getElementById("who");
-const pauseBtn = document.getElementById("pause");
 
 canvas.width = MARGIN * 2 + CELL * (SIZE - 1);
 canvas.height = canvas.width;
@@ -20,7 +19,6 @@ canvas.height = canvas.width;
 let state = null;
 let remain = LIMIT;
 let tick = null;
-let paused = false;
 let gameId = new URLSearchParams(location.search).get("id") || "demo";
 
 const pos = (i) => MARGIN + i * CELL;
@@ -114,28 +112,16 @@ function drawLastMove() {
   }
 }
 
-// ---------- 暂停遮罩 ----------
-function drawPauseMask() {
-  ctx.fillStyle = "rgba(251, 249, 244, 0.55)";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#6b4a2f";
-  ctx.font = "600 26px -apple-system, 'Microsoft YaHei', sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("已暂停", canvas.width / 2, canvas.height / 2 + 8);
-}
-
 function draw() {
   drawWood();
   drawGrid();
-  if (state) {
-    for (let row = 0; row < SIZE; row++) {
-      for (let col = 0; col < SIZE; col++) {
-        if (state.board[row][col]) drawStone(row, col, state.board[row][col]);
-      }
+  if (!state) return;
+  for (let row = 0; row < SIZE; row++) {
+    for (let col = 0; col < SIZE; col++) {
+      if (state.board[row][col]) drawStone(row, col, state.board[row][col]);
     }
-    drawLastMove();
   }
-  if (paused) drawPauseMask();
+  drawLastMove();
 }
 
 // ---------- 文案 ----------
@@ -152,13 +138,12 @@ function render() {
   if (!state) return;
   const myTurn = state.turn === state.human_color && state.status === "playing";
 
-  if (paused) statusEl.textContent = "已暂停";
-  else if (state.status !== "playing") statusEl.textContent = resultText();
+  if (state.status !== "playing") statusEl.textContent = resultText();
   else if (myTurn) statusEl.textContent = "轮到你落子";
   else statusEl.textContent = "电脑思考中…";
 
   whoEl.textContent = state.human_color === 1 ? "你执黑" : "你执白";
-  if (myTurn && !paused) startTimer(); else stopTimer();
+  if (myTurn) startTimer(); else stopTimer();
 }
 
 // ---------- 计时 ----------
@@ -203,7 +188,7 @@ async function play(row, col) {
 
 // ---------- 交互 ----------
 canvas.addEventListener("click", (ev) => {
-  if (paused || !state || state.status !== "playing") return;
+  if (!state || state.status !== "playing") return;
   if (state.turn !== state.human_color) return;
 
   const rect = canvas.getBoundingClientRect();
@@ -216,21 +201,13 @@ canvas.addEventListener("click", (ev) => {
   play(row, col);
 });
 
-pauseBtn.addEventListener("click", () => {
-  paused = !paused;
-  pauseBtn.textContent = paused ? "继续 ⏵" : "暂停 ⏸";
-  render();
-});
-
 document.getElementById("newBlack").addEventListener("click", () => {
   gameId = "demo-" + Date.now();
-  paused = false; pauseBtn.textContent = "暂停 ⏸";
   loadGame(1).catch(() => { statusEl.textContent = "连不上后端，先运行 launch.cmd"; });
 });
 
 document.getElementById("newWhite").addEventListener("click", () => {
   gameId = "demo-" + Date.now();
-  paused = false; pauseBtn.textContent = "暂停 ⏸";
   loadGame(2).catch(() => { statusEl.textContent = "连不上后端，先运行 launch.cmd"; });
 });
 
