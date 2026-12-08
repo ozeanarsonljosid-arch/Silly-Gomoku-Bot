@@ -103,27 +103,66 @@
   </div>
 
   <div class="card">
-    <h2>④ 神经网络到底多做了什么</h2>
-    <p>就两件事，都很具体：</p>
-
-    <h3>1. 非线性组合</h3>
-    <div class="f">隐藏层 = 对输入做"加权和 + 非线性"
-      <small>于是"两个活三同时存在"这种组合，可以被某一层自动表达出来</small>
-    </div>
-
-    <h3>2. 参数共享（卷积）</h3>
-    <p>同一个 3×3 卷积核扫过整张棋盘——<b>不管威胁出现在左上角还是右下角，用的是同一组参数</b>。</p>
-    <div class="key">
-      <b>这一条特别重要：</b>它把"平移不变性"写进了结构里。
-      所以网络在棋盘中央学会的模式，角落也能用；而表格法里中央和角落是<b>完全无关</b>的两格。
-    </div>
-
-    <h3>3. 于是有了"泛化"的第三种形态</h3>
+    <h2>④ 用一个反例说清：线性模型做不到什么</h2>
+    <p>假设我们只看两个特征：</p>
+    <div class="f">f₁ = 横方向有活三？(0 / 1)
+f₂ = 竖方向有活三？(0 / 1)</div>
+    <p><b>我们想要的分数：</b></p>
     <table>
-      <tr><th></th><th>泛化方式</th></tr>
-      <tr><td>表格</td><td>无</td></tr>
-      <tr><td>线性</td><td>靠"人工特征相同"而共享</td></tr>
-      <tr><td>网络</td><td>靠"结构相似"而共享（卷积 + 非线性）</td></tr>
+      <tr><th>f₁</th><th>f₂</th><th>局面</th><th>希望的分数</th></tr>
+      <tr><td>0</td><td>0</td><td>没威胁</td><td>0</td></tr>
+      <tr><td>1</td><td>0</td><td>一个活三</td><td>0.1</td></tr>
+      <tr><td>0</td><td>1</td><td>一个活三</td><td>0.1</td></tr>
+      <tr><td>1</td><td>1</td><td><b>双活三（必胜）</b></td><td><b>1.0</b></td></tr>
+    </table>
+
+    <h3>线性模型（只有加法）做不到</h3>
+    <div class="f">Q = w₁f₁ + w₂f₂</div>
+    <p>因为两个方向对称，只能取 <code>w₁ = w₂ = w</code>：</p>
+    <table>
+      <tr><th>局面</th><th>线性算出来</th><th>我们要</th></tr>
+      <tr><td>一个活三</td><td>w</td><td>0.1</td></tr>
+      <tr><td>双活三</td><td><b>2w</b></td><td><b>1.0</b></td></tr>
+    </table>
+    <p>把第一行定成 0.1，第二行就只能是 0.2——<b>永远凑不出 1.0</b>。</p>
+    <div class="key">
+      <b>原因：</b>双活三的价值不是"两个单活三相加"，而是一种<b>交互</b>。
+      加法表达不了交互，需要"乘法"——也就是非线性。
+    </div>
+
+    <h3>加一个 ReLU 单元就能做到</h3>
+    <div class="f">h = ReLU(f₁ + f₂ − 1.5)
+Q = 0.1·(f₁ + f₂) + 1.8·h</div>
+    <table>
+      <tr><th>f₁, f₂</th><th>h = ReLU(f₁+f₂−1.5)</th><th>Q</th></tr>
+      <tr><td>0, 0</td><td>ReLU(−1.5) = 0</td><td>0</td></tr>
+      <tr><td>1, 0</td><td>ReLU(−0.5) = 0</td><td>0.1</td></tr>
+      <tr><td>0, 1</td><td>ReLU(−0.5) = 0</td><td>0.1</td></tr>
+      <tr><td>1, 1</td><td>ReLU(0.5) = <b>0.5</b></td><td>0.2 + 0.9 = <b>1.1</b></td></tr>
+    </table>
+    <div class="key">
+      <b>这个 h 就是"与门"（AND）：只有两个都成立时它才不为 0。</b>
+      网络不需要人告诉它"双活三很厉害"——<b>它从数据里学出这组权重，就自动造出了这个"与门"。</b>
+    </div>
+
+    <h3>那"参数共享"又是什么</h3>
+    <p>同一个 3×3 卷积核扫过整张棋盘，<b>每个位置用的都是同一组权重</b>。</p>
+    <table>
+      <tr><th></th><th>权重数量</th><th>在左上角学的"三连"能用到右下角吗</th></tr>
+      <tr><td>全连接层（225→32）</td><td>7 232</td><td>❌ 不能，每个位置各有一套权重</td></tr>
+      <tr><td>卷积（3 通道→32）</td><td><b>896</b></td><td>✅ 能，同一套权重扫全盘</td></tr>
+    </table>
+    <div class="key">
+      <b>一句话：</b>卷积把"形状和位置无关"这件事写进了结构里；
+      而表格法里，左上角和右下角是<b>完全无关</b>的两个键。
+    </div>
+
+    <h3>所以"泛化"有三种形态</h3>
+    <table>
+      <tr><th>方法</th><th>靠什么泛化</th><th>没见过的局面怎么办</th></tr>
+      <tr><td>表格</td><td>无</td><td>当作 0</td></tr>
+      <tr><td>线性</td><td>人工特征相同</td><td>特征相同就能借经验</td></tr>
+      <tr><td>网络</td><td>结构相似（卷积 + 非线性）</td><td>形状、组合相似就能借经验</td></tr>
     </table>
   </div>
 
@@ -189,6 +228,14 @@
       <button class="opt" data-ok="1">① 同一个威胁模式在棋盘任何位置都用同一组参数识别</button>
       <button class="opt" data-ok="0">② 让训练变快</button>
       <button class="opt" data-ok="0">③ 让棋盘变小</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q4">
+      <h3>4 · 为什么线性模型表达不了"双活三"？</h3>
+      <button class="opt" data-ok="1">① 它只能把特征相加，表达不了"两个同时成立"的交互</button>
+      <button class="opt" data-ok="0">② 因为它参数太少</button>
+      <button class="opt" data-ok="0">③ 因为它不能训练</button>
       <div class="feedback"></div>
     </div>
   </div>
