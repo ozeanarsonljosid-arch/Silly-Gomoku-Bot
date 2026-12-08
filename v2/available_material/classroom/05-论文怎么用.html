@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>05 · 论文怎么用：三篇论文的一页摘要</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.78}
+  header{padding:26px 30px 4px;max-width:900px}
+  h1{margin:0;font-size:22px}
+  header p{margin:8px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:900px;margin:0 auto;padding:10px 30px 44px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  h3{margin:14px 0 6px;font-size:13.5px}
+  p{margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+  th,td{border-bottom:1px solid #eee7da;padding:7px 9px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  code{background:#f3efe6;padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .key{background:var(--soft);border-left:4px solid var(--gold);border-radius:6px;padding:12px 16px;margin:10px 0}
+  .paper{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0;background:#fff}
+  .paper .cite{font-size:12px;color:var(--muted);margin-bottom:6px}
+  .paper .one{font-weight:700;font-size:14px;margin:2px 0 8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  @media (max-width:760px){ .grid2{grid-template-columns:1fr} }
+  .box{border-radius:8px;padding:10px 12px;font-size:12.5px}
+  .box.yes{background:#eaf5ef;border:1px solid #cfe6da}
+  .box.no{background:#fbeceb;border:1px solid #f0d6d3}
+  .box b{display:block;margin-bottom:4px;font-size:12px}
+  .quiz{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+  .quiz h3{margin:0 0 8px;font-size:13.5px;color:var(--gold)}
+  .opt{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;
+       background:#fff;border:1px solid var(--line);border-radius:8px;
+       padding:8px 12px;margin:6px 0;cursor:pointer}
+  .opt:hover{background:#f6f1e6}
+  .opt.right{background:#eaf5ef;border-color:var(--core);color:var(--core)}
+  .opt.wrong{background:#fbeceb;border-color:var(--red);color:var(--red)}
+  .feedback{font-size:12.5px;margin-top:6px;min-height:20px}
+  .nav{display:flex;justify-content:space-between;font-size:13px;margin-top:18px}
+  a{color:var(--core)}
+</style>
+</head>
+<body>
+<header>
+  <h1>05 · 论文怎么用</h1>
+  <p>不教检索，只给你三篇论文的「能用的那一页」：它解决什么、我们能抄什么、不能抄什么。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>用法：一篇论文只问三个问题</h2>
+    <div class="key">
+      <b>① 它解决什么问题？</b>（一句话）<br/>
+      <b>② 它改动了哪个变量？</b>（和别人的差别）<br/>
+      <b>③ 它没解决什么？</b>（这决定我们能不能接上）
+    </div>
+    <p style="font-size:13px;color:#7a7166;margin:8px 0 0">
+      三个问题答不出来，这篇论文对我们就没用——<b>和你读没读懂无关</b>。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>三篇，正好对应我们三个缺口</h2>
+
+    <div class="paper">
+      <div class="cite">Knuth &amp; Moore, 1975 · An Analysis of Alpha-Beta Pruning</div>
+      <div class="one">剪枝不会改变答案，但会改变你算多少节点。</div>
+      <p style="font-size:13px;margin:0 0 6px">
+        他们证明：着法排序理想时，搜索节点数是 <code>O(b^(d/2))</code> 量级，
+        而不是 <code>O(b^d)</code>——等于把搜索深度翻了一倍。
+      </p>
+      <div class="grid2">
+        <div class="box yes"><b>我们能抄的</b>着法排序越准，剪得越狠。我们 v1 的「杀手点 → 威胁分 → 就近」三层排序，就是这件事的工程版。</div>
+        <div class="box no"><b>不能抄的</b>论文假设你已有完美排序；我们得自己造排序，且它可能出错。</div>
+      </div>
+      <p style="font-size:12.5px;color:#7a7166;margin:8px 0 0">
+        对应我们哪一步：v1 已实现；v2 的 <code>Player</code> 接口不变。
+      </p>
+    </div>
+
+    <div class="paper">
+      <div class="cite">Allis, 1994 · Searching for Solutions in Games and AI（威胁空间搜索那一章）</div>
+      <div class="one">只搜「强制着法」，分支从 20 个降到 1~3 个。</div>
+      <p style="font-size:13px;margin:0 0 6px">
+        冲四（VCF）、活三（VCT）这类着法是对手**必须应**的，所以搜索树几乎不分叉；
+        在同样的时间里，能搜到 20 层以上。
+      </p>
+      <div class="grid2">
+        <div class="box yes"><b>我们能抄的</b>「只搜成四/活三的点」这个剪枝思路，正是我们 <code>docs/tech-debt.md</code> 第 6 条缺的东西。</div>
+        <div class="box no"><b>不能抄的</b>它假设你能准确判断「什么是活三」；我们的窗口估值分不清活三和眠三，得先补棋型识别。</div>
+      </div>
+      <p style="font-size:12.5px;color:#7a7166;margin:8px 0 0">
+        对应我们哪一步：M3 之后（回归棋谱集做完再谈）。
+      </p>
+    </div>
+
+    <div class="paper">
+      <div class="cite">Silver et al., 2017 · Mastering the game of Go without human knowledge</div>
+      <div class="one">不用人类棋谱：自己跟自己下，用结果训练「直觉」。</div>
+      <p style="font-size:13px;margin:0 0 6px">
+        AlphaGo Zero 从随机棋力开始，靠自博弈产生数据，训练一个「策略 + 价值」的网络，
+        再让网络指导搜索（MCTS），循环往复。三天后超过人类版本。
+      </p>
+      <div class="grid2">
+        <div class="box yes"><b>我们能抄的</b>「自搏弈产数据 → 学 → 再自搏弈」这个闭环。我们 M4（表格）和 M5（学权重）就是它的最小版：<b>同一个闭环，换个记分本</b>。</div>
+        <div class="box no"><b>不能抄的</b>它要 5000 个 TPU、几百万局。我们的替代方案：小棋盘、小网络、少局数，先证明流程能跑。</div>
+      </div>
+      <p style="font-size:12.5px;color:#7a7166;margin:8px 0 0">
+        对应我们哪一步：M4 → M5 → M6（可选）。
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>三篇怎么和我们的里程碑对齐</h2>
+    <table>
+      <tr><th>论文</th><th>解决我们的哪个缺口</th><th>什么时候用</th></tr>
+      <tr><td>Knuth &amp; Moore</td><td>搜索效率（已解决）</td><td>v1 已完成；v2 不用重做</td></tr>
+      <tr><td>Allis</td><td>连续冲四看不见（技术债 #6）</td><td>M3 之后</td></tr>
+      <tr><td>AlphaZero</td><td>「怎么从零变强」的路线</td><td>M4 起，逐级简化</td></tr>
+    </table>
+    <div class="key">
+      <b>一句话：</b>三篇论文，一篇是「已解决」，一篇是「明确欠着」，一篇是「路线图」。
+      <b>论文的价值不是读完，是能指出我们站在哪。</b>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>小测</h2>
+
+    <div class="quiz" id="q1">
+      <h3>1 · 我们想解决「看不见连续冲四」，该抄哪一篇？</h3>
+      <button class="opt" data-ok="0">① Knuth &amp; Moore（剪枝分析）</button>
+      <button class="opt" data-ok="1">② Allis（威胁空间搜索）</button>
+      <button class="opt" data-ok="0">③ AlphaZero（自博弈）</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q2">
+      <h3>2 · AlphaZero 的训练数据从哪来？</h3>
+      <button class="opt" data-ok="0">① 人类高手的棋谱</button>
+      <button class="opt" data-ok="1">② 自己跟自己下出来的对局</button>
+      <button class="opt" data-ok="0">③ 随机生成的棋盘</button>
+      <div class="feedback"></div>
+    </div>
+
+    <div class="quiz" id="q3">
+      <h3>3 · 「这篇论文对我们有没有用」的判据是什么？</h3>
+      <button class="opt" data-ok="0">① 我能不能读懂每一个公式</button>
+      <button class="opt" data-ok="1">② 我能不能说出它解决什么、改了什么、没解决什么</button>
+      <button class="opt" data-ok="0">③ 它发表在哪个会议</button>
+      <div class="feedback"></div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <a href="index.html">← 返回课程表</a>
+    <a href="02-q学习动画.html">去看 Q 表动画 →</a>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll(".opt").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    var quiz = btn.parentElement;
+    var box = quiz.querySelector(".feedback");
+    quiz.querySelectorAll(".opt").forEach(function (b) { b.classList.remove("right", "wrong"); });
+    var ok = btn.getAttribute("data-ok") === "1";
+    btn.classList.add(ok ? "right" : "wrong");
+    box.style.color = ok ? "#1f5c4d" : "#b3261e";
+    box.textContent = ok
+      ? "对。"
+      : "再想想：先问「它解决什么问题」，而不是「我读没读懂」。";
+  });
+});
+</script>
+</body>
+</html>
