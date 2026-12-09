@@ -55,8 +55,9 @@ def step(context: dict) -> dict:
     data["board"] = list(game["board"])
     data["winner"] = game["winner"]
     data["moves"] = len(game["trajectory"])
-    last_key = game["trajectory"][-1][0] if game["trajectory"] else None
-    data["last"] = int(last_key.split("|")[1]) if last_key else None
+    # 落点顺序：前端用它一子一子地回放
+    data["sequence"] = [int(key.split("|")[1]) for key, _ in game["trajectory"]]
+    data["last"] = data["sequence"][-1] if data["sequence"] else None
     return data
 
 

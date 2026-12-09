@@ -11,6 +11,8 @@ const epsEl = document.getElementById("epsVal");
 let board = new Array(9).fill(0);
 let lastIndex = null;
 let eps = 0.2;
+let replayTimer = null;
+let replaying = false;
 
 function buildGrid() {
   let html = "";
@@ -31,6 +33,36 @@ function drawBoard() {
       + (value === 1 ? " b" : value === 2 ? " w" : "")
       + (i === lastIndex ? " last" : "");
   }
+}
+
+// 逐手回放：清空棋盘，然后每 450ms 落一子
+function replay(sequence, winner) {
+  if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
+  board = new Array(9).fill(0);
+  lastIndex = null;
+  drawBoard();
+  replaying = true;
+
+  let i = 0;
+  let player = 1;
+
+  const oneMove = () => {
+    if (i >= sequence.length) {
+      replaying = false;
+      winnerEl.textContent = "本局 " + sequence.length + " 手，" + winnerText(winner);
+      return;
+    }
+    const index = sequence[i];
+    board[index] = player;
+    lastIndex = index;
+    drawBoard();
+    winnerEl.textContent = "第 " + (i + 1) + " 手：" + (player === 1 ? "黑" : "白")
+      + "落在 " + index + " 号";
+    player = player === 1 ? 2 : 1;
+    i += 1;
+    replayTimer = setTimeout(oneMove, 450);
+  };
+  oneMove();
 }
 
 function winnerText(winner) {
@@ -75,10 +107,13 @@ async function getState() {
 }
 
 async function apply(action) {
+  if (replaying) return;
   try {
     const data = await action();
     paintStats(data);
-    if (data.board) {
+    if (Array.isArray(data.sequence) && data.sequence.length) {
+      replay(data.sequence, data.winner);          // 一子一子地播
+    } else if (data.board) {
       board = data.board;
       lastIndex = data.last == null ? null : data.last;
       drawBoard();
@@ -108,6 +143,8 @@ document.getElementById("train1000").addEventListener("click", () =>
 
 document.getElementById("reset").addEventListener("click", () =>
   apply(async () => {
+    if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
+    replaying = false;
     board = new Array(9).fill(0);
     lastIndex = null;
     drawBoard();
