@@ -8,12 +8,12 @@ def test_unknown_route_returns_none():
     context = new_context()
 
     assert handle("GET", ["games", "x"], {}, context) is None
-    assert handle("POST", ["rl", "nope"], {}, context) is None
-    assert handle("GET", ["rl", "step"], {}, context) is None     # step 只接受 POST
+    assert handle("POST", ["nope"], {}, context) is None
+    assert handle("GET", ["step"], {}, context) is None     # step 只接受 POST
 
 
 def test_state_route_returns_snapshot():
-    status, data = handle("GET", ["rl", "state"], {}, new_context())
+    status, data = handle("GET", ["state"], {}, new_context())
 
     assert status == 200
     assert data["games"] == 0
@@ -22,7 +22,7 @@ def test_state_route_returns_snapshot():
 
 def test_step_route_plays_a_game():
     context = new_context(seed=1)
-    status, data = handle("POST", ["rl", "step"], {}, context)
+    status, data = handle("POST", ["step"], {}, context)
 
     assert status == 200
     assert data["games"] == 1
@@ -33,12 +33,12 @@ def test_step_route_plays_a_game():
 def test_train_and_epsilon_and_reset_routes():
     context = new_context(seed=2)
 
-    _, trained = handle("POST", ["rl", "train"], {"games": 5}, context)
+    _, trained = handle("POST", ["train"], {"games": 5}, context)
     assert trained["games"] == 5
 
-    _, changed = handle("POST", ["rl", "epsilon"], {"epsilon": 0.6}, context)
+    _, changed = handle("POST", ["epsilon"], {"epsilon": 0.6}, context)
     assert changed["epsilon"] == 0.6
 
-    _, cleared = handle("POST", ["rl", "reset"], {}, context)
+    _, cleared = handle("POST", ["reset"], {}, context)
     assert cleared["games"] == 0
     assert cleared["table_size"] == 0

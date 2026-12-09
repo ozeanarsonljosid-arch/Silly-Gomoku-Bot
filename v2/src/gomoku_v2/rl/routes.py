@@ -1,7 +1,9 @@
 """RL 沙盘的路由：把"请求长什么样"收在 rl 包内部。
 
-约定：handle 不认识这个请求就返回 None，让调用方继续找别的路由。
-这样 server 不需要知道 RL 有哪些操作。
+沙盘有自己的小程序（port 8100），路径从简：
+    GET  /state
+    POST /step  /train  /reset  /epsilon
+handle 不认识就返回 None。
 """
 
 from gomoku_v2.rl.service import (
@@ -18,16 +20,16 @@ def handle(method: str, parts: list, body: dict, context: dict):
     body = body or {}
 
     if method == "GET":
-        if parts == ["rl", "state"]:
+        if parts == ["state"]:
             return 200, snapshot(context)
         return None
 
-    if parts == ["rl", "step"]:
+    if parts == ["step"]:
         return 200, step(context)
-    if parts == ["rl", "train"]:
+    if parts == ["train"]:
         return 200, train_many(context, int(body.get("games", 100)))
-    if parts == ["rl", "reset"]:
+    if parts == ["reset"]:
         return 200, reset(context, body.get("epsilon"))
-    if parts == ["rl", "epsilon"]:
+    if parts == ["epsilon"]:
         return 200, set_epsilon(context, body.get("epsilon", 0.2))
     return None

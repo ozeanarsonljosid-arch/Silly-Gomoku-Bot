@@ -14,13 +14,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from gomoku_v2.arena.routing import get_game, post_move
-from gomoku_v2.rl.routes import handle as rl_handle
-from gomoku_v2.rl.service import new_context
 
 HOST, PORT = "127.0.0.1", 8000
 WEB_DIR = Path(__file__).parent / "web"
 SESSIONS: dict = {}
-RL = new_context()          # 3×3 表格 RL 沙盘的全局状态
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -65,11 +62,6 @@ class Handler(BaseHTTPRequestHandler):
         parts = [p for p in url.path.split("/") if p]
         if parts == ["health"]:
             return self._send(200, {"ok": True})
-        if parts == ["rl"]:
-            return self._send_file("rl.html")
-        rl_reply = rl_handle("GET", parts, {}, RL)
-        if rl_reply is not None:
-            return self._send(*rl_reply)
         if len(parts) == 2 and parts[0] == "games":
             query = parse_qs(url.query)
             color = int(query.get("color", ["1"])[0])
@@ -90,10 +82,6 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length) or b"{}")
         except json.JSONDecodeError:
             return self._send(400, {"error": "bad_json"})
-
-        rl_reply = rl_handle("POST", parts, body, RL)
-        if rl_reply is not None:
-            return self._send(*rl_reply)
 
         if len(parts) == 3 and parts[0] == "games" and parts[2] == "moves":
             return self._send(*post_move(SESSIONS, parts[1], body))

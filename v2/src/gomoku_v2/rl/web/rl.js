@@ -69,7 +69,7 @@ async function post(url, body) {
 }
 
 async function getState() {
-  const res = await fetch("/rl/state");
+  const res = await fetch("/state");
   if (!res.ok) throw new Error("HTTP " + res.status);
   return await res.json();
 }
@@ -90,18 +90,18 @@ async function apply(action) {
 }
 
 document.getElementById("step").addEventListener("click", () =>
-  apply(() => post("/rl/step")));
+  apply(() => post("/step")));
 
 document.getElementById("train100").addEventListener("click", () =>
   apply(async () => {
-    const data = await post("/rl/train", { games: 100 });
+    const data = await post("/train", { games: 100 });
     winnerEl.textContent = "刚训练了 100 局";
     return data;
   }));
 
 document.getElementById("train1000").addEventListener("click", () =>
   apply(async () => {
-    const data = await post("/rl/train", { games: 1000 });
+    const data = await post("/train", { games: 1000 });
     winnerEl.textContent = "刚训练了 1000 局";
     return data;
   }));
@@ -112,14 +112,14 @@ document.getElementById("reset").addEventListener("click", () =>
     lastIndex = null;
     drawBoard();
     winnerEl.textContent = "已清空 Q 表";
-    return await post("/rl/reset");
+    return await post("/reset");
   }));
 
 document.getElementById("eps").addEventListener("change", (ev) => {
   const value = parseFloat(ev.target.value);
   eps = value;
   epsEl.textContent = value.toFixed(2);
-  apply(() => post("/rl/epsilon", { epsilon: value }));
+  apply(() => post("/epsilon", { epsilon: value }));
 });
 
 buildGrid();
