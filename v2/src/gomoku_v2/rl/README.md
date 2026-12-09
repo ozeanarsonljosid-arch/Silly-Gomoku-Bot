@@ -28,8 +28,11 @@ $env:PYTHONPATH = "src"
 # 启动沙盘页面
 uv run python -m gomoku_v2.rl.tabular.server
 
-# 训练 N 局并保存参数（runs/rl/tabular/<时间戳>/）
-uv run python -m gomoku_v2.rl.tabular.train 500
+# 训练 N 局并保存参数（runs/rl/tabular/<时间戳>/；默认 10000 局）
+uv run python -m gomoku_v2.rl.tabular.train
+
+# 训练规模曲线：500 / 2000 / 10000 / 30000 各评估一次
+uv run python -m gomoku_v2.rl.tabular.scaling
 
 # 评估：训练前 vs 训练后，对随机玩家
 uv run python -m gomoku_v2.rl.tabular.evaluate --games 500
@@ -50,3 +53,15 @@ rl/network 训练 → runs/network/net.pt      → bots/NetPlayer 读取并下�
 ```
 
 详见 `docs/decisions.md` 的 D11 / D12 / D13。
+
+## 训练量参考（实测，评估 500 局、seed=7）
+
+| 训练局数 | 参数条目 | 对随机胜率 | 负率 |
+|---|---|---|---|
+| 500 | 2275 | 56.0% | 29.6% |
+| 2000 | 5869 | 73.6% | 16.8% |
+| 10000 | 11022 | 86.2% | 6.6% |
+| 30000 | 13123 | 85.4% | 2.4% |
+| 60000 | 14152 | 90.8% | 1.0% |
+
+**结论：500 局只覆盖 3×3 状态空间的 1.3%，远远不够；默认改成 10000 局。**

@@ -42,7 +42,7 @@ def load_run(run_dir: Path | str) -> tuple[QTable, dict]:
     return table, meta
 
 
-def train_and_save(games: int = 500, epsilon: float = 0.2, seed: int = 42,
+def train_and_save(games: int = 10000, epsilon: float = 0.2, seed: int = 42,
                    run_dir: Path | str | None = None) -> dict:
     """跑 games 局、存盘、返回一份小结。"""
     table = QTable()

@@ -10,7 +10,7 @@ from gomoku_v2.rl.tabular.training import train_and_save
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="3×3 表格 RL 训练")
-    parser.add_argument("games", nargs="?", type=int, default=500)
+    parser.add_argument("games", nargs="?", type=int, default=10000)
     parser.add_argument("--epsilon", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", default=None, help="指定输出目录（默认 runs/rl/tabular/<时间戳>）")
