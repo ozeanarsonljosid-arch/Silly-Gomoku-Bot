@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>3×3 表格 RL 沙盘</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --muted:#7a7166; --paper:#fbf9f4; --line:#d8d0c2;
+    --gold:#c08a2e; --core:#1f5c4d; --red:#b3261e; --soft:#fbf6ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+  header{padding:24px 30px 4px;max-width:900px}
+  h1{margin:0;font-size:22px}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  .wrap{max-width:900px;margin:0 auto;padding:8px 30px 40px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+  h2{margin:0 0 10px;font-size:15px;color:var(--core)}
+  .stage{display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start}
+  .grid{display:grid;grid-template-columns:repeat(3,96px);gap:8px}
+  .cell{width:96px;height:96px;border:1px solid var(--line);border-radius:10px;
+        background:#fff;display:flex;align-items:center;justify-content:center;
+        font-size:40px;color:#c9c1b2;transition:background .15s ease}
+  .cell.b{color:#1c1a16}
+  .cell.w{color:#6b6255}
+  .panel{min-width:280px;flex:1}
+  .row{font-size:13.5px;margin:6px 0}
+  .row b{color:var(--core);font-size:16px}
+  .dots{display:flex;gap:5px;margin-top:10px;min-height:14px}
+  .dots i{width:12px;height:12px;border-radius:50%;background:#eee7da}
+  .dots i.b{background:#2b2b2b}
+  .dots i.w{background:#b9b0a1}
+  .dots i.d{background:#c08a2e}
+  button{font:inherit;font-size:13px;padding:7px 14px;border-radius:8px;
+         border:1px solid var(--line);background:#fff;cursor:pointer;margin:6px 6px 0 0}
+  button:hover{background:#f6f1e6}
+  button.primary{background:var(--core);color:#fff;border-color:var(--core)}
+  input[type=range]{width:100%}
+  .muted{color:var(--muted);font-size:12.5px}
+  .nav{font-size:13px;margin-top:18px}
+  a{color:var(--core)}
+</style>
+</head>
+<body>
+<header>
+  <h1>3×3 表格 RL 沙盘</h1>
+  <p>两个 ε-greedy 共用一张 Q 表互相对下；每局结束按输赢回填。看它从"全 0"长到"会堵三连"。</p>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <div class="stage">
+      <div id="grid" class="grid"></div>
+
+      <div class="panel">
+        <div class="row">第 <b id="games">0</b> 局　Q 表 <b id="size">0</b> 条</div>
+        <div class="row" id="winner">还没有下过</div>
+        <div class="row muted">最近 10 局：黑 / 白 / 和</div>
+        <div class="dots" id="dots"></div>
+
+        <div class="row" style="margin-top:14px">ε（探索率）：<b id="epsVal">0.20</b></div>
+        <input type="range" id="eps" min="0" max="1" step="0.05" value="0.2" />
+
+        <div style="margin-top:8px">
+          <button class="primary" id="step">下一局</button>
+          <button id="train100">跑 100 局</button>
+          <button id="train1000">跑 1000 局</button>
+          <button id="reset">清空 Q 表</button>
+        </div>
+
+        <div class="row muted" id="explore">探索 0 步 / 共 0 步（0%）</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>怎么读这一页</h2>
+    <p><b>先点「下一局」</b>看它现在怎么下；<b>再点「跑 100 局」多次</b>，观察三件事：</p>
+    <p>① Q 表条目数一直涨 → 它在积累经验；</p>
+    <p>② 黑胜/白胜比例稳定下来 → 先手优势被学出来；</p>
+    <p>③ 跑得越多，棋越像"会防守的样子"（不再乱送三连）。</p>
+    <p class="muted">对应代码：<code>v2/src/gomoku_v2/arena/rl_service.py</code> 与 <code>v2/src/gomoku_v2/rl/mc.py</code>。</p>
+  </div>
+
+  <div class="nav">
+    <a href="/">← 回到 15×15 人机对弈</a>
+  </div>
+</div>
+
+<script src="/rl.js"></script>
+</body>
+</html>

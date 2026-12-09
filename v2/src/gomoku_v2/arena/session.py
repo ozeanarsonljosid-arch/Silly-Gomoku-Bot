@@ -6,6 +6,7 @@
 S29：服务器自己记时。人类这一步太久，就不接受落子，直接判负。
 """
 
+import threading
 import time
 
 from gomoku_v2.arena.play import step
@@ -24,6 +25,9 @@ class Session:
         if human_color not in (BLACK, WHITE):
             raise ValueError("human_color 必须是 BLACK 或 WHITE")
         self.bot = bot
+        # 一把锁：GET 快照与 POST 落子互斥，
+        # 避免倒计时归零触发的 GET 在落子处理中途把 timed_out 置上。
+        self.lock = threading.RLock()
         self.human_color = human_color
         self.move_limit = move_limit
         self.timed_out = None
