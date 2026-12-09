@@ -24,7 +24,9 @@ v2 的第一目标是**"任意两个 bot 能对局、能记录、能被评测"**
 | 启动器 | 端口 | 是什么 | 代码位置 |
 |---|---|---|---|
 | `launch.cmd` | 8000 | 15×15 人机对弈（对 v1 引擎），带棋谱与统计 | `src/gomoku_v2/` + `web/` |
-| `launch_lab.cmd` | 8100 | 3×3 表格 RL 沙盘（看它学） | `src/gomoku_v2/rl/` |
+| `src/gomoku_v2/rl/tabular/launch.cmd` | 8100 | 3×3 表格 RL 沙盘（部分五） | `src/gomoku_v2/rl/tabular/` |
+| `rl/linear/launch.cmd` | 8200 | 15×15 线性权重（部分六，占位） | `rl/linear/` |
+| `rl/network/launch.cmd` | 8300 | 神经网络（部分七，占位） | `rl/network/` |
 
 **两者互不依赖**：主服务不 import `rl`，`rl` 也不 import 主服务。
 `tests/test_architecture.py` 双向检查这条边界。
@@ -41,8 +43,9 @@ uv run pytest            # 目前 119 个测试
 # 15×15 人机对弈
 双击 launch.cmd          # 或：$env:PYTHONPATH="src"; uv run python -m gomoku_v2.server
 
-# 3×3 表格 RL 沙盘
-双击 launch_lab.cmd      # 或：$env:PYTHONPATH="src"; uv run python -m gomoku_v2.rl.server
+# 3×3 表格 RL 沙盘（部分五）
+双击 src/gomoku_v2/rl/tabular/launch.cmd
+# 或：$env:PYTHONPATH="src"; uv run python -m gomoku_v2.rl.tabular.server
 ```
 
 **命令行工具：**

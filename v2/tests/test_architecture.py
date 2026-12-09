@@ -1,15 +1,17 @@
 """架构测试：模块边界必须靠测试守住。
 
-规则（见 docs/decisions.md D11/D12）：
+规则（见 docs/decisions.md D11/D12/D13）：
     core ← bots ← arena
     rl 自成一体：只依赖 rl 自己 + 标准库
     正式产品（core/bots/arena/server）不许 import rl
+    rl 的每个部分（tabular/linear/network）自带 launch.cmd
 """
 
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "gomoku_v2"
 RL_DIR = SRC / "rl"
+PARTS = ("tabular", "linear", "network")
 FORBIDDEN_IN_RL = ("gomoku_v2.core", "gomoku_v2.bots", "gomoku_v2.arena", "gomoku_v2.server")
 PRODUCT_MODULES = ("core", "bots", "arena", "server.py")
 
@@ -33,10 +35,11 @@ def test_rl_package_has_files():
     assert rl_sources(), "rl 目录是空的？"
 
 
-def test_rl_has_one_folder_per_part():
-    assert (RL_DIR / "tabular").is_dir()
-    assert (RL_DIR / "linear").is_dir()
-    assert (RL_DIR / "network").is_dir()
+def test_each_part_has_its_own_folder_and_launcher():
+    for part in PARTS:
+        folder = RL_DIR / part
+        assert folder.is_dir(), f"缺少子包 {part}/"
+        assert (folder / "launch.cmd").is_file(), f"{part}/ 里缺少 launch.cmd"
 
 
 def test_rl_does_not_import_the_product():
@@ -51,7 +54,7 @@ def test_rl_does_not_import_the_product():
 
 
 def test_product_does_not_import_rl():
-    """反过来也一样：正式产品不该知道 3×3 实验的存在。"""
+    """反过来也一样：正式产品不该知道实验的存在。"""
     problems = []
     for path in product_sources():
         text = path.read_text(encoding="utf-8")
