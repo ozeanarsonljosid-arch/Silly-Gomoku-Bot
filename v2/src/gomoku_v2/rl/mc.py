@@ -15,6 +15,7 @@ from gomoku_v2.rl.board3 import (
     play,
     winner,
 )
+from gomoku_v2.rl.explore import ExploreStats
 from gomoku_v2.rl.greedy import choose, move_key
 from gomoku_v2.rl.qtable import QTable
 
@@ -22,7 +23,7 @@ ALPHA = 0.5
 
 
 def play_game(table: QTable, rng: random.Random, epsilon: float = 0.2,
-              stats=None) -> dict:
+              stats: ExploreStats | None = None) -> dict:
     """下完一整局，返回 {board, winner, trajectory}。
 
     trajectory 里是 (Q 表键, 走这步的一方)，顺序就是落子顺序。
@@ -42,27 +43,47 @@ def play_game(table: QTable, rng: random.Random, epsilon: float = 0.2,
     return {"board": board, "winner": winner(board), "trajectory": trajectory}
 
 
-def backfill(table: QTable, trajectory: list, champion, alpha: float = ALPHA) -> int:
+def backfill(table: QTable, trajectory: list, winner: int | None,
+             alpha: float = ALPHA) -> int:
     """按整局结果更新每一步，返回更新了多少步。
 
     赢的一方的每一步 → 目标 +1；输的一方 → 目标 −1；和棋 → 目标 0。
     """
     updated = 0
     for key, player in trajectory:
-        if champion is None:
+        if winner is None:
             target = 0.0
         else:
-            target = 1.0 if champion == player else -1.0
+            target = 1.0 if winner == player else -1.0
         table.set(key, table.get(key) + alpha * (target - table.get(key)))
         updated += 1
     return updated
 
 
 def play_and_learn(table: QTable, rng: random.Random, epsilon: float = 0.2,
-                   stats=None, alpha: float = ALPHA) -> dict:
+                   stats: ExploreStats | None = None, alpha: float = ALPHA) -> dict:
     """下一局并立即回填——训练循环的最小单元。"""
     game = play_game(table, rng, epsilon, stats)
     backfill(table, game["trajectory"], game["winner"], alpha)
     if stats is not None:
         stats.end_game()
     return game
+
+
+def train(table: QTable, rng: random.Random, games: int = 100,
+          epsilon: float = 0.2, stats: ExploreStats | None = None,
+          alpha: float = ALPHA) -> dict:
+    """跑 games 局自博弈，边下边学；返回一份小结。"""
+    stats = stats if stats is not None else ExploreStats()
+    wins = {1: 0, 2: 0, None: 0}
+
+    for _ in range(games):
+        game = play_and_learn(table, rng, epsilon, stats, alpha)
+        wins[game["winner"]] += 1
+
+    return {
+        "games": games,
+        "table_size": len(table),
+        "wins": wins,
+        "stats": stats,
+    }
