@@ -1,4 +1,4 @@
-"""看 runs/ 下的运行记录：每次运行几局、胜负分布、平均手数。
+"""看 runs/product/ 下的对局记录：每次运行几局、胜负分布、平均手数。
 
 用法：
     uv run python scripts/show_runs.py
@@ -9,7 +9,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-RUNS = Path(__file__).resolve().parents[1] / "runs"
+RUNS = Path(__file__).resolve().parents[1] / "runs" / "product"
 
 
 def summarize(folder: Path) -> str:
@@ -38,7 +38,7 @@ def main(limit: int = 10) -> int:
     folders = sorted((p for p in RUNS.glob("*") if p.is_dir() and not p.name.startswith("_")),
                      reverse=True)
     if not folders:
-        print("runs/ 下还没有运行记录。先跑：uv run python scripts/smoke.py 100")
+        print("runs/product/ 下还没有记录。先跑：uv run python scripts/smoke.py 100")
         return 1
 
     print(f"共 {len(folders)} 次运行，最近 {min(limit, len(folders))} 次：")

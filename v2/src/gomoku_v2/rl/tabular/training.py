@@ -1,4 +1,4 @@
-"""训练一批局，并把 Q 表与元信息存到 runs/tabular/<时间戳>/。
+"""训练一批局，并把 Q 表与元信息存到 runs/rl/tabular/<时间戳>/。
 
 为什么单独存盘：S19.2 要用"训练前 vs 训练后"的同一份参数去对局，
 不存下来就只能重训，实验没法对比。
@@ -13,7 +13,7 @@ from gomoku_v2.rl.tabular.mc import train
 from gomoku_v2.rl.tabular.qtable import QTable
 
 # src/gomoku_v2/rl/tabular/training.py → 上四级是 v2/
-RUNS = Path(__file__).resolve().parents[4] / "runs" / "tabular"
+RUNS = Path(__file__).resolve().parents[4] / "runs" / "rl" / "tabular"
 
 
 def new_run_dir(runs_dir: Path | str = RUNS) -> Path:

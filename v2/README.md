@@ -69,3 +69,16 @@ server                    只做传输，不认识业务细节
 
 **同一件事只有一处实现**：打表用 `arena/stats.format_table`，
 沙盘状态用 `rl/service.py`，路由用各自的 `routes.py`。
+
+---
+
+## 运行产物放哪
+
+```
+runs/product/<时间戳>/games.jsonl      产品对局棋谱（scripts/batch.py、match.py、smoke.py）
+runs/rl/tabular/<时间戳>/qtable.json   部分五训练参数（rl/tabular/train.py）
+runs/rl/linear/ ...                    部分六（将来）
+runs/rl/network/ ...                   部分七（将来）
+```
+
+**目录结构与代码结构一一对应；`runs/` 下只提交 `.gitkeep`，具体数据不进 git。**

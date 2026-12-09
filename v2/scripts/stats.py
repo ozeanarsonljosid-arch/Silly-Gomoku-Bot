@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gomoku_v2.arena.stats import format_table, summarize
 from gomoku_v2.arena.store import load
 
-RUNS = Path(__file__).resolve().parents[1] / "runs"
+RUNS = Path(__file__).resolve().parents[1] / "runs" / "product"
 
 
 def pick_run(name: str | None) -> Path | None:

@@ -1,6 +1,6 @@
 """训练入口：python -m gomoku_v2.rl.tabular.train 500
 
-跑完把参数存进 runs/tabular/<时间戳>/，并打印一份小结。
+跑完把参数存进 runs/rl/tabular/<时间戳>/，并打印一份小结。
 """
 
 import argparse
@@ -13,7 +13,7 @@ def main() -> int:
     parser.add_argument("games", nargs="?", type=int, default=500)
     parser.add_argument("--epsilon", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--out", default=None, help="指定输出目录（默认 runs/tabular/<时间戳>）")
+    parser.add_argument("--out", default=None, help="指定输出目录（默认 runs/rl/tabular/<时间戳>）")
     args = parser.parse_args()
 
     meta = train_and_save(args.games, args.epsilon, args.seed, args.out)

@@ -196,6 +196,25 @@
 
 ---
 
+## D15 · runs/ 按模块分子目录
+
+- **日期**：2026-12-09
+- **背景**：`runs/` 里同时躺着 15×15 对局棋谱和 3×3 训练参数，
+  时间戳目录混在一起，看不出哪份属于哪个模块。
+- **决定**：
+  ```
+  runs/product/<时间戳>/games.jsonl      产品对局（batch/smoke/match）
+  runs/rl/tabular/<时间戳>/qtable.json   部分五的训练参数
+  runs/rl/linear/...                     部分六（将来）
+  runs/rl/network/...                    部分七（将来）
+  ```
+  - 写入方各自用默认目录：`arena/store.py` → `product/`；`rl/tabular/training.py` → `rl/tabular/`
+  - 读取方只读自己那一层：`scripts/stats.py`、`scripts/show_runs.py` 只扫 `runs/product/`
+  - `.gitignore` 改成 `runs/**/*` + 保留每个模块的 `.gitkeep`
+- **理由**：产物目录的结构应该和代码结构一致；否则过三个月没人分得清。
+
+---
+
 ## 待定
 
 | # | 问题 | 选项 | 当前倾向 |

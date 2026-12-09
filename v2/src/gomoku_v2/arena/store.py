@@ -1,4 +1,4 @@
-"""把对局记录写进 runs/<时间戳>/games.jsonl。
+"""把对局记录写进 runs/product/<时间戳>/games.jsonl。
 
 设计：一次运行一个目录，方便"同一批实验"放在一起；
 文件用追加模式，跑第二次不会覆盖第一次。
@@ -8,8 +8,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-# v2/src/gomoku_v2/arena/store.py → 上四级就是 v2/runs
-DEFAULT_RUNS = Path(__file__).resolve().parents[3] / "runs"
+# v2/src/gomoku_v2/arena/store.py → 上四级就是 v2/，产品产物放 runs/product
+DEFAULT_RUNS = Path(__file__).resolve().parents[3] / "runs" / "product"
 
 
 def new_run_dir(runs_dir: Path | str = DEFAULT_RUNS) -> Path:
