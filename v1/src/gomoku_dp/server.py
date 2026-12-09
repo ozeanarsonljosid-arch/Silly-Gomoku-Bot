@@ -26,7 +26,7 @@ PORT = 8000         # 门牌号；前端将来用 5173
 # 但两组对局实验（2 vs 3、4 vs 5）都没测出加深更强，所以定在 4 层。
 # 想让它在别处跑得快，改这两个数就行（测试里会被调小）。
 AI_TIME_MS = 5000
-AI_MAX_DEPTH = 4
+AI_MAX_DEPTH = 5
 
 # 内存里存对局：{game_id: Game}。重启就没了，够用。
 GAMES: dict[str, Game] = {}
