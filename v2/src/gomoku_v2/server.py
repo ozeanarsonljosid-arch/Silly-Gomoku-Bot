@@ -14,14 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from gomoku_v2.arena.routing import get_game, post_move
-from gomoku_v2.arena.rl_service import (
-    new_context,
-    reset,
-    set_epsilon,
-    snapshot,
-    step,
-    train_many,
-)
+from gomoku_v2.rl.routes import handle as rl_handle
+from gomoku_v2.rl.service import new_context
 
 HOST, PORT = "127.0.0.1", 8000
 WEB_DIR = Path(__file__).parent / "web"
@@ -73,8 +67,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if parts == ["rl"]:
             return self._send_file("rl.html")
-        if parts == ["rl", "state"]:
-            return self._send(200, snapshot(RL))
+        rl_reply = rl_handle("GET", parts, {}, RL)
+        if rl_reply is not None:
+            return self._send(*rl_reply)
         if len(parts) == 2 and parts[0] == "games":
             query = parse_qs(url.query)
             color = int(query.get("color", ["1"])[0])
@@ -96,14 +91,9 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             return self._send(400, {"error": "bad_json"})
 
-        if parts == ["rl", "step"]:
-            return self._send(200, step(RL))
-        if parts == ["rl", "train"]:
-            return self._send(200, train_many(RL, int(body.get("games", 100))))
-        if parts == ["rl", "reset"]:
-            return self._send(200, reset(RL, body.get("epsilon")))
-        if parts == ["rl", "epsilon"]:
-            return self._send(200, set_epsilon(RL, body.get("epsilon", 0.2)))
+        rl_reply = rl_handle("POST", parts, body, RL)
+        if rl_reply is not None:
+            return self._send(*rl_reply)
 
         if len(parts) == 3 and parts[0] == "games" and parts[2] == "moves":
             return self._send(*post_move(SESSIONS, parts[1], body))

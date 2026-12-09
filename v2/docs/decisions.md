@@ -131,6 +131,22 @@
 
 ---
 
+## D11 · RL 沙盘独立成层
+
+- **日期**：2026-12-09
+- **背景**：3×3 表格 RL 的服务层一开始放在 `arena/rl_service.py`，
+  路由分支写在 `server.py` 里。功能能跑，但层位是错的：
+  arena 是"对局编排"，不该同时管实验沙盘；server 也不该认识 RL 的每个操作。
+- **决定**：
+  - `rl/` 自成一体：只依赖 `rl/` 自己和标准库（`core`/`bots`/`arena` 一律不 import）
+  - 沙盘状态与服务放进 `rl/service.py`；路由放进 `rl/routes.py`
+  - `server.py` 只调用 `rl.routes.handle(...)`，不认识具体操作
+  - 用 `tests/test_architecture.py` 扫描源码兜底，越界立刻失败
+- **依赖规则**：`core ← bots ← arena`；`rl` 独立；`server` 可依赖两边，反向禁止。
+- **代价**：移动一个文件、新增一个文件、server 少二十行；行为零变化。
+
+---
+
 ## 待定
 
 | # | 问题 | 选项 | 当前倾向 |
