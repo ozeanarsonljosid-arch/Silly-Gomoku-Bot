@@ -24,7 +24,16 @@
 ```powershell
 cd v2
 $env:PYTHONPATH = "src"
+
+# 启动沙盘页面
 uv run python -m gomoku_v2.rl.tabular.server
+
+# 训练 N 局并保存参数（runs/rl/tabular/<时间戳>/）
+uv run python -m gomoku_v2.rl.tabular.train 500
+
+# 评估：训练前 vs 训练后，对随机玩家
+uv run python -m gomoku_v2.rl.tabular.evaluate --games 500
+uv run python -m gomoku_v2.rl.tabular.evaluate --run runs/rl/tabular/<时间戳> --games 500
 ```
 
 ## 边界（由测试守）
