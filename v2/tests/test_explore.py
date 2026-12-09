@@ -1,6 +1,6 @@
 """S17.2 的测试：累计、比例、零步保护、汇总文案。"""
 
-from gomoku_v2.rl.explore import ExploreStats
+from gomoku_v2.rl.tabular.explore import ExploreStats
 
 
 def test_starts_at_zero_and_ratio_is_safe():

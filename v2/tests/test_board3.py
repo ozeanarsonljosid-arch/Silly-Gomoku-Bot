@@ -2,7 +2,7 @@
 
 import pytest
 
-from gomoku_v2.rl.board3 import (
+from gomoku_v2.rl.tabular.board3 import (
     BLACK,
     EMPTY,
     WHITE,

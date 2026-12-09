@@ -1,7 +1,7 @@
 """S18.35 的测试：RL 路由委托，不认识的路由返回 None。"""
 
-from gomoku_v2.rl.routes import handle
-from gomoku_v2.rl.service import new_context
+from gomoku_v2.rl.tabular.routes import handle
+from gomoku_v2.rl.tabular.service import new_context
 
 
 def test_unknown_route_returns_none():

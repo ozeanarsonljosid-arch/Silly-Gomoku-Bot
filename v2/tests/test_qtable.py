@@ -1,6 +1,6 @@
 """S16.1 的测试：查到/查不到、写入、导入导出、互不影响。"""
 
-from gomoku_v2.rl.qtable import QTable
+from gomoku_v2.rl.tabular.qtable import QTable
 
 
 def test_new_table_is_empty_and_defaults_to_zero():

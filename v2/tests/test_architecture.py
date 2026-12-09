@@ -15,7 +15,7 @@ PRODUCT_MODULES = ("core", "bots", "arena", "server.py")
 
 
 def rl_sources():
-    return sorted(RL_DIR.glob("*.py"))
+    return sorted(p for p in RL_DIR.rglob("*.py") if "__pycache__" not in str(p))
 
 
 def product_sources():
@@ -33,13 +33,19 @@ def test_rl_package_has_files():
     assert rl_sources(), "rl 目录是空的？"
 
 
+def test_rl_has_one_folder_per_part():
+    assert (RL_DIR / "tabular").is_dir()
+    assert (RL_DIR / "linear").is_dir()
+    assert (RL_DIR / "network").is_dir()
+
+
 def test_rl_does_not_import_the_product():
     problems = []
     for path in rl_sources():
         text = path.read_text(encoding="utf-8")
         for name in FORBIDDEN_IN_RL:
             if name in text:
-                problems.append(f"{path.name} 里出现了 {name}")
+                problems.append(f"{path.relative_to(RL_DIR)} 里出现了 {name}")
 
     assert not problems, "rl 包越界了：" + "；".join(problems)
 
@@ -52,4 +58,4 @@ def test_product_does_not_import_rl():
         if "gomoku_v2.rl" in text:
             problems.append(path.name)
 
-    assert not problems, "正式产品里有 3×3 实验的代码：" + "、".join(problems)
+    assert not problems, "正式产品里有实验代码：" + "、".join(problems)

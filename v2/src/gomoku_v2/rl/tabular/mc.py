@@ -7,7 +7,7 @@
 
 import random
 
-from gomoku_v2.rl.board3 import (
+from gomoku_v2.rl.tabular.board3 import (
     BLACK,
     WHITE,
     is_over,
@@ -15,9 +15,9 @@ from gomoku_v2.rl.board3 import (
     play,
     winner,
 )
-from gomoku_v2.rl.explore import ExploreStats
-from gomoku_v2.rl.greedy import choose, move_key
-from gomoku_v2.rl.qtable import QTable
+from gomoku_v2.rl.tabular.explore import ExploreStats
+from gomoku_v2.rl.tabular.greedy import choose, move_key
+from gomoku_v2.rl.tabular.qtable import QTable
 
 ALPHA = 0.5
 

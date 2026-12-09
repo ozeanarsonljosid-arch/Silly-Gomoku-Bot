@@ -4,9 +4,9 @@ import random
 
 import pytest
 
-from gomoku_v2.rl.board3 import BLACK, legal_moves, new_board, play
-from gomoku_v2.rl.greedy import best_moves, choose, move_key
-from gomoku_v2.rl.qtable import QTable
+from gomoku_v2.rl.tabular.board3 import BLACK, legal_moves, new_board, play
+from gomoku_v2.rl.tabular.greedy import best_moves, choose, move_key
+from gomoku_v2.rl.tabular.qtable import QTable
 
 
 def rng():

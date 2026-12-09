@@ -2,10 +2,10 @@
 
 import random
 
-from gomoku_v2.rl.board3 import BLACK, WHITE, is_over
-from gomoku_v2.rl.explore import ExploreStats
-from gomoku_v2.rl.mc import backfill, play_and_learn, play_game, train
-from gomoku_v2.rl.qtable import QTable
+from gomoku_v2.rl.tabular.board3 import BLACK, WHITE, is_over
+from gomoku_v2.rl.tabular.explore import ExploreStats
+from gomoku_v2.rl.tabular.mc import backfill, play_and_learn, play_game, train
+from gomoku_v2.rl.tabular.qtable import QTable
 
 
 def test_play_game_produces_a_finished_position_and_a_trajectory():

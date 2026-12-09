@@ -16,8 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from gomoku_v2.rl.routes import handle
-from gomoku_v2.rl.service import new_context
+from gomoku_v2.rl.tabular.routes import handle
+from gomoku_v2.rl.tabular.service import new_context
 
 HOST, PORT = "127.0.0.1", 8100
 WEB_DIR = Path(__file__).parent / "web"

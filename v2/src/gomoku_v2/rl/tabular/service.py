@@ -6,9 +6,9 @@
 import random
 from collections import deque
 
-from gomoku_v2.rl.explore import ExploreStats
-from gomoku_v2.rl.mc import play_and_learn
-from gomoku_v2.rl.qtable import QTable
+from gomoku_v2.rl.tabular.explore import ExploreStats
+from gomoku_v2.rl.tabular.mc import play_and_learn
+from gomoku_v2.rl.tabular.qtable import QTable
 
 DEFAULT_EPSILON = 0.2
 RECENT = 10

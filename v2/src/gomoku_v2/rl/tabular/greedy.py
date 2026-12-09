@@ -5,8 +5,8 @@
 
 import random
 
-from gomoku_v2.rl.board3 import legal_moves, key
-from gomoku_v2.rl.qtable import QTable
+from gomoku_v2.rl.tabular.board3 import legal_moves, key
+from gomoku_v2.rl.tabular.qtable import QTable
 
 DEFAULT_EPSILON = 0.2
 

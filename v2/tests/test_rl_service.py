@@ -1,6 +1,6 @@
 """S18.3 的后端测试：一局、批量、重置、状态。"""
 
-from gomoku_v2.rl.service import (
+from gomoku_v2.rl.tabular.service import (
     new_context,
     reset,
     set_epsilon,

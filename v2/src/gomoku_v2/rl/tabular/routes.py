@@ -6,7 +6,7 @@
 handle 不认识就返回 None。
 """
 
-from gomoku_v2.rl.service import (
+from gomoku_v2.rl.tabular.service import (
     reset,
     set_epsilon,
     snapshot,
