@@ -27,6 +27,8 @@ def test_step_finishes_a_game_and_fills_the_table():
     assert data["winner"] in (1, 2, None)
     assert data["table_size"] == data["moves"]     # 每手一条
     assert data["recent"] == [data["winner"]]
+    assert 0 <= data["last"] < 9
+    assert data["board"][data["last"]] != 0          # 最后一手确实是颗子
 
 
 def test_train_many_runs_the_requested_count():

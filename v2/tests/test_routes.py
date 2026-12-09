@@ -27,6 +27,7 @@ def test_step_route_plays_a_game():
     assert status == 200
     assert data["games"] == 1
     assert len(data["board"]) == 9
+    assert 0 <= data["last"] < 9
 
 
 def test_train_and_epsilon_and_reset_routes():

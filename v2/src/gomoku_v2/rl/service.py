@@ -49,12 +49,14 @@ def _play_one(context: dict) -> dict:
 
 
 def step(context: dict) -> dict:
-    """走一局并把结果一起返回（含终局棋盘与落子序列）。"""
+    """走一局并把结果一起返回（含终局棋盘、最后一手、手数）。"""
     game = _play_one(context)
     data = snapshot(context)
     data["board"] = list(game["board"])
     data["winner"] = game["winner"]
     data["moves"] = len(game["trajectory"])
+    last_key = game["trajectory"][-1][0] if game["trajectory"] else None
+    data["last"] = int(last_key.split("|")[1]) if last_key else None
     return data
 
 
