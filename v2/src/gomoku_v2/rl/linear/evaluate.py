@@ -29,20 +29,25 @@ from gomoku_v2.rl.linear.policy import choose, choose_soft
 MODES = ("greedy", "sampled")
 
 
-def play_one(model, rng, policy_color, mode: str = "greedy"):
+def play_one(model, rng, policy_color, mode: str = "greedy",
+             opponent_model=None, opponent_epsilon: float = 0.0):
     """下完一局，返回赢家（1 / 2 / None）。
 
     参数：
-        model         LinearModel（只读）
-        rng           random.Random（固定种子可复现）
-        policy_color  策略方执黑(1)还是执白(2)
-        mode          "greedy" 或 "sampled"
+        model            LinearModel（只读）
+        rng              random.Random（固定种子可复现）
+        policy_color     策略方执黑(1)还是执白(2)
+        mode             "greedy" 或 "sampled"
+        opponent_model   对手模型；None = 随机玩家（默认）
+        opponent_epsilon 对手模型的探索率（对手也开战术护栏）
 
     返回：
         1 / 2 / None
     """
     if mode not in MODES:
         raise ValueError(f"未知模式：{mode}")
+    if opponent_model is not None:
+        raise NotImplementedError("S22.1d 实现：模型对手分支")
 
     position = new_game()
     our_moves = 0
@@ -65,14 +70,17 @@ def play_one(model, rng, policy_color, mode: str = "greedy"):
 
 
 def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
-             mode: str = "greedy") -> dict:
+             mode: str = "greedy", opponent_model=None,
+             opponent_epsilon: float = 0.0) -> dict:
     """黑白各半，统计策略方对固定对手的胜/负/和。
 
     参数：
-        model   LinearModel（只读）
-        games   局数
-        seed    随机种子（同种子 → 同一批对局）
-        mode    "greedy" 或 "sampled"
+        model            LinearModel（只读）
+        games            局数
+        seed             随机种子（同种子 → 同一批对局）
+        mode             "greedy" 或 "sampled"
+        opponent_model   对手模型；None = 随机玩家（默认）
+        opponent_epsilon 对手模型的探索率
 
     返回 dict：
         "games" / "mode"
@@ -92,7 +100,9 @@ def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
 
     for index in range(games):
         policy_color = BLACK if index % 2 == 0 else WHITE
-        champion = play_one(model, rng, policy_color, mode)
+        champion = play_one(model, rng, policy_color, mode,
+                            opponent_model=opponent_model,
+                            opponent_epsilon=opponent_epsilon)
         if champion is None:
             draws += 1
         elif champion == policy_color:
