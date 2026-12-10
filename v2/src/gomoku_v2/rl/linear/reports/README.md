@@ -15,7 +15,7 @@
 - 配置：games=…, 训练 ε=0.2→0.01（退火）, 对局 ε=0, alpha=…, 初值=…, 评估局数=…, seed=…
 - 结果：| 设置 | 胜率 | 负率 | 和率 |
 - 结论句：（含样本量，例如"各 500 局下，胜率从 42% 升到 56%"）
-- 曲线图：`curve.png`（左轴 mean_abs_error，右轴 ε，同一张图）
+- 曲线图：`curve_error.png`（优化曲线）+ `curve_eps.png`（退火曲线），横轴同为局数
 - 复现：`uv run python -m gomoku_v2.rl.linear.scaling`
 ```
 
