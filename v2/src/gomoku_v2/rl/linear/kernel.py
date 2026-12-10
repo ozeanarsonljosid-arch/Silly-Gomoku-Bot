@@ -17,7 +17,7 @@
 
       board_array   ← 把 15×15 棋盘压成 225 字节
       moves_array   ← 把 [(r,c), ...] 压成 [r1,c1,r2,c2,...]
-      weights_array ← 32 个 float
+      weights_array ← 32 个 float（原生内核只支持 v1 单视角；v2 走 Python）
       out_array     ← 先占好位置，装 n 个 float
 
       状态 ← 库.算分(board_array, player, moves_array, n, weights_array, out_array)
@@ -84,7 +84,7 @@ def _load():
             ctypes.c_int,                     # player：1 或 2
             ctypes.POINTER(ctypes.c_int),     # moves：2n 个 int
             ctypes.c_int,                     # count：候选个数
-            ctypes.POINTER(ctypes.c_float),   # weights：32 个 float
+            ctypes.POINTER(ctypes.c_float),   # weights：32 个 float（仅 v1 内核）
             ctypes.POINTER(ctypes.c_float),   # out：n 个 float（由 C 写入）
         ]
         lib.gomoku_score_candidates.restype = ctypes.c_int
@@ -157,7 +157,7 @@ def score_candidates(board, player: int, moves, weights) -> list[float]:
         board    15×15 的 tuple/list（0 空、1 黑、2 白）
         player   1 或 2：这一手谁在下
         moves    候选落点 [(row, col), ...]
-        weights  32 个权重
+        weights  32 个权重（原生内核是 v1 单视角；v2 的 64 维走 score_python）
 
     返回：
         与 moves 等长的 float 列表（Q 值）

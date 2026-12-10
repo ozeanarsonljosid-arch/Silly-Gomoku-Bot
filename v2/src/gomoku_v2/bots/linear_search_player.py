@@ -90,7 +90,7 @@ class LinearSearchPlayer(Player):
 
     @staticmethod
     def _load_weights(weights):
-        """接受 32 个数的序列，或 weights.json 的路径。"""
+        """接受 64 个数的序列（v2 双视角），或 weights.json 的路径。"""
         if weights is None:
             raise ValueError("必须提供 weights（序列或 weights.json 路径）")
         if isinstance(weights, (str, Path)):

@@ -46,7 +46,7 @@ class LinearModel:
         return self._weights
 
     def set_weights(self, weights: Sequence[float]) -> None:
-        """替换全部 32 个权重（训练时用）。"""
+        """替换全部 64 个权重（双视角；训练时用）。"""
         values = tuple(float(w) for w in weights)
         if len(values) != FEATURE_SIZE:
             raise ValueError(f"weights 长度必须是 {FEATURE_SIZE}，收到 {len(values)}")

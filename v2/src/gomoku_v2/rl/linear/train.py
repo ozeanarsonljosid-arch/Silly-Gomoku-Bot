@@ -1,4 +1,4 @@
-"""训练：把一局的样本变成 32 个权重的更新。
+"""训练：把一局的样本变成 64 个权重（双视角）的更新。
 
 分工：
     selfplay.play_one  —— 下一局、产样本
@@ -52,7 +52,7 @@ def sample_target(winner, player) -> float:
 
 def update(model, samples, winner, alpha: float = ALPHA,
            frozen=FROZEN_FEATURES, scale=None) -> dict:
-    """用一局的样本原地更新 model 的 32 个权重，返回本次更新统计。
+    """用一局的样本原地更新 model 的 64 个权重，返回本次更新统计。
 
     参数：
         frozen  这些下标的权重不参与更新（默认不冻结）
