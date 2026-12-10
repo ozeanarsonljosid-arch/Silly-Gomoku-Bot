@@ -37,6 +37,13 @@ def main() -> int:
     parser.add_argument("--depth", type=int, default=2)
     parser.add_argument("--top-k", type=int, default=8)
     parser.add_argument("--weights", default=str(DEFAULT_WEIGHTS))
+    parser.add_argument("--time-ms", type=int, default=None,
+                        help="每步时间预算（毫秒）；给了就启用迭代加深")
+    parser.add_argument("--max-depth", type=int, default=5)
+    parser.add_argument("--tt", action="store_true", help="启用置换表")
+    parser.add_argument("--quiescence", action="store_true", help="启用威胁延伸")
+    parser.add_argument("--leaf-mode", choices=("best", "static"), default="best")
+    parser.add_argument("--search-radius", type=int, default=2)
     parser.add_argument("--out", default=None, help="输出目录（默认 runs/product/linear_vs_v1/<时间戳>）")
     args = parser.parse_args()
 
@@ -49,8 +56,12 @@ def main() -> int:
         done = sum(1 for _ in jsonl.open(encoding="utf-8"))
         print(f"已有 {done} 局记录，继续跑")
 
-    linear = LinearSearchPlayer(args.weights, depth=args.depth, top_k=args.top_k,
-                                name=f"linear-d{args.depth}")
+    linear = LinearSearchPlayer(
+        args.weights, depth=args.depth, top_k=args.top_k,
+        max_depth=args.max_depth, time_limit_ms=args.time_ms,
+        use_tt=args.tt, quiescence=args.quiescence,
+        leaf_mode=args.leaf_mode, search_radius=args.search_radius,
+        name=(f"linear-b{args.time_ms}" if args.time_ms else f"linear-d{args.depth}"))
     # v1 用默认配置（有代表性，但慢）
     engine = SearchPlayer()
     print(f"线性(depth={args.depth}) vs v1(默认 1000ms/4 层)；目标 {args.games} 局")

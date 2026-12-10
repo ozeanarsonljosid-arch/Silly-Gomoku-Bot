@@ -2,26 +2,30 @@
 
 为什么要有它（decisions D28 之后）：
     纯线性模型是"深度 1"：给每一步打分，挑最高分。
-    v1 是"评估 + negamax + α-β（5 层）"。
+    v1 是"评估 + negamax + α-β（4~5 层）"。
     只练评估、不加搜索，棋力上不去——S22.1 的三次实验都印证了这点。
-    这个类把"学到的评估"放进搜索里，才谈得上和 v1 比。
 
 为什么写在 bots/ 而不是 rl/：
     它是产品侧的"玩家"，要能被 arena / server / match 直接使用。
     按 contracts（D16/D13），产品不 import rl，所以权重从 JSON 读，公式自己实现：
         Q = (w · f) / 572      （与 rl/linear/model.py 完全一致）
 
-搜索设计：
-    · 候选：core.candidates(board, radius=2)（搜索里比落子用的 3 格更窄，控分支）
-    · 排序：按静态 Q 排序，每层只取前 top_k 个
-    · 叶子：depth=0 时返回"该方最好一步的 Q"（与训练样本口径一致）
-    · 终局：直接给 ±WIN_SCORE
-    · 护栏：一步成五 / 必须堵，先于搜索
+搜索的两种模式：
+    · 固定深度（time_limit_ms=None）：可复现，用于对比算法。
+    · 迭代加深 + 时间预算：从深度 1 逐层加深，超时就用上一层的结果；
+      和 v1 的"1 秒预算"公平对比时用这个。
+
+三种加速（S22.3）：
+    Zobrist 哈希 → 置换表（同一局面不重复算）
+    置换表里的 best move → 提前试好棋，剪枝更狠
+    威胁延伸（quiescence）→ 叶子处再看一眼"成五/必堵"，治地平线效应
 """
 
 import json
+import time
 from pathlib import Path
 
+from gomoku_v2.bots import zobrist
 from gomoku_v2.bots.player import Player
 from gomoku_v2.core.candidates import candidates
 from gomoku_v2.core.result import board_full, is_over, makes_five, winner
@@ -31,6 +35,13 @@ from gomoku_v2.features import BLACK, PATTERNS, WHITE, move_features_fast, windo
 WIN_SCORE = 1_000_000.0
 NORMALIZER = 572.0
 SEARCH_RADIUS = 2
+MAX_EXTENSION = 2          # 威胁延伸最多再加几层
+
+EXACT, LOWER, UPPER = 0, 1, 2
+
+
+class _SearchTimeout(Exception):
+    """时间预算用完，用异常从递归里跳出来。"""
 
 
 class LinearSearchPlayer(Player):
@@ -41,7 +52,8 @@ class LinearSearchPlayer(Player):
     def __init__(self, weights=None, depth: int = 2, top_k: int = 8,
                  guard: bool = True, name: str = "linear-search",
                  max_depth: int = 5, time_limit_ms: int | None = None,
-                 use_tt: bool = False, quiescence: bool = False) -> None:
+                 use_tt: bool = False, quiescence: bool = False,
+                 leaf_mode: str = "best", search_radius: int = SEARCH_RADIUS) -> None:
         """构造。
 
         参数（新增的四个是 S22.3 的搜索增强，默认关闭以保持旧行为）：
@@ -68,6 +80,12 @@ class LinearSearchPlayer(Player):
         self.time_limit_ms = time_limit_ms
         self.use_tt = use_tt
         self.quiescence = quiescence
+        self.leaf_mode = leaf_mode     # "best"（旧）或 "static"（搜索更快）
+        self.search_radius = search_radius
+        self._tt = {}            # {hash: (depth, value, flag, best_move)}
+        self._deadline = None
+        self.nodes = 0           # 最近一次 choose 访问的节点数（调试用）
+        self.depth_reached = 0   # 迭代加深实际完成到的深度（调试用）
 
     @staticmethod
     def _load_weights(weights):
@@ -94,6 +112,15 @@ class LinearSearchPlayer(Player):
             if forced is not None:
                 return forced
 
+        if self.time_limit_ms is None:
+            return self._fixed_depth_choose(position, moves)
+        return self._budgeted_choose(position, moves)
+
+    # ------------------------------------------------------------------
+    #  固定深度：保持旧行为，可复现
+    # ------------------------------------------------------------------
+
+    def _fixed_depth_choose(self, position, moves):
         scores = self.score_moves(position.board, position.turn, moves)
 
         if self.depth == 1:
@@ -101,7 +128,7 @@ class LinearSearchPlayer(Player):
             best_index = max(range(len(moves)), key=lambda i: scores[i])
             return tuple(moves[best_index])
 
-        ordered = self._ordered_moves(position, moves, self.top_k)
+        ordered = self._ordered_moves(position, moves, self.top_k, include_defence=True)
         best_move = ordered[0]
         best_value = -float("inf")
         alpha = -float("inf")
@@ -118,6 +145,51 @@ class LinearSearchPlayer(Player):
         return tuple(best_move)
 
     # ------------------------------------------------------------------
+    #  迭代加深 + 时间预算（与 v1 公平对比时用）
+    # ------------------------------------------------------------------
+
+    def _budgeted_choose(self, position, moves):
+        self.nodes = 0
+        self._tt.clear()
+        self._deadline = time.perf_counter() + self.time_limit_ms / 1000.0
+
+        root_hash = zobrist.board_hash(position.board, position.turn)
+        ordered = self._ordered_moves(position, moves, self.top_k, include_defence=True)
+        best_move = ordered[0]
+        best_value = -float("inf")
+
+        for depth in range(1, self.max_depth + 1):
+            try:
+                move, value = self._root(position, root_hash, ordered, depth)
+            except _SearchTimeout:
+                break
+            best_move, best_value = move, value
+            self.depth_reached = depth
+            if abs(value) >= WIN_SCORE / 2:
+                break               # 已经看到必胜/必败，不用再深
+        return tuple(best_move)
+
+    def _root(self, position, root_hash, ordered, depth):
+        alpha = -float("inf")
+        beta = float("inf")
+        best_move = ordered[0]
+        best_value = -float("inf")
+
+        for move in ordered:
+            child_hash = zobrist.switch_turn(
+                zobrist.toggle(root_hash, move[0], move[1], position.turn))
+            child = play(position, move)
+            value = -self._search(child, child_hash, depth - 1, -beta, -alpha, 0)
+            if value > best_value:
+                best_value = value
+                best_move = move
+            if best_value > alpha:
+                alpha = best_value
+            if alpha >= beta:
+                break
+        return best_move, best_value
+
+    # ------------------------------------------------------------------
     #  内部：评分与搜索
     # ------------------------------------------------------------------
 
@@ -130,6 +202,21 @@ class LinearSearchPlayer(Player):
             result.append(sum(w * f for w, f in zip(self.weights, features)) / NORMALIZER)
         return result
 
+    def static_value(self, position) -> float:
+        """静态局面分：我方窗口分 − 对方窗口分（不枚举候选）。
+
+        比 leaf_value 快一个数量级：只做两次整盘扫描，
+        而 leaf_value 要对 60 个候选各算一次特征。
+        搜索里用它，才可能 1 秒跑到 5 层。
+        """
+        board = position.board
+        mine = window_counts(board, position.turn)
+        opponent = WHITE if position.turn == BLACK else BLACK
+        theirs = window_counts(board, opponent)
+        my_score = sum(w * f for w, f in zip(self.weights, mine))
+        their_score = sum(w * f for w, f in zip(self.weights, theirs))
+        return (my_score - their_score) / NORMALIZER
+
     def leaf_value(self, position) -> float:
         """叶子估值 = 我方最好一步的 Q − 对方最好一步的 Q。
 
@@ -137,7 +224,7 @@ class LinearSearchPlayer(Player):
         单看自己的进攻潜力，看不出对方已经三连/四连。
         对同一个评估函数换边再算一次，就有了防守项。
         """
-        moves = candidates(position.board, SEARCH_RADIUS)
+        moves = candidates(position.board, self.search_radius)
         if not moves:
             return 0.0
         mine = max(self.score_moves(position.board, position.turn, moves))
@@ -146,44 +233,149 @@ class LinearSearchPlayer(Player):
         return mine - theirs
 
     def negamax(self, position, depth: int, alpha: float, beta: float) -> float:
-        """negamax + α-β，返回"当前该走一方"视角的分数。"""
+        """固定深度版 negamax（不启用时间预算；保持旧行为）。"""
+        return self._search(position, None, depth, alpha, beta, 0)
+
+    def _check_time(self):
+        if self._deadline is not None and time.perf_counter() > self._deadline:
+            raise _SearchTimeout()
+
+    def _search(self, position, h, depth: int, alpha: float, beta: float,
+                extension: int) -> float:
+        """negamax + α-β + 可选置换表 + 可选威胁延伸。
+
+        返回"当前该走一方"视角的分数。
+        """
+        self.nodes += 1
+        self._check_time()
+
         if is_over(position):
             if board_full(position) and winner(position) is None:
                 return 0.0
-            return -WIN_SCORE          # 上一手成五：轮到的一方已经输了
+            return -WIN_SCORE          # 上一手成五：轮到的一方输了
 
         if depth == 0:
-            return self.leaf_value(position)
+            return self._leaf(position, h, extension)
 
-        moves = candidates(position.board, SEARCH_RADIUS)
+        tt_move = None
+        if self.use_tt and h is not None:
+            entry = self._tt.get(h)
+            if entry is not None:
+                entry_depth, entry_value, entry_flag, entry_move = entry
+                tt_move = entry_move
+                if entry_depth >= depth:
+                    if entry_flag == EXACT:
+                        return entry_value
+                    if entry_flag == LOWER and entry_value >= beta:
+                        return entry_value
+                    if entry_flag == UPPER and entry_value <= alpha:
+                        return entry_value
+
+        moves = candidates(position.board, self.search_radius)
         if not moves:
             return 0.0
 
-        ordered = self._ordered_moves(position, moves, self.top_k)
+        ordered = self._ordered_moves(position, moves, self.top_k, include_defence=True)
+        if tt_move is not None and tt_move in ordered:
+            ordered.remove(tt_move)
+            ordered.insert(0, tt_move)      # 置换表里的好棋先试
 
+        alpha_orig = alpha
         best = -float("inf")
+        best_move = ordered[0]
+
         for move in ordered:
+            child_hash = None if h is None else zobrist.switch_turn(
+                zobrist.toggle(h, move[0], move[1], position.turn))
             child = play(position, move)
-            value = -self.negamax(child, depth - 1, -beta, -alpha)
+            value = -self._search(child, child_hash, depth - 1, -beta, -alpha, extension)
             if value > best:
                 best = value
+                best_move = move
             if best > alpha:
                 alpha = best
             if alpha >= beta:
                 break               # α-β 剪枝
+
+        if self.use_tt and h is not None:
+            if best <= alpha_orig:
+                flag = UPPER
+            elif best >= beta:
+                flag = LOWER
+            else:
+                flag = EXACT
+            self._tt[h] = (depth, best, flag, best_move)
+
         return best
 
-    def _ordered_moves(self, position, moves, limit: int):
-        """按"我方进攻分 与 对方威胁分 的较大者"排序，取前 limit 个。
+    def _leaf(self, position, h, extension: int) -> float:
+        """叶子：静态分；启用威胁延伸时先处理"成五/必堵"。"""
+        if not self.quiescence or extension >= MAX_EXTENSION:
+            return self._static_or_best(position)
 
-        只用我方进攻分排序会把"堵对方"的候选排除在外：
-        堵点的我方进攻分通常很低，但它可能是唯一正确的选择。
+        moves = candidates(position.board, self.search_radius)
+        if not moves:
+            return 0.0
+
+        player = position.turn
+        opponent = WHITE if player == BLACK else BLACK
+
+        for move in moves:
+            if makes_five(position.board, move, player):
+                return WIN_SCORE
+
+        threats = [move for move in moves if makes_five(position.board, move, opponent)]
+        if not threats:
+            return self._static_or_best(position)
+
+        # 必须堵：只试前几个堵点，再往下看一层（最多延伸 MAX_EXTENSION 层）
+        ordered = self._ordered_moves(position, moves, 3)
+        best = -float("inf")
+        for move in ordered:
+            child_hash = None if h is None else zobrist.switch_turn(
+                zobrist.toggle(h, move[0], move[1], player))
+            child = play(position, move)
+            value = -self._search(child, child_hash, 0, -float("inf"),
+                                  float("inf"), extension + 1)
+            if value > best:
+                best = value
+        return best
+
+    def _static_or_best(self, position) -> float:
+        if self.leaf_mode == "static":
+            return self.static_value(position)
+        return self.leaf_value(position)
+
+    def _ordered_moves(self, position, moves, limit: int, include_defence: bool = False):
+        """候选排序，取前 limit 个。
+
+        include_defence=True（根节点用）：按 max(我方分, 对方分) 排，
+        保证"堵对方"的候选不会被淘汰（S22.2d 的教训）。
+        include_defence=False（内部节点用）：只按我方分排，省一半时间；
+        但会把"我方一步成五"和"堵对方成五"的点手动提到最前，
+        所以关键战术不会被漏掉。
         """
         mine = self.score_moves(position.board, position.turn, moves)
+
+        if include_defence:
+            opponent = WHITE if position.turn == BLACK else BLACK
+            theirs = self.score_moves(position.board, opponent, moves)
+            ranked = sorted(zip(moves, mine, theirs), key=lambda item: -max(item[1], item[2]))
+            return [move for move, _, _ in ranked[:limit]]
+
+        ranked = sorted(zip(moves, mine), key=lambda item: -item[1])
+        ordered = [move for move, _ in ranked]
+
         opponent = WHITE if position.turn == BLACK else BLACK
-        theirs = self.score_moves(position.board, opponent, moves)
-        ranked = sorted(zip(moves, mine, theirs), key=lambda item: -max(item[1], item[2]))
-        return [move for move, _, _ in ranked[:limit]]
+        tactical = []
+        for move in moves:
+            if makes_five(position.board, move, position.turn):
+                tactical.append(move)
+            elif makes_five(position.board, move, opponent):
+                tactical.append(move)      # 必须堵
+        head = [move for move in tactical if move in ordered]
+        rest = [move for move in ordered if move not in head]
+        return (head + rest)[:limit]
 
     def _guard_move(self, position, moves):
         """护栏：先看能不能直接成五，再看要不要堵。"""
