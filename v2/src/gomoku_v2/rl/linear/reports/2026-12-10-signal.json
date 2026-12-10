@@ -2,7 +2,7 @@
   {
     "opponent": "random",
     "games": 1200,
-    "seconds": 16.5,
+    "seconds": 10.6,
     "wins": {
       "win": 1200,
       "loss": 0,
@@ -46,18 +46,18 @@
   {
     "opponent": "frozen",
     "games": 1200,
-    "seconds": 170.7,
+    "seconds": 77.7,
     "wins": {
-      "win": 699,
-      "loss": 499,
-      "draw": 2
+      "win": 702,
+      "loss": 494,
+      "draw": 4
     },
-    "updates": 36083,
-    "mean_abs_error": 0.9061,
+    "updates": 37663,
+    "mean_abs_error": 0.8936,
     "history": [
       {
         "episode": 200,
-        "mean_abs_error": 0.5879,
+        "mean_abs_error": 0.588,
         "epsilon": 0.1639
       },
       {
@@ -67,22 +67,22 @@
       },
       {
         "episode": 600,
-        "mean_abs_error": 0.9168,
+        "mean_abs_error": 0.9281,
         "epsilon": 0.1098
       },
       {
         "episode": 800,
-        "mean_abs_error": 0.8294,
+        "mean_abs_error": 0.8895,
         "epsilon": 0.0899
       },
       {
         "episode": 1000,
-        "mean_abs_error": 0.9267,
+        "mean_abs_error": 0.88,
         "epsilon": 0.0736
       },
       {
         "episode": 1200,
-        "mean_abs_error": 0.9028,
+        "mean_abs_error": 0.8537,
         "epsilon": 0.0603
       }
     ]
@@ -90,43 +90,43 @@
   {
     "opponent": "weak",
     "games": 1200,
-    "seconds": 66.5,
+    "seconds": 14.5,
     "wins": {
-      "win": 684,
-      "loss": 516,
+      "win": 688,
+      "loss": 512,
       "draw": 0
     },
-    "updates": 14573,
-    "mean_abs_error": 0.9531,
+    "updates": 13696,
+    "mean_abs_error": 0.9598,
     "history": [
       {
         "episode": 200,
-        "mean_abs_error": 0.9668,
+        "mean_abs_error": 0.9688,
         "epsilon": 0.1639
       },
       {
         "episode": 400,
-        "mean_abs_error": 0.9397,
+        "mean_abs_error": 0.9699,
         "epsilon": 0.1342
       },
       {
         "episode": 600,
-        "mean_abs_error": 0.9512,
+        "mean_abs_error": 0.9534,
         "epsilon": 0.1098
       },
       {
         "episode": 800,
-        "mean_abs_error": 0.9709,
+        "mean_abs_error": 0.9506,
         "epsilon": 0.0899
       },
       {
         "episode": 1000,
-        "mean_abs_error": 0.9492,
+        "mean_abs_error": 0.9467,
         "epsilon": 0.0736
       },
       {
         "episode": 1200,
-        "mean_abs_error": 0.9544,
+        "mean_abs_error": 0.9725,
         "epsilon": 0.0603
       }
     ]
