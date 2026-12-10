@@ -1,0 +1,93 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{ctex}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+
+\begin{center}
+{\Large\bfseries 部分六：线性评估模型公式}
+\end{center}
+
+\vspace{0.6em}
+\hrule
+\vspace{1.0em}
+
+\textbf{记号}\quad
+$s$ 局面，$a$ 落点，$p$ 行棋方（$p\in\{1,2\}$），
+$\mathcal{W}$ 全棋盘上长度为 5 的窗口集合，$|\mathcal{W}|=572$。
+
+\vspace{0.8em}
+\textbf{1. 特征}
+\begin{equation}
+f_k(s,a) \;=\; \#\Bigl\{\, w\in\mathcal{W} \;:\;
+\bigl|w\cap M_p(s,a)\bigr| = k,\;\; w\cap O_p(s,a)=\varnothing \,\Bigr\},
+\qquad k=0,1,\dots,5
+\end{equation}
+其中 $M_p(s,a)$ 为落子后 $p$ 方棋子集合，$O_p$ 为对方棋子集合，
+$\varnothing$ 表示该窗口内不含对方子。由此
+\begin{equation}
+\sum_{k=0}^{5} f_k(s,a) \;=\; 572 - B(s,a),
+\end{equation}
+$B(s,a)$ 为含对方棋子的窗口数。
+
+\textbf{2. 估值}
+\begin{equation}
+Q(s,a) \;=\; \sum_{k=0}^{5} w_k\, f_k(s,a)
+\;=\; \boldsymbol{w}^{\top}\boldsymbol{f}(s,a).
+\end{equation}
+
+\textbf{3. 目标标签}（终局回填）
+\begin{equation}
+z_t \;=\;
+\begin{cases}
++1, & \text{第 } t \text{ 手属于胜方},\\[2pt]
+-1, & \text{第 } t \text{ 手属于负方},\\[2pt]
+\phantom{-}0, & \text{和棋}.
+\end{cases}
+\end{equation}
+
+\textbf{4. 蒙特卡洛更新}
+\begin{equation}
+\delta_t = z_t - Q(s_t,a_t),
+\qquad
+w_k \;\leftarrow\; w_k + \alpha\,\delta_t\, f_k(s_t,a_t).
+\end{equation}
+写成向量形式：
+\begin{equation}
+\boldsymbol{w} \;\leftarrow\; \boldsymbol{w}
++ \alpha\,\delta_t\,\boldsymbol{f}(s_t,a_t).
+\end{equation}
+
+\textbf{5. 尺度修正}（归一化特征）
+\begin{equation}
+g_k = \frac{f_k}{572},\qquad
+Q = \sum_{k} w_k\, g_k,\qquad
+w_k \leftarrow w_k + \alpha\,\delta_t\, g_k,
+\end{equation}
+初值取 v1 手调权重的同一比例缩放：
+\begin{equation}
+\boldsymbol{w}^{(0)} = \frac{1}{1000}\,
+(0,\;1,\;10,\;200,\;20000,\;10^{6}).
+\end{equation}
+此时典型估值 $Q\sim\mathcal{O}(10^{-1})$，与 $z_t\in\{-1,0,+1\}$ 同量级。
+
+\textbf{6. 训练循环}
+\begin{equation*}
+\text{for } e=1,\dots,E:\quad
+\underbrace{\text{自博弈一局}}_{\text{采样 }(s_t,a_t)}
+\;\longrightarrow\;
+\underbrace{z_t}_{\text{终局回填}}
+\;\longrightarrow\;
+\underbrace{\boldsymbol{w}\leftarrow\boldsymbol{w}+\alpha\delta_t\boldsymbol{g}_t}_{\text{逐条更新}}
+\end{equation*}
+每 $R$ 局保存一次 $\boldsymbol{w}$ 至 \texttt{weights.json}。
+
+\textbf{7. 评估}
+\begin{equation}
+\text{胜率} = \frac{\#\{\text{胜局}\}}{N},
+\qquad \text{黑白各半},\qquad \varepsilon = 0.
+\end{equation}
+
+\end{document}
