@@ -127,6 +127,8 @@ a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
 {\sum_{a' \in A_{\delta}(s)} \exp\bigl(Q(s,a')/T\bigr)}, & \text{否则},
 \end{cases}
 \end{equation}
+候选集取 $A_{\text{cand}}(s)=\{\,a:\ a \text{ 距任一棋子不超过 3 格}\,\}$，空盘时取中心 $3\times3$；每步只在该集合内打分与抽样。
+
 其中抽样参数分两档：
 \begin{center}
 \begin{tabular}{lcc}

@@ -10,7 +10,8 @@ import random
 
 from gomoku_v2.core.position import BLACK
 from gomoku_v2.core.result import is_over, winner
-from gomoku_v2.core.rules import legal_moves, new_game, play
+from gomoku_v2.core.candidates import candidates
+from gomoku_v2.core.rules import new_game, play
 from gomoku_v2.features import move_features
 from gomoku_v2.rl.linear.policy import choose
 
@@ -48,15 +49,15 @@ def play_one(model, rng: random.Random, epsilon: float = DEFAULT_EPSILON,
 
     while not is_over(position):
         player = position.turn
-        candidates = legal_moves(position)
+        options = candidates(position.board, radius=3)
 
         if player == policy_color:
-            move = choose(model, position.board, player, candidates, rng, epsilon)
+            move = choose(model, position.board, player, options, rng, epsilon)
             samples.append((move_features(position.board, move, player), player))
         elif opponent_model is None:
-            move = rng.choice(candidates)
+            move = rng.choice(options)
         else:
-            move = choose(opponent_model, position.board, player, candidates,
+            move = choose(opponent_model, position.board, player, options,
                           rng, opponent_epsilon)
 
         moves.append(move)

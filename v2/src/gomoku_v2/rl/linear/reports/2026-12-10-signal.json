@@ -2,43 +2,43 @@
   {
     "opponent": "random",
     "games": 1200,
-    "seconds": 24.2,
+    "seconds": 16.5,
     "wins": {
       "win": 1200,
       "loss": 0,
       "draw": 0
     },
-    "updates": 8739,
-    "mean_abs_error": 0.4067,
+    "updates": 8949,
+    "mean_abs_error": 0.3906,
     "history": [
       {
         "episode": 200,
-        "mean_abs_error": 0.4375,
+        "mean_abs_error": 0.429,
         "epsilon": 0.1639
       },
       {
         "episode": 400,
-        "mean_abs_error": 0.4063,
+        "mean_abs_error": 0.3693,
         "epsilon": 0.1342
       },
       {
         "episode": 600,
-        "mean_abs_error": 0.4015,
+        "mean_abs_error": 0.3887,
         "epsilon": 0.1098
       },
       {
         "episode": 800,
-        "mean_abs_error": 0.4115,
+        "mean_abs_error": 0.3906,
         "epsilon": 0.0899
       },
       {
         "episode": 1000,
-        "mean_abs_error": 0.419,
+        "mean_abs_error": 0.3982,
         "epsilon": 0.0736
       },
       {
         "episode": 1200,
-        "mean_abs_error": 0.431,
+        "mean_abs_error": 0.3901,
         "epsilon": 0.0603
       }
     ]
@@ -46,43 +46,43 @@
   {
     "opponent": "frozen",
     "games": 1200,
-    "seconds": 196.9,
+    "seconds": 170.7,
     "wins": {
-      "win": 760,
-      "loss": 437,
-      "draw": 3
+      "win": 699,
+      "loss": 499,
+      "draw": 2
     },
-    "updates": 39530,
-    "mean_abs_error": 0.9034,
+    "updates": 36083,
+    "mean_abs_error": 0.9061,
     "history": [
       {
         "episode": 200,
-        "mean_abs_error": 0.6433,
+        "mean_abs_error": 0.5879,
         "epsilon": 0.1639
       },
       {
         "episode": 400,
-        "mean_abs_error": 0.9196,
+        "mean_abs_error": 0.8443,
         "epsilon": 0.1342
       },
       {
         "episode": 600,
-        "mean_abs_error": 0.8378,
+        "mean_abs_error": 0.9168,
         "epsilon": 0.1098
       },
       {
         "episode": 800,
-        "mean_abs_error": 0.8193,
+        "mean_abs_error": 0.8294,
         "epsilon": 0.0899
       },
       {
         "episode": 1000,
-        "mean_abs_error": 0.9019,
+        "mean_abs_error": 0.9267,
         "epsilon": 0.0736
       },
       {
         "episode": 1200,
-        "mean_abs_error": 0.8872,
+        "mean_abs_error": 0.9028,
         "epsilon": 0.0603
       }
     ]
@@ -90,43 +90,43 @@
   {
     "opponent": "weak",
     "games": 1200,
-    "seconds": 69.2,
+    "seconds": 66.5,
     "wins": {
-      "win": 694,
-      "loss": 506,
+      "win": 684,
+      "loss": 516,
       "draw": 0
     },
-    "updates": 16154,
-    "mean_abs_error": 0.9455,
+    "updates": 14573,
+    "mean_abs_error": 0.9531,
     "history": [
       {
         "episode": 200,
-        "mean_abs_error": 0.951,
+        "mean_abs_error": 0.9668,
         "epsilon": 0.1639
       },
       {
         "episode": 400,
-        "mean_abs_error": 0.9572,
+        "mean_abs_error": 0.9397,
         "epsilon": 0.1342
       },
       {
         "episode": 600,
-        "mean_abs_error": 0.9532,
+        "mean_abs_error": 0.9512,
         "epsilon": 0.1098
       },
       {
         "episode": 800,
-        "mean_abs_error": 0.9535,
+        "mean_abs_error": 0.9709,
         "epsilon": 0.0899
       },
       {
         "episode": 1000,
-        "mean_abs_error": 0.9631,
+        "mean_abs_error": 0.9492,
         "epsilon": 0.0736
       },
       {
         "episode": 1200,
-        "mean_abs_error": 0.9433,
+        "mean_abs_error": 0.9544,
         "epsilon": 0.0603
       }
     ]
