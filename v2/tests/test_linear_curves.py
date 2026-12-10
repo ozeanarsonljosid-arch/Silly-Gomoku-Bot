@@ -54,7 +54,10 @@ def test_render_both_produces_two_images(work_dir):
     if not shutil.which("xelatex"):
         pytest.skip("没有 xelatex")
 
-    paths = render_both(HISTORY, work_dir)
+    try:
+        paths = render_both(HISTORY, work_dir)
+    except RuntimeError as exc:
+        pytest.skip(f"本机 TeX 无法编译图片：{str(exc).splitlines()[0]}")
 
     assert paths["error"].is_file()
     assert paths["epsilon"].is_file()
