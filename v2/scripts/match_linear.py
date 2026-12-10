@@ -45,6 +45,11 @@ def main() -> int:
     parser.add_argument("--leaf-mode", choices=("best", "static"), default="best")
     parser.add_argument("--search-radius", type=int, default=2)
     parser.add_argument("--out", default=None, help="输出目录（默认 runs/product/linear_vs_v1/<时间戳>）")
+    parser.add_argument("--v1-time-ms", type=int, default=1000,
+                        help="v1 每步预算；网页版是 5000")
+    parser.add_argument("--v1-depth", type=int, default=2)
+    parser.add_argument("--v1-max-depth", type=int, default=4,
+                        help="v1 最大深度；网页版是 5")
     parser.add_argument("--opening", action="store_true",
                         help="随机开局：前两手的落点从中心 3x3 里随机挑，避免每局重复")
     args = parser.parse_args()
@@ -65,8 +70,10 @@ def main() -> int:
         leaf_mode=args.leaf_mode, search_radius=args.search_radius,
         name=(f"linear-b{args.time_ms}" if args.time_ms else f"linear-d{args.depth}"))
     # v1 用默认配置（有代表性，但慢）
-    engine = SearchPlayer()
-    print(f"线性(depth={args.depth}) vs v1(默认 1000ms/4 层)；目标 {args.games} 局")
+    engine = SearchPlayer(time_limit_ms=args.v1_time_ms, depth=args.v1_depth,
+                          max_depth=args.v1_max_depth)
+    print(f"线性(budget={args.time_ms}ms, max_depth={args.max_depth}) vs "
+          f"v1({args.v1_time_ms}ms/{args.v1_max_depth}层)；目标 {args.games} 局")
 
     import random as _random
     _rng = _random.Random(2026)
