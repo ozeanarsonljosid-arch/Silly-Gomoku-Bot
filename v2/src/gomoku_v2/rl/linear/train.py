@@ -12,40 +12,41 @@
     w ← w + α δ g
 """
 
+from gomoku_v2.rl.linear.model import NORMALIZER
+
 ALPHA = 0.01
 
 
 def sample_target(winner, player) -> float:
-    """这一步棋的结果标签 z。
-
-    参数：
-        winner  1 / 2 / None
-        player  这一手是谁走的（1 或 2）
-
-    返回：
-        +1  赢家走的
-        -1  输家走的
-         0  和棋
-    """
-    raise NotImplementedError("S21.1b 实现")
+    """这一步棋的结果标签 z：赢家 +1、输家 −1、和棋 0。"""
+    if winner is None:
+        return 0.0
+    return 1.0 if winner == player else -1.0
 
 
 def update(model, samples, winner, alpha: float = ALPHA) -> dict:
-    """用一局的样本原地更新 model 的 32 个权重。
+    """用一局的样本原地更新 model 的 32 个权重，返回本次更新统计。"""
+    if not samples:
+        raise ValueError("samples 不能为空")
 
-    参数：
-        model    LinearModel（会被修改）
-        samples  列表 [(features, player), ...]；
-                 features 长度 32，player 是走这手的一方
-        winner   1 / 2 / None
-        alpha    学习率（默认 0.01）
+    before = model.weights
+    weights = list(before)
+    total_error = 0.0
 
-    返回 dict：
-        "updates"        更新了多少条样本
-        "mean_abs_error" 更新前 |δ| 的平均值（越大说明"学得越多"）
-        "weight_change"  本次更新所有权重变化量绝对值之和
+    for features, player in samples:
+        target = sample_target(winner, player)
+        gradient = [value / NORMALIZER for value in features]
+        q = sum(w * g for w, g in zip(weights, gradient))
+        delta = target - q
+        total_error += abs(delta)
+        for i, g in enumerate(gradient):
+            weights[i] += alpha * delta * g
 
-    异常：
-        ValueError  samples 为空
-    """
-    raise NotImplementedError("S21.1b 实现")
+    model.set_weights(weights)
+    change = sum(abs(new - old) for new, old in zip(weights, before))
+
+    return {
+        "updates": len(samples),
+        "mean_abs_error": total_error / len(samples),
+        "weight_change": change,
+    }

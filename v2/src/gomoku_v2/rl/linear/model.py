@@ -36,10 +36,7 @@ class LinearModel:
 
     def __init__(self, weights: Sequence[float] | None = None) -> None:
         """weights 长度必须是 6；不传就用 v1 的手调值。"""
-        values = tuple(float(w) for w in (DEFAULT_WEIGHTS if weights is None else weights))
-        if len(values) != PATTERNS:
-            raise ValueError(f"weights 长度必须是 {PATTERNS}，收到 {len(values)}")
-        self._weights = values
+        self.set_weights(DEFAULT_WEIGHTS if weights is None else weights)
 
     @property
     def weights(self) -> tuple[float, ...]:
@@ -47,15 +44,11 @@ class LinearModel:
         return self._weights
 
     def set_weights(self, weights: Sequence[float]) -> None:
-        """替换全部 32 个权重（训练时用）。
-
-        参数：
-            weights  长度 32 的序列
-
-        异常：
-            ValueError  长度不是 32
-        """
-        raise NotImplementedError("S21.1b 实现")
+        """替换全部 32 个权重（训练时用）。"""
+        values = tuple(float(w) for w in weights)
+        if len(values) != PATTERNS:
+            raise ValueError(f"weights 长度必须是 {PATTERNS}，收到 {len(values)}")
+        self._weights = values
 
     def score(self, board, move, player) -> float:
         """给一步棋打分：g = f/572，再算 w · g。"""
