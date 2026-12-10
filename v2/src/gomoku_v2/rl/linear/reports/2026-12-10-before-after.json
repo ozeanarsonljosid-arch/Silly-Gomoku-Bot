@@ -2,52 +2,45 @@
   "games": 300,
   "seed": 7,
   "train_games": 1200,
-  "train_seconds": 52.2,
+  "train_seconds": 50.5,
   "train_wins": {
     "win": 702,
     "loss": 494,
     "draw": 4
   },
-  "before_greedy": {
+  "opponent": "frozen initial weights (epsilon=0)",
+  "before": {
     "games": 300,
     "mode": "greedy",
-    "wins": 300,
-    "losses": 0,
+    "opponent": "模型对手（ε=0.0）",
+    "wins": 150,
+    "losses": 150,
     "draws": 0,
-    "win_rate": 1.0,
-    "loss_rate": 0.0,
+    "win_rate": 0.5,
+    "loss_rate": 0.5,
     "draw_rate": 0.0
   },
-  "before_sampled": {
-    "games": 300,
-    "mode": "sampled",
-    "wins": 300,
-    "losses": 0,
-    "draws": 0,
-    "win_rate": 1.0,
-    "loss_rate": 0.0,
-    "draw_rate": 0.0
-  },
-  "after_greedy": {
+  "after": {
     "games": 300,
     "mode": "greedy",
-    "wins": 300,
-    "losses": 0,
+    "opponent": "模型对手（ε=0.0）",
+    "wins": 0,
+    "losses": 300,
     "draws": 0,
-    "win_rate": 1.0,
-    "loss_rate": 0.0,
+    "win_rate": 0.0,
+    "loss_rate": 1.0,
     "draw_rate": 0.0
   },
   "after_sampled": {
     "games": 300,
     "mode": "sampled",
-    "wins": 300,
-    "losses": 0,
+    "opponent": "模型对手（ε=0.0）",
+    "wins": 2,
+    "losses": 298,
     "draws": 0,
-    "win_rate": 1.0,
-    "loss_rate": 0.0,
+    "win_rate": 0.006666666666666667,
+    "loss_rate": 0.9933333333333333,
     "draw_rate": 0.0
   },
-  "weights": "runs\\rl\\linear\\2026-12-10-150432\\weights.json",
-  "note": "天花板效应：初始权重已能 300/300 战胜随机对手，训练前后均 100%，该对手无法区分强弱。等待 opponent_model 参数后重跑。"
+  "weights": "runs\\rl\\linear\\2026-12-10-211845\\weights.json"
 }

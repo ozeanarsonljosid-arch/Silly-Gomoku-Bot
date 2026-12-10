@@ -55,3 +55,27 @@ def test_format_result_mentions_the_numbers():
     assert "10 局" in text
     assert "胜" in text and "负" in text and "和" in text
     assert "40.0%" in text
+
+def test_model_opponent_produces_a_full_round():
+    result = evaluate(LinearModel(), games=10, seed=1,
+                      opponent_model=LinearModel(), opponent_epsilon=0.0)
+
+    assert result["wins"] + result["losses"] + result["draws"] == 10
+    assert "模型对手" in result["opponent"]
+
+
+def test_identical_weights_split_evenly():
+    """两边权重相同且都贪心 → 黑白各半时应严格 5:5。"""
+    result = evaluate(LinearModel(), games=10, seed=2,
+                      opponent_model=LinearModel(), opponent_epsilon=0.0)
+
+    assert result["wins"] == result["losses"] == 5
+
+
+def test_model_opponent_is_reproducible():
+    first = evaluate(LinearModel(), games=6, seed=3,
+                     opponent_model=LinearModel(), opponent_epsilon=0.2)
+    second = evaluate(LinearModel(), games=6, seed=3,
+                      opponent_model=LinearModel(), opponent_epsilon=0.2)
+
+    assert first == second

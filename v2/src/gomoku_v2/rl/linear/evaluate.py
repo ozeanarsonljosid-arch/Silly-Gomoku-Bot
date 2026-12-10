@@ -46,8 +46,7 @@ def play_one(model, rng, policy_color, mode: str = "greedy",
     """
     if mode not in MODES:
         raise ValueError(f"未知模式：{mode}")
-    if opponent_model is not None:
-        raise NotImplementedError("S22.1d 实现：模型对手分支")
+
 
     position = new_game()
     our_moves = 0
@@ -62,8 +61,11 @@ def play_one(model, rng, policy_color, mode: str = "greedy",
                 move = choose_soft(model, position.board, position.turn, options,
                                    rng, ply=our_moves)
             our_moves += 1
+        elif opponent_model is None:
+            move = rng.choice(options)      # 随机对手：候选点里等概率随机
         else:
-            move = rng.choice(options)      # 固定对手：候选点里等概率随机
+            move = choose(opponent_model, position.board, position.turn, options,
+                          rng, epsilon=opponent_epsilon)
         position = play(position, move)
 
     return winner(position)
@@ -110,10 +112,15 @@ def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
         else:
             losses += 1
 
+    if opponent_model is None:
+        opponent_label = "随机玩家（候选点等概率）"
+    else:
+        opponent_label = f"模型对手（ε={opponent_epsilon}）"
+
     return {
         "games": games,
         "mode": mode,
-        "opponent": "随机玩家（候选点等概率）",
+        "opponent": opponent_label,
         "wins": wins,
         "losses": losses,
         "draws": draws,
