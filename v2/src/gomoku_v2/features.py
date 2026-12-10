@@ -72,6 +72,49 @@ def window_counts(board, player):
     return tuple(counts)
 
 
+# 落一子只影响经过该格的窗口；预先建好"格子 → 窗口"的索引
+WINDOWS = tuple(_windows())
+CELL_WINDOWS = {}
+for _index, _cells in enumerate(WINDOWS):
+    for _slot, _cell in enumerate(_cells):
+        CELL_WINDOWS.setdefault(_cell, []).append((_index, _slot))
+
+
+def _alive_mask(board, cells, player, opponent):
+    mask = 0
+    for i, (row, col) in enumerate(cells):
+        value = board[row][col]
+        if value == opponent:
+            return None
+        if value == player:
+            mask |= 1 << i
+    return mask
+
+
+def move_features_fast(board, move, player, base):
+    """和 move_features 结果相同，但只重算受影响的窗口。
+
+    参数：
+        base  = window_counts(落子前的棋盘, player) 的结果
+                由调用方算一次，供所有候选点共用
+    返回：
+        长度 32 的 tuple（与 move_features 完全一致）
+    """
+    opponent = WHITE if player == BLACK else BLACK
+    counts = list(base)
+
+    for index, slot in CELL_WINDOWS[move]:
+        cells = WINDOWS[index]
+        old_mask = _alive_mask(board, cells, player, opponent)
+        if old_mask is None:
+            continue
+        new_mask = old_mask | (1 << slot)
+        counts[old_mask] -= 1
+        counts[new_mask] += 1
+
+    return tuple(counts)
+
+
 def move_features(board, move, player):
     """在 board 上让 player 落在 move，再返回落子后的 window_counts。
 

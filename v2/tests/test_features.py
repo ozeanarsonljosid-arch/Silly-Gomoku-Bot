@@ -7,6 +7,7 @@ from gomoku_v2.features import (
     WHITE,
     WINDOW_TOTAL,
     move_features,
+    move_features_fast,
     window_counts,
 )
 
@@ -85,3 +86,14 @@ def test_five_in_a_row_produces_one_full_window():
     counts = window_counts(board, BLACK)
 
     assert counts[mask("XXXXX")] == 1
+
+def test_fast_features_match_the_full_scan():
+    board = empty_board()
+    board[7][7] = BLACK
+    board[7][8] = WHITE
+    board[8][8] = BLACK
+    board[6][6] = WHITE
+
+    base = window_counts(board, BLACK)
+    for move in [(5, 5), (7, 6), (9, 9), (0, 0)]:
+        assert move_features_fast(board, move, BLACK, base) == move_features(board, move, BLACK)

@@ -12,7 +12,9 @@
     w ← w + α δ g
 """
 
+from gomoku_v2.core.position import BLACK, WHITE
 from gomoku_v2.rl.linear.model import NORMALIZER
+from gomoku_v2.rl.linear.selfplay import play_one
 
 ALPHA = 0.01
 
@@ -99,4 +101,59 @@ def train(model, rng, games: int, epsilon: float | None = None,
     异常：
         ValueError  games <= 0 或 record_every <= 0
     """
-    raise NotImplementedError("S21.2b 实现")
+    if games <= 0:
+        raise ValueError(f"games 必须为正，收到 {games}")
+    if record_every <= 0:
+        raise ValueError(f"record_every 必须为正，收到 {record_every}")
+
+    updates = 0
+    error_sum = 0.0
+    error_count = 0
+    window_sum = 0.0
+    window_count = 0
+    wins = {"win": 0, "loss": 0, "draw": 0}
+    history = []
+    epsilon_start = None
+    epsilon_end = None
+
+    for episode in range(games):
+        current_epsilon = epsilon if epsilon is not None else epsilon_at(episode)
+        if epsilon_start is None:
+            epsilon_start = current_epsilon
+        epsilon_end = current_epsilon
+
+        policy_color = BLACK if episode % 2 == 0 else WHITE
+        game = play_one(model, rng, current_epsilon, policy_color)
+        stats = update(model, game["samples"], game["winner"], alpha)
+
+        updates += stats["updates"]
+        error_sum += stats["mean_abs_error"] * stats["updates"]
+        error_count += stats["updates"]
+        window_sum += stats["mean_abs_error"]
+        window_count += 1
+
+        if game["winner"] is None:
+            wins["draw"] += 1
+        elif game["winner"] == policy_color:
+            wins["win"] += 1
+        else:
+            wins["loss"] += 1
+
+        if (episode + 1) % record_every == 0:
+            history.append({
+                "episode": episode + 1,
+                "mean_abs_error": window_sum / window_count,
+                "epsilon": current_epsilon,
+            })
+            window_sum = 0.0
+            window_count = 0
+
+    return {
+        "games": games,
+        "updates": updates,
+        "mean_abs_error": error_sum / error_count if error_count else 0.0,
+        "epsilon_start": epsilon_start,
+        "epsilon_end": epsilon_end,
+        "wins": wins,
+        "history": history,
+    }
