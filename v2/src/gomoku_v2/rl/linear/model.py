@@ -46,6 +46,17 @@ class LinearModel:
         """当前权重（长度 6 的 tuple，只读）。"""
         return self._weights
 
+    def set_weights(self, weights: Sequence[float]) -> None:
+        """替换全部 32 个权重（训练时用）。
+
+        参数：
+            weights  长度 32 的序列
+
+        异常：
+            ValueError  长度不是 32
+        """
+        raise NotImplementedError("S21.1b 实现")
+
     def score(self, board, move, player) -> float:
         """给一步棋打分：g = f/572，再算 w · g。"""
         features = move_features(board, move, player)
