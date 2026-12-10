@@ -13,7 +13,7 @@
 """
 
 from gomoku_v2.core.position import BLACK, WHITE
-from gomoku_v2.rl.linear.model import NORMALIZER
+from gomoku_v2.rl.linear.model import DEFAULT_WEIGHTS, NORMALIZER
 from gomoku_v2.rl.linear.scales import DEFAULT_SCALE
 from gomoku_v2.rl.linear.selfplay import play_one
 from gomoku_v2.rl.linear.model import LinearModel
@@ -111,6 +111,7 @@ def train(model, rng, games: int, epsilon: float | None = None,
                         "random" 纯随机（默认）
                         "frozen" 每 snapshot_every 局冻结一次自己的快照
                         "weak"   用当前自己 + ε=0.3（更弱的自己）
+                        "v1lite" v1 固定权重 + 贪心一步（强而快）
         snapshot_every  "frozen" 模式下多久更新一次快照
 
     返回 dict：
@@ -125,7 +126,7 @@ def train(model, rng, games: int, epsilon: float | None = None,
     异常：
         ValueError  games <= 0 或 record_every <= 0
     """
-    if opponent not in ("random", "frozen", "weak"):
+    if opponent not in ("random", "frozen", "weak", "v1lite"):
         raise ValueError(f"未知对手类型：{opponent}")
     if games <= 0:
         raise ValueError(f"games 必须为正，收到 {games}")
@@ -143,6 +144,8 @@ def train(model, rng, games: int, epsilon: float | None = None,
     epsilon_end = None
 
     snapshot = LinearModel(model.weights) if opponent == "frozen" else None
+    # v1-lite：用 v1 的固定权重 + 贪心一步（快，但比随机强得多）
+    v1lite = LinearModel(DEFAULT_WEIGHTS) if opponent == "v1lite" else None
 
     for episode in range(games):
         current_epsilon = epsilon if epsilon is not None else epsilon_at(episode)
@@ -160,6 +163,9 @@ def train(model, rng, games: int, epsilon: float | None = None,
         elif opponent == "weak":
             game = play_one(model, rng, current_epsilon, policy_color,
                             opponent_model=model, opponent_epsilon=0.3)
+        elif opponent == "v1lite":
+            game = play_one(model, rng, current_epsilon, policy_color,
+                            opponent_model=v1lite, opponent_epsilon=0.2)
         else:
             game = play_one(model, rng, current_epsilon, policy_color)
         stats = update(model, game["samples"], game["winner"], alpha,
