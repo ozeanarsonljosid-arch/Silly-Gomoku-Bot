@@ -41,7 +41,27 @@ def play_one(model, rng, policy_color, mode: str = "greedy"):
     返回：
         1 / 2 / None
     """
-    raise NotImplementedError("S22.1b 实现")
+    if mode not in MODES:
+        raise ValueError(f"未知模式：{mode}")
+
+    position = new_game()
+    our_moves = 0
+
+    while not is_over(position):
+        options = candidates(position.board, radius=3)
+        if position.turn == policy_color:
+            if mode == "greedy":
+                move = choose(model, position.board, position.turn, options,
+                              rng, epsilon=0.0)
+            else:
+                move = choose_soft(model, position.board, position.turn, options,
+                                   rng, ply=our_moves)
+            our_moves += 1
+        else:
+            move = rng.choice(options)      # 固定对手：候选点里等概率随机
+        position = play(position, move)
+
+    return winner(position)
 
 
 def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
@@ -62,17 +82,56 @@ def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
     异常：
         ValueError  mode 不认识，或 games <= 0
     """
-    raise NotImplementedError("S22.1b 实现")
+    if mode not in MODES:
+        raise ValueError(f"未知模式：{mode}")
+    if games <= 0:
+        raise ValueError(f"games 必须为正，收到 {games}")
+
+    rng = random.Random(seed)
+    wins = losses = draws = 0
+
+    for index in range(games):
+        policy_color = BLACK if index % 2 == 0 else WHITE
+        champion = play_one(model, rng, policy_color, mode)
+        if champion is None:
+            draws += 1
+        elif champion == policy_color:
+            wins += 1
+        else:
+            losses += 1
+
+    return {
+        "games": games,
+        "mode": mode,
+        "wins": wins,
+        "losses": losses,
+        "draws": draws,
+        "win_rate": wins / games,
+        "loss_rate": losses / games,
+        "draw_rate": draws / games,
+    }
 
 
 def format_result(label: str, result: dict) -> str:
     """一行文字汇总，供命令行打印。"""
-    raise NotImplementedError("S22.1b 实现")
+    return (f"{label:<16} {result['games']:>4} 局（{result['mode']}）："
+            f"胜 {result['wins']:>3} / 负 {result['losses']:>3} / 和 {result['draws']:>3}"
+            f"　胜率 {result['win_rate']:.1%}")
 
 
 def main() -> int:
     """命令行入口：--games / --seed / --mode / --weights。"""
-    raise NotImplementedError("S22.1b 实现")
+    parser = argparse.ArgumentParser(description="线性模型对固定随机对手的评估")
+    parser.add_argument("--games", type=int, default=300)
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--mode", choices=MODES, default="greedy")
+    parser.add_argument("--weights", default=None, help="weights.json 路径；不给则用 v1 初值")
+    args = parser.parse_args()
+
+    model = LinearModel.load(args.weights) if args.weights else LinearModel()
+    label = "训练后" if args.weights else "训练前(初值)"
+    print(format_result(label, evaluate(model, args.games, args.seed, args.mode)))
+    return 0
 
 
 if __name__ == "__main__":
