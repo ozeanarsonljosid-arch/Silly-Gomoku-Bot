@@ -10,10 +10,14 @@
     3. 否则按 ε-greedy：以 ε 概率随机，其余挑最高分
 """
 
+import math
+
 from gomoku_v2.core.result import makes_five
 from gomoku_v2.features import BLACK, WHITE
 
 DEFAULT_EPSILON = 0.2
+DEFAULT_TEMPERATURE = 0.02
+DEFAULT_GAP = 0.05
 
 
 def guard_move(board, player, moves):
@@ -67,3 +71,43 @@ def choose(model, board, player, moves, rng, epsilon: float = DEFAULT_EPSILON,
     if rng.random() < epsilon:
         return tuple(rng.choice(moves))
     return model.best_move(board, player, moves)
+
+def choose_soft(model, board, player, moves, rng,
+                temperature: float = DEFAULT_TEMPERATURE,
+                gap: float = DEFAULT_GAP, guard: bool = True):
+    """实战用：护栏 → Q 差距截断 → 按 softmax 抽样。
+
+    参数：
+        temperature  softmax 温度；越小越接近贪心
+        gap          只保留 Q ≥ Qmax − gap 的候选（不选"明显更差"的棋）
+
+    返回：
+        (row, col)
+    """
+    if not moves:
+        raise ValueError("moves 不能为空")
+    if temperature <= 0:
+        raise ValueError(f"temperature 必须为正，收到 {temperature}")
+    if gap < 0:
+        raise ValueError(f"gap 不能为负，收到 {gap}")
+
+    if guard:
+        forced = guard_move(board, player, moves)
+        if forced is not None:
+            return forced
+
+    scored = [(model.score(board, move, player), move) for move in moves]
+    best = max(value for value, _ in scored)
+    kept = [(value, move) for value, move in scored if value >= best - gap]
+
+    top = max(value for value, _ in kept)
+    weights = [math.exp((value - top) / temperature) for value, _ in kept]
+    total = sum(weights)
+    target = rng.random() * total
+
+    cumulative = 0.0
+    for weight, (_, move) in zip(weights, kept):
+        cumulative += weight
+        if target <= cumulative:
+            return tuple(move)
+    return tuple(kept[-1][1])

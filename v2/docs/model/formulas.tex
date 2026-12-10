@@ -102,4 +102,39 @@ $m=13$ 对应跳三 $(\bullet\,\cdot\,\bullet\,\bullet\,\cdot)$，
 $m=31$ 对应成五。v1 的"按子数计分"相当于对这 32 类按 $\mathrm{popcount}$ 分组后再加权，
 因此本模型严格包含 v1 的评估能力，并额外区分形状。
 
+\vspace{0.5em}
+\textbf{8. 对局抽样}（实战策略：护栏 + 差距截断 + 软最大）
+
+记 $Q_{\max}(s)=\max_{a'}Q(s,a')$，并定义两个战术集合
+\begin{equation}
+A_{\text{win}}(s) = \bigl\{a : \text{落子 } a \text{ 后 } p \text{ 方成五}\bigr\},
+\qquad
+A_{\text{blk}}(s) = \bigl\{a : \text{落子 } a \text{ 后对方成五}\bigr\},
+\end{equation}
+以及"可接受候选集"
+\begin{equation}
+A_{\delta}(s) = \bigl\{\,a : Q(s,a) \;\ge\; Q_{\max}(s) - \delta \,\bigr\},
+\qquad \delta = 0.05 .
+\end{equation}
+
+对局时按如下顺序决策：
+\begin{equation}
+\pi(s) \;=\;
+\begin{cases}
+\text{任取 } a \in A_{\text{win}}(s), & \text{若能直接成五},\\[2pt]
+\text{任取 } a \in A_{\text{blk}}(s), & \text{若对方能成五},\\[2pt]
+a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
+{\sum_{a' \in A_{\delta}(s)} \exp\bigl(Q(s,a')/T\bigr)}, & \text{否则},
+\end{cases}
+\qquad T = 0.02 .
+\end{equation}
+
+\textbf{训练与对局用两套策略}：训练时用 $\varepsilon$-greedy 退火
+\begin{equation}
+\varepsilon(e) = \max\bigl(0.01,\; 0.2 \times 0.999^{\,e}\bigr),
+\end{equation}
+对局与评估时用上式（无 $\varepsilon$）。截断 $\delta$ 的作用是：
+"明显更差（低 $0.05$ 以上）的走法永远不进入抽样池"。
+
 \end{document}
+
