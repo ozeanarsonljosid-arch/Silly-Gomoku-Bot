@@ -87,8 +87,7 @@ class LinearSearchPlayer(Player):
             best_index = max(range(len(moves)), key=lambda i: scores[i])
             return tuple(moves[best_index])
 
-        ordered = [move for _, move in sorted(zip(scores, moves), key=lambda pair: -pair[0])]
-        ordered = ordered[: self.top_k]        # 根节点也收窄：否则 100×8×60 太慢
+        ordered = self._ordered_moves(position, moves, self.top_k)
         best_move = ordered[0]
         best_value = -float("inf")
         alpha = -float("inf")
@@ -118,11 +117,19 @@ class LinearSearchPlayer(Player):
         return result
 
     def leaf_value(self, position) -> float:
-        """叶子估值：从"该方最好一步"的 Q 看当前局面对该方多好。"""
+        """叶子估值 = 我方最好一步的 Q − 对方最好一步的 Q。
+
+        为什么减对方：我们的 32 个特征只数"自己的棋子"，
+        单看自己的进攻潜力，看不出对方已经三连/四连。
+        对同一个评估函数换边再算一次，就有了防守项。
+        """
         moves = candidates(position.board, SEARCH_RADIUS)
         if not moves:
             return 0.0
-        return max(self.score_moves(position.board, position.turn, moves))
+        mine = max(self.score_moves(position.board, position.turn, moves))
+        opponent = WHITE if position.turn == BLACK else BLACK
+        theirs = max(self.score_moves(position.board, opponent, moves))
+        return mine - theirs
 
     def negamax(self, position, depth: int, alpha: float, beta: float) -> float:
         """negamax + α-β，返回"当前该走一方"视角的分数。"""
@@ -138,9 +145,7 @@ class LinearSearchPlayer(Player):
         if not moves:
             return 0.0
 
-        scores = self.score_moves(position.board, position.turn, moves)
-        ordered = [move for _, move in sorted(zip(scores, moves), key=lambda pair: -pair[0])]
-        ordered = ordered[: self.top_k]
+        ordered = self._ordered_moves(position, moves, self.top_k)
 
         best = -float("inf")
         for move in ordered:
@@ -153,6 +158,18 @@ class LinearSearchPlayer(Player):
             if alpha >= beta:
                 break               # α-β 剪枝
         return best
+
+    def _ordered_moves(self, position, moves, limit: int):
+        """按"我方进攻分 与 对方威胁分 的较大者"排序，取前 limit 个。
+
+        只用我方进攻分排序会把"堵对方"的候选排除在外：
+        堵点的我方进攻分通常很低，但它可能是唯一正确的选择。
+        """
+        mine = self.score_moves(position.board, position.turn, moves)
+        opponent = WHITE if position.turn == BLACK else BLACK
+        theirs = self.score_moves(position.board, opponent, moves)
+        ranked = sorted(zip(moves, mine, theirs), key=lambda item: -max(item[1], item[2]))
+        return [move for move, _, _ in ranked[:limit]]
 
     def _guard_move(self, position, moves):
         """护栏：先看能不能直接成五，再看要不要堵。"""

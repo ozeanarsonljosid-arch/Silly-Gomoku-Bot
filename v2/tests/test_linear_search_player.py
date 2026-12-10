@@ -99,3 +99,20 @@ def test_missing_weights_are_rejected():
 def test_wrong_weight_length_is_rejected():
     with pytest.raises(ValueError):
         LinearSearchPlayer([1.0, 2.0])
+
+def test_depth_two_blocks_an_open_three():
+    """白棋活三（row 7: 6,7,8），黑必须堵两端之一。
+
+    这个用例专门防"叶子只看自己进攻"的退化：
+    不带防守项/不把对方威胁放进候选时，深度 2 会跑去下别处。
+    """
+    from gomoku_v2.core.position import Position
+
+    board = [list(row) for row in new_game().board]
+    for col in (6, 7, 8):
+        board[7][col] = WHITE
+    board[0][0] = BLACK
+    position = Position(board=tuple(tuple(r) for r in board), turn=BLACK, last_move=(0, 0))
+
+    player = LinearSearchPlayer(default_weights(), depth=2)
+    assert player.choose(position) in {(7, 5), (7, 9)}
