@@ -67,3 +67,36 @@ def update(model, samples, winner, alpha: float = ALPHA) -> dict:
         "mean_abs_error": total_error / len(samples),
         "weight_change": change,
     }
+
+def train(model, rng, games: int, epsilon: float | None = None,
+          alpha: float = ALPHA, record_every: int = 100) -> dict:
+    """自博弈训练 games 局，原地更新 model 的权重。
+
+    每一局：
+        1. 交替执黑/执白（避免只学会一边）
+        2. 用 play_one 下一局，得到样本
+        3. 用 update 回填（目标来自终局结果）
+        4. 记录一次误差（每 record_every 局）
+
+    参数：
+        model         LinearModel（会被修改）
+        rng           random.Random（固定种子 → 可复现）
+        games         训练局数
+        epsilon       None  → 用退火曲线 epsilon_at(局号)；
+                      传数字 → 全程固定该探索率
+        alpha         学习率
+        record_every  每多少局记录一次误差（用于画训练曲线）
+
+    返回 dict：
+        "games"          实际训练的局数
+        "updates"        累计更新了多少条样本
+        "mean_abs_error" 全程平均误差
+        "epsilon_start"  第一局的探索率
+        "epsilon_end"    最后一局的探索率
+        "wins"           策略方赢/输/和的局数 {"win": n, "loss": n, "draw": n}
+        "history"        训练曲线：[{"episode": e, "mean_abs_error": x}, ...]
+
+    异常：
+        ValueError  games <= 0 或 record_every <= 0
+    """
+    raise NotImplementedError("S21.2b 实现")
