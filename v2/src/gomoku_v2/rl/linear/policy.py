@@ -16,6 +16,12 @@ from gomoku_v2.core.result import makes_five
 from gomoku_v2.features import BLACK, WHITE
 
 DEFAULT_EPSILON = 0.2
+
+# 实战抽样两档（见 decisions D19）：
+#   开局（我们的前 OPENING_PLIES 手）更随机；中盘起收紧
+OPENING_PLIES = 2
+OPENING_TEMPERATURE = 0.10
+OPENING_GAP = 0.15
 DEFAULT_TEMPERATURE = 0.02
 DEFAULT_GAP = 0.05
 
@@ -72,9 +78,20 @@ def choose(model, board, player, moves, rng, epsilon: float = DEFAULT_EPSILON,
         return tuple(rng.choice(moves))
     return model.best_move(board, player, moves)
 
+def sample_params(ply=None):
+    """按"我们的第几手"给出抽样参数 (temperature, gap)。
+
+    ply=None      → 中盘参数（默认，严格）
+    ply < 2       → 开局参数（更随机）
+    """
+    if ply is not None and ply < OPENING_PLIES:
+        return OPENING_TEMPERATURE, OPENING_GAP
+    return DEFAULT_TEMPERATURE, DEFAULT_GAP
+
+
 def choose_soft(model, board, player, moves, rng,
-                temperature: float = DEFAULT_TEMPERATURE,
-                gap: float = DEFAULT_GAP, guard: bool = True):
+                temperature: float | None = None,
+                gap: float | None = None, ply=None, guard: bool = True):
     """实战用：护栏 → Q 差距截断 → 按 softmax 抽样。
 
     参数：
@@ -86,6 +103,13 @@ def choose_soft(model, board, player, moves, rng,
     """
     if not moves:
         raise ValueError("moves 不能为空")
+
+    default_temperature, default_gap = sample_params(ply)
+    if temperature is None:
+        temperature = default_temperature
+    if gap is None:
+        gap = default_gap
+
     if temperature <= 0:
         raise ValueError(f"temperature 必须为正，收到 {temperature}")
     if gap < 0:

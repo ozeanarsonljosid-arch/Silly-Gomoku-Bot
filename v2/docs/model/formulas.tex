@@ -126,8 +126,18 @@ A_{\delta}(s) = \bigl\{\,a : Q(s,a) \;\ge\; Q_{\max}(s) - \delta \,\bigr\},
 a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
 {\sum_{a' \in A_{\delta}(s)} \exp\bigl(Q(s,a')/T\bigr)}, & \text{否则},
 \end{cases}
-\qquad T = 0.02 .
 \end{equation}
+其中抽样参数分两档：
+\begin{center}
+\begin{tabular}{lcc}
+\hline
+局面 & 温度 $T$ & 截断 $\delta$ \\
+\hline
+开局（我方前 2 手） & $0.10$ & $0.15$ \\
+中盘起 & $0.02$ & $0.05$ \\
+\hline
+\end{tabular}
+\end{center}
 
 \textbf{训练与对局用两套策略}：训练时用 $\varepsilon$-greedy 退火
 \begin{equation}
