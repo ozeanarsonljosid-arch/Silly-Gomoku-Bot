@@ -1,0 +1,23 @@
+# reports · 部分六实验记录
+
+**这里提交进 git；大文件（棋谱、权重）在 `v2/runs/rl/linear/`，不进 git。**
+
+命名：`YYYY-MM-DD-<内容>.md`（可选同名 `.json` 存原始数字）。
+
+## 模板
+
+```markdown
+# 实验：<一句话>
+
+- 日期：
+- commit：
+- 假设：改了 X，Y 指标会上升
+- 配置：games=…, epsilon=…, alpha=…, 初值=…, 评估局数=…, seed=…
+- 结果：| 设置 | 胜率 | 负率 | 和率 |
+- 结论句：（含样本量，例如"各 500 局下，胜率从 42% 升到 56%"）
+- 复现：`uv run python -m gomoku_v2.rl.linear.scaling`
+```
+
+## 已有实验
+
+（每次实验后在这里加一行索引）
