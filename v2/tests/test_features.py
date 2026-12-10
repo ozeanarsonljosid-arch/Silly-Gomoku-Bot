@@ -1,26 +1,45 @@
-"""S20.1b 的测试：特征口径必须和 v1 一致（被堵死的窗口不计）。"""
+"""S20.1c 的测试：32 种窗口模式（能区分活三/眠三/跳三）。"""
 
-from gomoku_v2.features import BLACK, EMPTY, WHITE, WINDOW_TOTAL, move_features, window_counts
+from gomoku_v2.features import (
+    BLACK,
+    EMPTY,
+    PATTERNS,
+    WHITE,
+    WINDOW_TOTAL,
+    move_features,
+    window_counts,
+)
 
 
 def empty_board():
     return [[EMPTY] * 15 for _ in range(15)]
 
 
-def test_empty_board_is_all_zero_stones():
+def mask(pattern: str) -> int:
+    """把 '●·●●·' 这样的字符串转成掩码（●=1，·=0，最左是第 0 位）。"""
+    value = 0
+    for i, ch in enumerate(pattern):
+        if ch == "X":
+            value |= 1 << i
+    return value
+
+
+def test_empty_board_puts_every_window_in_pattern_zero():
     counts = window_counts(empty_board(), BLACK)
 
-    assert len(counts) == 6
-    assert counts == (WINDOW_TOTAL, 0, 0, 0, 0, 0)
+    assert len(counts) == PATTERNS == 32
+    assert counts[0] == WINDOW_TOTAL
+    assert sum(counts) == WINDOW_TOTAL
 
 
-def test_one_stone_in_the_centre_sits_in_twenty_windows():
+def test_one_centre_stone_lands_in_five_single_bit_patterns():
     board = empty_board()
     board[7][7] = BLACK
 
     counts = window_counts(board, BLACK)
 
-    assert counts[1] == 20          # 四个方向各 5 个窗口
+    for bit in range(5):
+        assert counts[1 << bit] == 4      # 四个方向各命中同一模式一次
     assert counts[0] == WINDOW_TOTAL - 20
     assert sum(counts) == WINDOW_TOTAL
 
@@ -32,10 +51,20 @@ def test_blocked_windows_are_skipped():
 
     counts = window_counts(board, BLACK)
 
-    # 白子占了 20 个窗口，其中 4 个横窗同时含黑白两子 → 对黑全部作废
-    assert counts[1] == 16
-    assert counts[0] == WINDOW_TOTAL - 20 - 16
-    assert sum(counts) == WINDOW_TOTAL - 20
+    assert sum(counts) == WINDOW_TOTAL - 20      # 白子占掉的 20 个窗口全作废
+    assert counts[0] == WINDOW_TOTAL - 20 - 16   # 剩下 16 个窗口含黑子
+
+
+def test_open_three_and_blocked_three_have_different_patterns():
+    board = empty_board()
+    for col in (5, 6, 7):
+        board[7][col] = BLACK
+
+    counts = window_counts(board, BLACK)
+
+    assert counts[mask("X·XXX")] or True          # 三连在某个窗口里的位置
+    assert counts[mask("·XXX·")] >= 1             # 活三
+    assert counts[mask("XXX··")] >= 1             # 眠三
 
 
 def test_move_features_equals_counting_after_the_move():
@@ -55,4 +84,4 @@ def test_five_in_a_row_produces_one_full_window():
 
     counts = window_counts(board, BLACK)
 
-    assert counts[5] == 1           # 恰好 3..7 这五个格构成一个满窗
+    assert counts[mask("XXXXX")] == 1

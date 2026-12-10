@@ -5,20 +5,27 @@
     否则学出来的权重落在另一套特征上就不成立。
     所以它不 import 任何内部模块——谁都能 import 它。
 
-定义沿用 v1 的估值口径：遍历所有"连续 5 格"的窗口（共 572 个），
-**跳过含对方棋子的窗口**（被堵死的窗口成不了五，数它只会污染特征），
-再按窗口里有几颗我方子分成 6 类计数。
+定义（32 种窗口模式）：
+    遍历所有"连续 5 格"的窗口（共 572 个），跳过含对方棋子的窗口；
+    把剩下的窗口编码成 5 位掩码：第 i 位 = 该窗第 i 格是我方子。
+    掩码取值 0..31，共 32 类，返回每类出现的次数。
+
+    这样能区分 v1 分不清的形状：
+        活三  · ● ● ● ·  → 掩码 01110（十进制 14）
+        眠三  ● ● ● · ·  → 掩码 00111（7）
+        跳三  ● · ● ● ·  → 掩码 01101（13）
+        被堵的四 ● ● · ● ● → 掩码 11011（27）
 """
 
 SIZE = 15
 WINDOW = 5
 WINDOW_TOTAL = 572          # 15×15 棋盘上长度为 5 的窗口总数
+PATTERNS = 1 << WINDOW      # 32 种掩码模式
 
 BLACK = 1
 WHITE = 2
 EMPTY = 0
 
-# 四个方向：(行步长, 列步长)
 _DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
 
 
@@ -35,24 +42,32 @@ def _windows():
 
 
 def window_counts(board, player):
-    """返回 6 个数：被对方堵死的窗口不计，其余按"含我方几颗子"分类。
+    """返回 32 个数：每种"我方棋子分布模式"出现的窗口数量。
 
     参数：
         board   15×15 的二维序列（tuple/list 均可），取值 0/1/2
         player  1 或 2，表示数谁的子
 
     返回：
-        长度 6 的 tuple；六项之和 = 不含对方棋子的窗口数 ≤ 572，
-        空盘时正好是 (572, 0, 0, 0, 0, 0)。
+        长度 32 的 tuple。下标 m 表示"第 i 格是我方子当且仅当 m 的第 i 位为 1"。
+        含对方棋子的窗口不计入任何一类，因此 32 项之和 ≤ 572，
+        空盘时等于 572（全部落在下标 0）。
     """
     opponent = WHITE if player == BLACK else BLACK
-    counts = [0] * (WINDOW + 1)
+    counts = [0] * PATTERNS
 
     for window in _windows():
-        values = [board[row][col] for row, col in window]
-        if opponent in values:
-            continue
-        counts[values.count(player)] += 1
+        mask = 0
+        alive = True
+        for i, (row, col) in enumerate(window):
+            value = board[row][col]
+            if value == opponent:
+                alive = False
+                break
+            if value == player:
+                mask |= 1 << i
+        if alive:
+            counts[mask] += 1
 
     return tuple(counts)
 
@@ -66,7 +81,7 @@ def move_features(board, move, player):
         player  1 或 2
 
     返回：
-        长度 6 的 tuple（同 window_counts），即 Q(s, a) = w · f 里的 f(s, a)。
+        长度 32 的 tuple（同 window_counts），即 Q(s, a) = w · f 里的 f(s, a)。
     """
     row, col = move
     cells = [list(line) for line in board]

@@ -2,7 +2,7 @@
 
 import random
 
-from gomoku_v2.features import BLACK, WHITE, move_features
+from gomoku_v2.features import BLACK, PATTERNS, WHITE, move_features
 from gomoku_v2.rl.linear.model import LinearModel
 from gomoku_v2.rl.linear.selfplay import play_one
 
@@ -32,7 +32,7 @@ def test_samples_record_features_before_the_stone_is_placed():
 
     assert first_player == BLACK
     assert first_features == expected
-    assert len(first_features) == 6
+    assert len(first_features) == PATTERNS
 
 
 def test_same_seed_replays_the_same_game():

@@ -12,14 +12,23 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from gomoku_v2.features import WINDOW, move_features
+from gomoku_v2.features import PATTERNS, WINDOW_TOTAL, move_features
 
 # 特征口径的名字，写进 JSON，防止将来换了定义却读到旧权重
 FEATURE_NAME = "window5-v1"
 FORMAT_VERSION = 1
 
-# 初始权重：直接用 v1 手调的那组（0/1/10/200/20000/1000000）
-DEFAULT_WEIGHTS = (0.0, 1.0, 10.0, 200.0, 20000.0, 1000000.0)
+# v1 手调权重（按"窗口里有几颗子"给分）
+V1_WEIGHTS = (0.0, 1.0, 10.0, 200.0, 20000.0, 1000000.0)
+
+# 32 种模式共用同一套 v1 语义：模式里几颗子，就用 v1 对应的权重。
+# 再统一除以 1000，使典型 Q 与目标 ±1 同量级（见 formulas.tex 公式 (8)）。
+DEFAULT_WEIGHTS = tuple(
+    V1_WEIGHTS[bin(mask).count("1")] / 1000.0 for mask in range(PATTERNS)
+)
+
+# 打分时 f 先除以窗口总数，即公式 (7) 的 g = f / 572
+NORMALIZER = float(WINDOW_TOTAL)
 
 
 class LinearModel:
@@ -28,8 +37,8 @@ class LinearModel:
     def __init__(self, weights: Sequence[float] | None = None) -> None:
         """weights 长度必须是 6；不传就用 v1 的手调值。"""
         values = tuple(float(w) for w in (DEFAULT_WEIGHTS if weights is None else weights))
-        if len(values) != WINDOW + 1:
-            raise ValueError(f"weights 长度必须是 {WINDOW + 1}，收到 {len(values)}")
+        if len(values) != PATTERNS:
+            raise ValueError(f"weights 长度必须是 {PATTERNS}，收到 {len(values)}")
         self._weights = values
 
     @property
@@ -38,9 +47,9 @@ class LinearModel:
         return self._weights
 
     def score(self, board, move, player) -> float:
-        """给一步棋打分：w · move_features(board, move, player)。"""
+        """给一步棋打分：g = f/572，再算 w · g。"""
         features = move_features(board, move, player)
-        return sum(weight * value for weight, value in zip(self._weights, features))
+        return sum(weight * value for weight, value in zip(self._weights, features)) / NORMALIZER
 
     def best_move(self, board, player, moves) -> tuple[int, int]:
         """在候选 moves 里选分数最高的那个（同分取第一个）。"""

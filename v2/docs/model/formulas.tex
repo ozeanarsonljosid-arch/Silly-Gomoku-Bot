@@ -7,72 +7,75 @@
 \begin{document}
 
 \begin{center}
-{\Large\bfseries 部分六：线性评估模型公式}
+{\Large\bfseries 部分六：线性评估模型公式（32 模式版）}
 \end{center}
 
-\vspace{0.6em}
+\vspace{0.5em}
 \hrule
-\vspace{1.0em}
+\vspace{0.9em}
 
 \textbf{记号}\quad
 $s$ 局面，$a$ 落点，$p$ 行棋方（$p\in\{1,2\}$），
-$\mathcal{W}$ 全棋盘上长度为 5 的窗口集合，$|\mathcal{W}|=572$。
+$\mathcal{W}$ 全棋盘上长度为 5 的窗口集合，$|\mathcal{W}|=572$，
+$\mathcal{M}=\{0,1,\dots,31\}$ 为 5 位掩码空间。
 
-\vspace{0.8em}
-\textbf{1. 特征}
+\vspace{0.7em}
+\textbf{1. 窗口掩码与特征}
 \begin{equation}
-f_k(s,a) \;=\; \#\Bigl\{\, w\in\mathcal{W} \;:\;
-\bigl|w\cap M_p(s,a)\bigr| = k,\;\; w\cap O_p(s,a)=\varnothing \,\Bigr\},
-\qquad k=0,1,\dots,5
+\mathrm{mask}_p(w) \;=\; \sum_{i=0}^{4} \mathbf{1}\bigl[\,w_i \text{ 是 } p \text{ 方棋子}\,\bigr]\cdot 2^{i},
+\qquad w\in\mathcal{W},
 \end{equation}
-其中 $M_p(s,a)$ 为落子后 $p$ 方棋子集合，$O_p$ 为对方棋子集合，
-$\varnothing$ 表示该窗口内不含对方子。由此
 \begin{equation}
-\sum_{k=0}^{5} f_k(s,a) \;=\; 572 - B(s,a),
+f_m(s,a) \;=\; \#\Bigl\{\, w\in\mathcal{W} \;:\;
+\mathrm{mask}_p(w)=m,\;\; w\cap O_p(s,a)=\varnothing \,\Bigr\},
+\qquad m\in\mathcal{M}.
+\end{equation}
+其中 $O_p$ 为对方棋子集合；含对方子的窗口不计入任何 $f_m$。由此
+\begin{equation}
+\sum_{m\in\mathcal{M}} f_m(s,a) \;=\; 572 - B(s,a),
 \end{equation}
 $B(s,a)$ 为含对方棋子的窗口数。
 
-\textbf{2. 估值}
+\vspace{0.4em}
+\textbf{2. 归一化特征与估值}
 \begin{equation}
-Q(s,a) \;=\; \sum_{k=0}^{5} w_k\, f_k(s,a)
-\;=\; \boldsymbol{w}^{\top}\boldsymbol{f}(s,a).
+g_m(s,a) \;=\; \frac{f_m(s,a)}{572},
+\qquad
+Q(s,a) \;=\; \sum_{m\in\mathcal{M}} w_m\, g_m(s,a)
+\;=\; \boldsymbol{w}^{\top}\boldsymbol{g}(s,a).
 \end{equation}
 
+\vspace{0.4em}
 \textbf{3. 目标标签}（终局回填）
 \begin{equation}
 z_t \;=\;
 \begin{cases}
-+1, & \text{第 } t \text{ 手属于胜方},\\[2pt]
--1, & \text{第 } t \text{ 手属于负方},\\[2pt]
++1, & \text{第 } t \text{ 手属于胜方},\\[1pt]
+-1, & \text{第 } t \text{ 手属于负方},\\[1pt]
 \phantom{-}0, & \text{和棋}.
 \end{cases}
 \end{equation}
 
+\vspace{0.4em}
 \textbf{4. 蒙特卡洛更新}
 \begin{equation}
 \delta_t = z_t - Q(s_t,a_t),
 \qquad
-w_k \;\leftarrow\; w_k + \alpha\,\delta_t\, f_k(s_t,a_t).
-\end{equation}
-写成向量形式：
-\begin{equation}
-\boldsymbol{w} \;\leftarrow\; \boldsymbol{w}
-+ \alpha\,\delta_t\,\boldsymbol{f}(s_t,a_t).
+w_m \;\leftarrow\; w_m + \alpha\,\delta_t\, g_m(s_t,a_t).
 \end{equation}
 
-\textbf{5. 尺度修正}（归一化特征）
+\vspace{0.4em}
+\textbf{5. 初值}（保留 v1 的"按子数给分"语义）
 \begin{equation}
-g_k = \frac{f_k}{572},\qquad
-Q = \sum_{k} w_k\, g_k,\qquad
-w_k \leftarrow w_k + \alpha\,\delta_t\, g_k,
+w_m^{(0)} \;=\; \frac{1}{1000}\,
+v1_{\mathrm{popcount}(m)},
+\qquad
+v1 = (0,\;1,\;10,\;200,\;20000,\;10^{6}).
 \end{equation}
-初值取 v1 手调权重的同一比例缩放：
-\begin{equation}
-\boldsymbol{w}^{(0)} = \frac{1}{1000}\,
-(0,\;1,\;10,\;200,\;20000,\;10^{6}).
-\end{equation}
+其中 $\mathrm{popcount}(m)$ 为掩码中 1 的个数（即窗口内我方子数）。
 此时典型估值 $Q\sim\mathcal{O}(10^{-1})$，与 $z_t\in\{-1,0,+1\}$ 同量级。
 
+\vspace{0.4em}
 \textbf{6. 训练循环}
 \begin{equation*}
 \text{for } e=1,\dots,E:\quad
@@ -84,10 +87,19 @@ w_k \leftarrow w_k + \alpha\,\delta_t\, g_k,
 \end{equation*}
 每 $R$ 局保存一次 $\boldsymbol{w}$ 至 \texttt{weights.json}。
 
+\vspace{0.4em}
 \textbf{7. 评估}
 \begin{equation}
 \text{胜率} = \frac{\#\{\text{胜局}\}}{N},
 \qquad \text{黑白各半},\qquad \varepsilon = 0.
 \end{equation}
+
+\vspace{0.6em}
+\textbf{注}\quad
+$m=14$ 对应活三 $(\cdot\,\bullet\,\bullet\,\bullet\,\cdot)$，
+$m=7$ 对应眠三 $(\bullet\,\bullet\,\bullet\,\cdot\,\cdot)$，
+$m=13$ 对应跳三 $(\bullet\,\cdot\,\bullet\,\bullet\,\cdot)$，
+$m=31$ 对应成五。v1 的"按子数计分"相当于对这 32 类按 $\mathrm{popcount}$ 分组后再加权，
+因此本模型严格包含 v1 的评估能力，并额外区分形状。
 
 \end{document}

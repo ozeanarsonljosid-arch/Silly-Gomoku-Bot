@@ -8,10 +8,12 @@ from pathlib import Path
 import pytest
 
 from gomoku_v2.features import BLACK, EMPTY, WHITE, move_features
+from gomoku_v2.features import PATTERNS
 from gomoku_v2.rl.linear.model import (
     DEFAULT_WEIGHTS,
     FEATURE_NAME,
     FORMAT_VERSION,
+    NORMALIZER,
     LinearModel,
 )
 
@@ -45,14 +47,15 @@ def test_wrong_length_is_rejected():
         LinearModel([1.0, 2.0])
 
 
-def test_score_is_the_dot_product_of_weights_and_features():
+def test_score_is_the_normalised_dot_product_of_weights_and_features():
     board = empty_board()
     board[7][7] = BLACK
-    model = LinearModel([1, 2, 3, 4, 5, 6])
+    weights = [float(i) for i in range(PATTERNS)]
+    model = LinearModel(weights)
 
-    expected = sum(w * f for w, f in zip(model.weights, move_features(board, (7, 8), BLACK)))
+    raw = sum(w * f for w, f in zip(model.weights, move_features(board, (7, 8), BLACK)))
 
-    assert model.score(board, (7, 8), BLACK) == expected
+    assert model.score(board, (7, 8), BLACK) == raw / NORMALIZER
 
 
 def test_score_grows_when_the_move_extends_a_three():
@@ -84,7 +87,7 @@ def test_best_move_rejects_empty_candidates():
 
 
 def test_save_and_load_round_trip(work_dir):
-    model = LinearModel([1, 2, 3, 4, 5, 6])
+    model = LinearModel([float(i) for i in range(PATTERNS)])
     path = work_dir / "weights.json"
 
     model.save(path, meta={"games": 10})
