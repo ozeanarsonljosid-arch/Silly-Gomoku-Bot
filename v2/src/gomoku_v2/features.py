@@ -5,8 +5,9 @@
     否则学出来的权重落在另一套特征上就不成立。
     所以它不 import 任何内部模块——谁都能 import 它。
 
-定义直接沿用 v1 的估值口径：把棋盘上所有"连续 5 格"的窗口（共 572 个），
-按"窗口里有几颗指定一方的子"分成 6 类，返回 6 个计数。
+定义沿用 v1 的估值口径：遍历所有"连续 5 格"的窗口（共 572 个），
+**跳过含对方棋子的窗口**（被堵死的窗口成不了五，数它只会污染特征），
+再按窗口里有几颗我方子分成 6 类计数。
 """
 
 SIZE = 15
@@ -17,19 +18,43 @@ BLACK = 1
 WHITE = 2
 EMPTY = 0
 
+# 四个方向：(行步长, 列步长)
+_DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
+
+
+def _windows():
+    """产出全部 572 个窗口（每个是 5 个 (row, col) 坐标）。"""
+    for drow, dcol in _DIRECTIONS:
+        for row in range(SIZE):
+            for col in range(SIZE):
+                end_row = row + drow * (WINDOW - 1)
+                end_col = col + dcol * (WINDOW - 1)
+                if not (0 <= end_row < SIZE and 0 <= end_col < SIZE):
+                    continue
+                yield [(row + drow * i, col + dcol * i) for i in range(WINDOW)]
+
 
 def window_counts(board, player):
-    """返回 6 个数：包含 0/1/2/3/4/5 颗 player 方棋子的窗口数量。
+    """返回 6 个数：被对方堵死的窗口不计，其余按"含我方几颗子"分类。
 
     参数：
         board   15×15 的二维序列（tuple/list 均可），取值 0/1/2
         player  1 或 2，表示数谁的子
 
     返回：
-        长度 6 的 tuple；六项之和恒等于 WINDOW_TOTAL（572）。
-        例：空盘 → (572, 0, 0, 0, 0, 0)
+        长度 6 的 tuple；六项之和 = 不含对方棋子的窗口数 ≤ 572，
+        空盘时正好是 (572, 0, 0, 0, 0, 0)。
     """
-    raise NotImplementedError("S20.1b 实现")
+    opponent = WHITE if player == BLACK else BLACK
+    counts = [0] * (WINDOW + 1)
+
+    for window in _windows():
+        values = [board[row][col] for row, col in window]
+        if opponent in values:
+            continue
+        counts[values.count(player)] += 1
+
+    return tuple(counts)
 
 
 def move_features(board, move, player):
@@ -41,7 +66,9 @@ def move_features(board, move, player):
         player  1 或 2
 
     返回：
-        长度 6 的 tuple（同 window_counts）。
-        这是 Q(s, a) = w · f 里的 f(s, a)。
+        长度 6 的 tuple（同 window_counts），即 Q(s, a) = w · f 里的 f(s, a)。
     """
-    raise NotImplementedError("S20.1b 实现")
+    row, col = move
+    cells = [list(line) for line in board]
+    cells[row][col] = player
+    return window_counts(cells, player)
