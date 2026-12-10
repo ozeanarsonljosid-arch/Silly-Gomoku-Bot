@@ -3,7 +3,7 @@
 import time
 import threading
 
-from gomoku_v2.arena.routing import get_game, post_move
+from gomoku_v2.arena.routing import get_game, make_bot, post_move
 from gomoku_v2.core.position import BLACK, SIZE, WHITE
 
 
@@ -109,3 +109,11 @@ def test_snapshot_waits_while_a_move_is_in_progress():
     assert waited >= 0.2             # 确实等了
     assert sessions["s"].moves       # 且落子已生效，不是半截状态
 
+def test_make_bot_linear_uses_the_v2_weights():
+    from gomoku_v2.bots.linear_search_player import LinearSearchPlayer
+
+    bot = make_bot("linear")
+
+    assert isinstance(bot, LinearSearchPlayer)
+    assert bot.name == "linear-v2"
+    assert len(bot.weights) == 64

@@ -34,6 +34,9 @@ from gomoku_v2.features import (BLACK, FEATURE_SIZE, WHITE, move_features_fast,
                                 window_features)
 
 WIN_SCORE = 1_000_000.0
+
+# 产品侧默认权重（v2 双视角，= v1 的对称评估）
+DEFAULT_WEIGHTS_PATH = Path(__file__).resolve().parent / "weights" / "linear-v2-default.json"
 NORMALIZER = 572.0
 SEARCH_RADIUS = 2
 MAX_EXTENSION = 2          # 威胁延伸最多再加几层

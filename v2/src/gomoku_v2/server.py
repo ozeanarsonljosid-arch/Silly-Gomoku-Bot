@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(url.query)
             color = int(query.get("color", ["1"])[0])
             limit = float(query.get("limit", ["30"])[0])
-            bot = query.get("bot", ["v1"])[0]      # 网页默认 v1；测试/调试可传 random
+            bot = query.get("bot", ["linear"])[0]  # 网页默认 linear；可传 v1 / random
             return self._send(*get_game(SESSIONS, parts[1], color, limit, bot))
 
         name = "index.html" if url.path in ("/", "") else url.path.lstrip("/")
