@@ -12,20 +12,22 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from gomoku_v2.features import PATTERNS, WINDOW_TOTAL, move_features
+from gomoku_v2.features import FEATURE_NAME, FEATURE_SIZE, PATTERNS, WINDOW_TOTAL, move_features
 
 # 特征口径的名字，写进 JSON，防止将来换了定义却读到旧权重
-FEATURE_NAME = "window5-v1"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2          # v2：64 维双视角特征
 
 # v1 手调权重（按"窗口里有几颗子"给分）
 V1_WEIGHTS = (0.0, 1.0, 10.0, 200.0, 20000.0, 1000000.0)
 
-# 32 种模式共用同一套 v1 语义：模式里几颗子，就用 v1 对应的权重。
-# 再统一除以 1000，使典型 Q 与目标 ±1 同量级（见 formulas.tex 公式 (8)）。
-DEFAULT_WEIGHTS = tuple(
+# 我方 32 类：沿用 v1 的"按子数给分"（除以 1000 缩放）
+_OWN_WEIGHTS = tuple(
     V1_WEIGHTS[bin(mask).count("1")] / 1000.0 for mask in range(PATTERNS)
 )
+
+# 对方 32 类：同一套值的相反数
+# → 初值 = v1 的对称评估 score_for(me) − score_for(opp)
+DEFAULT_WEIGHTS = _OWN_WEIGHTS + tuple(-w for w in _OWN_WEIGHTS)
 
 # 打分时 f 先除以窗口总数，即公式 (7) 的 g = f / 572
 NORMALIZER = float(WINDOW_TOTAL)
@@ -46,8 +48,8 @@ class LinearModel:
     def set_weights(self, weights: Sequence[float]) -> None:
         """替换全部 32 个权重（训练时用）。"""
         values = tuple(float(w) for w in weights)
-        if len(values) != PATTERNS:
-            raise ValueError(f"weights 长度必须是 {PATTERNS}，收到 {len(values)}")
+        if len(values) != FEATURE_SIZE:
+            raise ValueError(f"weights 长度必须是 {FEATURE_SIZE}，收到 {len(values)}")
         self._weights = values
 
     def score(self, board, move, player) -> float:

@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from gomoku_v2.features import BLACK, PATTERNS
+from gomoku_v2.features import FEATURE_SIZE, BLACK, PATTERNS
 from gomoku_v2.rl.linear.model import LinearModel
 from gomoku_v2.rl.linear.selfplay import play_one
 from gomoku_v2.rl.linear.train import train
@@ -42,7 +42,7 @@ def test_unknown_opponent_is_rejected():
 
 def test_frozen_snapshot_can_be_forced_to_differ():
     """快照每 2 局更新一次，权重应该被复制过，而模型本身仍在变。"""
-    model = LinearModel([0.0] * PATTERNS)
+    model = LinearModel([0.0] * FEATURE_SIZE)
     result = train(model, random.Random(4), games=4,
                    record_every=2, opponent="frozen", snapshot_every=2, alpha=0.5)
 

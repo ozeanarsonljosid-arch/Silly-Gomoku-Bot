@@ -9,7 +9,7 @@ from gomoku_v2.bots.linear_search_player import LinearSearchPlayer
 from gomoku_v2.core.candidates import candidates
 from gomoku_v2.core.position import BLACK, WHITE
 from gomoku_v2.core.rules import new_game, play
-from gomoku_v2.features import PATTERNS
+from gomoku_v2.features import FEATURE_SIZE
 
 
 def default_weights():
@@ -80,7 +80,7 @@ def test_loads_weights_from_json(tmp_path=None):
         path = root / "weights.json"
         path.write_text(json.dumps({"weights": default_weights()}), encoding="utf-8")
         player = LinearSearchPlayer(str(path), depth=1)
-        assert len(player.weights) == PATTERNS
+        assert len(player.weights) == FEATURE_SIZE
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

@@ -19,7 +19,7 @@ import random
 from gomoku_v2.core.candidates import candidates
 from gomoku_v2.core.result import is_over
 from gomoku_v2.core.rules import new_game, play
-from gomoku_v2.features import PATTERNS, move_features
+from gomoku_v2.features import FEATURE_SIZE, PATTERNS, move_features
 
 # 由 ruff/手工确认过的实测值（保留 6 位小数）
 DEFAULT_SCALE = (
@@ -33,11 +33,14 @@ DEFAULT_SCALE = (
 
 SCALE_FLOOR = 0.005
 
+# v2 是 64 维：对方视角的分布与我方同构，先直接复制（后续可实测）
+DEFAULT_SCALE = DEFAULT_SCALE + DEFAULT_SCALE
+
 
 def estimate_feature_scale(games: int = 60, seed: int = 0) -> tuple:
     """跑一批随机对局，统计每个特征 / 572 后的平均绝对值。"""
     rng = random.Random(seed)
-    totals = [0.0] * PATTERNS
+    totals = [0.0] * FEATURE_SIZE
     count = 0
     position = new_game()
     done = 0

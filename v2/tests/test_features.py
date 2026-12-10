@@ -3,12 +3,14 @@
 from gomoku_v2.features import (
     BLACK,
     EMPTY,
+    FEATURE_SIZE,
     PATTERNS,
     WHITE,
     WINDOW_TOTAL,
     move_features,
     move_features_fast,
     window_counts,
+    window_features,
 )
 
 
@@ -75,7 +77,7 @@ def test_move_features_equals_counting_after_the_move():
 
     after = empty_board()
     after[7][7] = BLACK
-    assert feats == window_counts(after, BLACK)
+    assert feats == window_features(after, BLACK)
 
 
 def test_five_in_a_row_produces_one_full_window():
@@ -94,6 +96,6 @@ def test_fast_features_match_the_full_scan():
     board[8][8] = BLACK
     board[6][6] = WHITE
 
-    base = window_counts(board, BLACK)
+    base = window_features(board, BLACK)
     for move in [(5, 5), (7, 6), (9, 9), (0, 0)]:
         assert move_features_fast(board, move, BLACK, base) == move_features(board, move, BLACK)

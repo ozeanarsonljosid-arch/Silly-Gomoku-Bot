@@ -30,7 +30,8 @@ from gomoku_v2.bots.player import Player
 from gomoku_v2.core.candidates import candidates
 from gomoku_v2.core.result import board_full, is_over, makes_five, winner
 from gomoku_v2.core.rules import play
-from gomoku_v2.features import BLACK, PATTERNS, WHITE, move_features_fast, window_counts
+from gomoku_v2.features import (BLACK, FEATURE_SIZE, WHITE, move_features_fast,
+                                window_features)
 
 WIN_SCORE = 1_000_000.0
 NORMALIZER = 572.0
@@ -68,8 +69,8 @@ class LinearSearchPlayer(Player):
             raise ValueError(f"top_k 必须 ≥ 1，收到 {top_k}")
 
         values = self._load_weights(weights)
-        if len(values) != PATTERNS:
-            raise ValueError(f"权重长度必须是 {PATTERNS}，收到 {len(values)}")
+        if len(values) != FEATURE_SIZE:
+            raise ValueError(f"权重长度必须是 {FEATURE_SIZE}，收到 {len(values)}")
 
         self.weights = tuple(float(w) for w in values)
         self.depth = depth
@@ -194,8 +195,8 @@ class LinearSearchPlayer(Player):
     # ------------------------------------------------------------------
 
     def score_moves(self, board, player, moves) -> list[float]:
-        """一次算完一批候选的 Q 值（与 rl 的 LinearModel.scores 同公式）。"""
-        base = window_counts(board, player)
+        """一次算完一批候选的 Q 值（64 维双视角，与 rl 的 LinearModel.scores 同公式）。"""
+        base = window_features(board, player)
         result = []
         for move in moves:
             features = move_features_fast(board, move, player, base)
@@ -203,34 +204,20 @@ class LinearSearchPlayer(Player):
         return result
 
     def static_value(self, position) -> float:
-        """静态局面分：我方窗口分 − 对方窗口分（不枚举候选）。
-
-        比 leaf_value 快一个数量级：只做两次整盘扫描，
-        而 leaf_value 要对 60 个候选各算一次特征。
-        搜索里用它，才可能 1 秒跑到 5 层。
-        """
-        board = position.board
-        mine = window_counts(board, position.turn)
-        opponent = WHITE if position.turn == BLACK else BLACK
-        theirs = window_counts(board, opponent)
-        my_score = sum(w * f for w, f in zip(self.weights, mine))
-        their_score = sum(w * f for w, f in zip(self.weights, theirs))
-        return (my_score - their_score) / NORMALIZER
+        """静态局面分：一次 64 维特征 + 点积（不枚举候选）。"""
+        features = window_features(position.board, position.turn)
+        return sum(w * f for w, f in zip(self.weights, features)) / NORMALIZER
 
     def leaf_value(self, position) -> float:
-        """叶子估值 = 我方最好一步的 Q − 对方最好一步的 Q。
+        """叶子估值 = 我方最好一步的 Q。
 
-        为什么减对方：我们的 32 个特征只数"自己的棋子"，
-        单看自己的进攻潜力，看不出对方已经三连/四连。
-        对同一个评估函数换边再算一次，就有了防守项。
+        v2 的 Q 已经包含对方视角（64 维特征），
+        所以不用再手工减"对方最好一步"。
         """
         moves = candidates(position.board, self.search_radius)
         if not moves:
             return 0.0
-        mine = max(self.score_moves(position.board, position.turn, moves))
-        opponent = WHITE if position.turn == BLACK else BLACK
-        theirs = max(self.score_moves(position.board, opponent, moves))
-        return mine - theirs
+        return max(self.score_moves(position.board, position.turn, moves))
 
     def negamax(self, position, depth: int, alpha: float, beta: float) -> float:
         """固定深度版 negamax（不启用时间预算；保持旧行为）。"""

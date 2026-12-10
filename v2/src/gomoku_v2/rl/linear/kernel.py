@@ -34,7 +34,7 @@ import ctypes          # Python 标准库：调 C 动态库
 import os              # 读环境变量（测试重定向 dll 路径用）
 from pathlib import Path
 
-from gomoku_v2.features import PATTERNS, SIZE, move_features_fast, window_counts
+from gomoku_v2.features import FEATURE_SIZE, PATTERNS, SIZE, move_features_fast, window_features
 
 # 编译产物文件名（由 native/build.ps1 生成）
 _DLL_NAME = "gomoku_kernel.dll"
@@ -136,7 +136,7 @@ def score_python(board, player: int, moves, weights) -> list[float]:
     公式：Q(s,a) = (Σ_k w_k · f_k) / 572
          f 由 features.move_features_fast 算（只重算受影响的窗口）
     """
-    base = window_counts(board, player)
+    base = window_features(board, player)
     result = []
     for move in moves:
         features = move_features_fast(board, move, player, base)
@@ -164,6 +164,10 @@ def score_candidates(board, player: int, moves, weights) -> list[float]:
     """
     if not moves:
         return []
+
+    # 原生内核目前只实现单视角 32 维（v1），v2 特征一律走 Python
+    if FEATURE_SIZE != PATTERNS:
+        return score_python(board, player, moves, weights)
 
     lib = _load()
     if lib is None:

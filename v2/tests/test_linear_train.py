@@ -2,18 +2,18 @@
 
 import pytest
 
-from gomoku_v2.features import PATTERNS
+from gomoku_v2.features import FEATURE_SIZE
 from gomoku_v2.rl.linear.model import NORMALIZER, LinearModel
 from gomoku_v2.rl.linear.scales import DEFAULT_SCALE
 from gomoku_v2.rl.linear.train import sample_target, update
 
 
 def zero_weights():
-    return [0.0] * PATTERNS
+    return [0.0] * FEATURE_SIZE
 
 
 def features_with(value: float, index: int = 0):
-    vector = [0.0] * PATTERNS
+    vector = [0.0] * FEATURE_SIZE
     vector[index] = value
     return tuple(vector)
 
@@ -48,10 +48,10 @@ def test_one_step_matches_hand_calculation():
 
 def test_zero_error_leaves_the_weights_alone():
     model = LinearModel(zero_weights())
-    model.set_weights([0.0] * PATTERNS)
+    model.set_weights([0.0] * FEATURE_SIZE)
     # 让 Q 刚好等于目标：w0 = 1/(114/572)
     g = 114.0 / NORMALIZER
-    weights = [0.0] * PATTERNS
+    weights = [0.0] * FEATURE_SIZE
     weights[0] = 1.0 / g
     model.set_weights(weights)
 
@@ -89,8 +89,8 @@ def test_weight_change_is_reported():
     assert stats["weight_change"] > 0
 
 def test_freezing_a_named_index_keeps_it_untouched():
-    model = LinearModel([0.0] * PATTERNS)
-    features = [0.0] * PATTERNS
+    model = LinearModel([0.0] * FEATURE_SIZE)
+    features = [0.0] * FEATURE_SIZE
     features[0] = 100.0
     features[7] = 50.0
 
@@ -103,14 +103,14 @@ def test_freezing_a_named_index_keeps_it_untouched():
 
 def test_scale_changes_the_relative_step_sizes():
     """同一个局面：归一化后，稀疏特征（7）相对高频特征（0）的步子变小。"""
-    features = [0.0] * PATTERNS
+    features = [0.0] * FEATURE_SIZE
     features[0] = 100.0
     features[7] = 10.0
 
-    plain = LinearModel([0.0] * PATTERNS)
+    plain = LinearModel([0.0] * FEATURE_SIZE)
     update(plain, [(tuple(features), 1)], winner=1, alpha=0.1, scale=None)
 
-    scaled = LinearModel([0.0] * PATTERNS)
+    scaled = LinearModel([0.0] * FEATURE_SIZE)
     update(scaled, [(tuple(features), 1)], winner=1, alpha=0.1, scale=DEFAULT_SCALE)
 
     plain_ratio = plain.weights[7] / plain.weights[0]
@@ -120,8 +120,8 @@ def test_scale_changes_the_relative_step_sizes():
 
 
 def test_frozen_empty_learns_everything_again():
-    model = LinearModel([0.0] * PATTERNS)
-    features = [0.0] * PATTERNS
+    model = LinearModel([0.0] * FEATURE_SIZE)
+    features = [0.0] * FEATURE_SIZE
     features[0] = 100.0
 
     update(model, [(tuple(features), 1)], winner=1, alpha=0.1, frozen=(), scale=None)
