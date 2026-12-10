@@ -7,7 +7,7 @@
 \begin{document}
 
 \begin{center}
-{\Large\bfseries 部分六：线性评估模型公式（32 模式版）}
+{\Large\bfseries 部分六：线性评估模型公式（v2 · 双视角 64 维）}
 \end{center}
 
 \vspace{0.5em}
@@ -15,38 +15,45 @@
 \vspace{0.9em}
 
 \textbf{记号}\quad
-$s$ 局面，$a$ 落点，$p$ 行棋方（$p\in\{1,2\}$），
-$\mathcal{W}$ 全棋盘上长度为 5 的窗口集合，$|\mathcal{W}|=572$，
+$s$ 局面，$a$ 落点，$p$ 行棋方（$p\in\{1,2\}$），$\bar p$ 为对方；
+$\mathcal{W}$ 全棋盘上长度为 5 的窗口集合，$|\mathcal{W}|=572$；
 $\mathcal{M}=\{0,1,\dots,31\}$ 为 5 位掩码空间。
 
 \vspace{0.7em}
-\textbf{1. 窗口掩码与特征}
+\textbf{1. 单侧窗口掩码}
 \begin{equation}
-\mathrm{mask}_p(w) \;=\; \sum_{i=0}^{4} \mathbf{1}\bigl[\,w_i \text{ 是 } p \text{ 方棋子}\,\bigr]\cdot 2^{i},
-\qquad w\in\mathcal{W},
+\mathrm{mask}_q(w) \;=\; \sum_{i=0}^{4} \mathbf{1}\bigl[\,w_i \text{ 是 } q \text{ 方棋子}\,\bigr]\cdot 2^{i},
+\qquad w\in\mathcal{W},\; q\in\{p,\bar p\}.
 \end{equation}
-\begin{equation}
-f_m(s,a) \;=\; \#\Bigl\{\, w\in\mathcal{W} \;:\;
-\mathrm{mask}_p(w)=m,\;\; w\cap O_p(s,a)=\varnothing \,\Bigr\},
-\qquad m\in\mathcal{M}.
-\end{equation}
-其中 $O_p$ 为对方棋子集合；含对方子的窗口不计入任何 $f_m$。由此
-\begin{equation}
-\sum_{m\in\mathcal{M}} f_m(s,a) \;=\; 572 - B(s,a),
-\end{equation}
-$B(s,a)$ 为含对方棋子的窗口数。
 
-\vspace{0.4em}
-\textbf{2. 归一化特征与估值}
+\textbf{2. 双视角特征}（$\,2\times 32=64$ 维）
+\begin{align}
+f^{\,p}_m(s,a) &\;=\; \#\Bigl\{\, w\in\mathcal{W} \;:\;
+\mathrm{mask}_p(w)=m,\;\; w\cap O_p(s,a)=\varnothing \,\Bigr\}, \\
+f^{\,\bar p}_m(s,a) &\;=\; \#\Bigl\{\, w\in\mathcal{W} \;:\;
+\mathrm{mask}_{\bar p}(w)=m,\;\; w\cap O_{\bar p}(s,a)=\varnothing \,\Bigr\},
+\qquad m\in\mathcal{M},
+\end{align}
+其中 $O_q$ 为 $q$ 方的对方棋子集合：\textbf{含对方棋子的窗口对该方作废}。
+两半各自满足
 \begin{equation}
-g_m(s,a) \;=\; \frac{f_m(s,a)}{572},
+\sum_{m\in\mathcal{M}} f^{\,p}_m = 572 - B_p(s,a),
 \qquad
-Q(s,a) \;=\; \sum_{m\in\mathcal{M}} w_m\, g_m(s,a)
-\;=\; \boldsymbol{w}^{\top}\boldsymbol{g}(s,a).
+\sum_{m\in\mathcal{M}} f^{\,\bar p}_m = 572 - B_{\bar p}(s,a),
+\end{equation}
+$B_q$ 为该方视角下被对方堵死的窗口数。
+
+\textbf{3. 归一化与估值}
+\begin{equation}
+g^{\,q}_m(s,a) \;=\; \frac{f^{\,q}_m(s,a)}{572},
+\qquad
+Q(s,a) \;=\; \sum_{m\in\mathcal{M}} \Bigl(
+w^{\,p}_m \, g^{\,p}_m(s,a) \;+\; w^{\,\bar p}_m \, g^{\,\bar p}_m(s,a)
+\Bigr).
 \end{equation}
 
 \vspace{0.4em}
-\textbf{3. 目标标签}（终局回填）
+\textbf{4. 目标标签}（终局回填）
 \begin{equation}
 z_t \;=\;
 \begin{cases}
@@ -56,27 +63,33 @@ z_t \;=\;
 \end{cases}
 \end{equation}
 
-\vspace{0.4em}
-\textbf{4. 蒙特卡洛更新}
+\textbf{5. 蒙特卡洛更新}
 \begin{equation}
 \delta_t = z_t - Q(s_t,a_t),
 \qquad
-w_m \;\leftarrow\; w_m + \alpha\,\delta_t\, g_m(s_t,a_t).
+w^{\,q}_m \;\leftarrow\; w^{\,q}_m + \alpha\,\delta_t\, g^{\,q}_m(s_t,a_t),
+\qquad q\in\{p,\bar p\}.
 \end{equation}
 
 \vspace{0.4em}
-\textbf{5. 初值}（保留 v1 的"按子数给分"语义）
+\textbf{6. 初值}（保持 v1 的"按子数给分"语义，且为对称形式）
 \begin{equation}
-w_m^{(0)} \;=\; \frac{1}{1000}\,
-v1_{\mathrm{popcount}(m)},
+w^{\,p,(0)}_m \;=\; \frac{1}{1000}\, v1_{\mathrm{popcount}(m)},
+\qquad
+w^{\,\bar p,(0)}_m \;=\; -\,\frac{1}{1000}\, v1_{\mathrm{popcount}(m)},
 \qquad
 v1 = (0,\;1,\;10,\;200,\;20000,\;10^{6}).
 \end{equation}
-其中 $\mathrm{popcount}(m)$ 为掩码中 1 的个数（即窗口内我方子数）。
-此时典型估值 $Q\sim\mathcal{O}(10^{-1})$，与 $z_t\in\{-1,0,+1\}$ 同量级。
+于是训练起点等价于 v1 的对称评估
+\begin{equation}
+Q^{(0)}(s,a) \;=\; \frac{1}{572}\Bigl(
+\mathrm{score}_p(s,a) - \mathrm{score}_{\bar p}(s,a)
+\Bigr),
+\end{equation}
+其中 $\mathrm{score}_q$ 为 v1 的威胁计分。此时 $Q\sim\mathcal{O}(10^{-1})$，与 $z_t\in\{-1,0,+1\}$ 同量级。
 
 \vspace{0.4em}
-\textbf{6. 训练循环}
+\textbf{7. 训练循环}
 \begin{equation*}
 \text{for } e=1,\dots,E:\quad
 \underbrace{\text{自博弈一局}}_{\text{采样 }(s_t,a_t)}
@@ -85,24 +98,9 @@ v1 = (0,\;1,\;10,\;200,\;20000,\;10^{6}).
 \;\longrightarrow\;
 \underbrace{\boldsymbol{w}\leftarrow\boldsymbol{w}+\alpha\delta_t\boldsymbol{g}_t}_{\text{逐条更新}}
 \end{equation*}
-每 $R$ 局保存一次 $\boldsymbol{w}$ 至 \texttt{weights.json}。
+每 $R$ 局保存一次 $\boldsymbol{w}$ 至 \texttt{weights.json}（格式版本 2）。
 
 \vspace{0.4em}
-\textbf{7. 评估}
-\begin{equation}
-\text{胜率} = \frac{\#\{\text{胜局}\}}{N},
-\qquad \text{黑白各半},\qquad \varepsilon = 0.
-\end{equation}
-
-\vspace{0.6em}
-\textbf{注}\quad
-$m=14$ 对应活三 $(\cdot\,\bullet\,\bullet\,\bullet\,\cdot)$，
-$m=7$ 对应眠三 $(\bullet\,\bullet\,\bullet\,\cdot\,\cdot)$，
-$m=13$ 对应跳三 $(\bullet\,\cdot\,\bullet\,\bullet\,\cdot)$，
-$m=31$ 对应成五。v1 的"按子数计分"相当于对这 32 类按 $\mathrm{popcount}$ 分组后再加权，
-因此本模型严格包含 v1 的评估能力，并额外区分形状。
-
-\vspace{0.5em}
 \textbf{8. 对局抽样}（实战策略：护栏 + 差距截断 + 软最大）
 
 记 $Q_{\max}(s)=\max_{a'}Q(s,a')$，并定义两个战术集合
@@ -116,7 +114,8 @@ A_{\text{blk}}(s) = \bigl\{a : \text{落子 } a \text{ 后对方成五}\bigr\},
 A_{\delta}(s) = \bigl\{\,a : Q(s,a) \;\ge\; Q_{\max}(s) - \delta \,\bigr\},
 \qquad \delta = 0.05 .
 \end{equation}
-
+候选集本身取
+$A_{\text{cand}}(s)=\{\,a:\ a \text{ 距任一棋子不超过 3 格}\,\}$（空盘取中心 $3\times3$）。
 对局时按如下顺序决策：
 \begin{equation}
 \pi(s) \;=\;
@@ -127,8 +126,6 @@ a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
 {\sum_{a' \in A_{\delta}(s)} \exp\bigl(Q(s,a')/T\bigr)}, & \text{否则},
 \end{cases}
 \end{equation}
-候选集取 $A_{\text{cand}}(s)=\{\,a:\ a \text{ 距任一棋子不超过 3 格}\,\}$，空盘时取中心 $3\times3$；每步只在该集合内打分与抽样。
-
 其中抽样参数分两档：
 \begin{center}
 \begin{tabular}{lcc}
@@ -141,12 +138,26 @@ a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
 \end{tabular}
 \end{center}
 
-\textbf{训练与对局用两套策略}：训练时用 $\varepsilon$-greedy 退火
+\vspace{0.4em}
+\textbf{9. 训练与对局用两套策略}\quad 训练时用 $\varepsilon$-greedy 退火
 \begin{equation}
 \varepsilon(e) = \max\bigl(0.01,\; 0.2 \times 0.999^{\,e}\bigr),
 \end{equation}
-对局与评估时用上式（无 $\varepsilon$）。截断 $\delta$ 的作用是：
-"明显更差（低 $0.05$ 以上）的走法永远不进入抽样池"。
+对局与评估时用第 8 节的抽样策略（无 $\varepsilon$）。
+
+\vspace{0.4em}
+\textbf{10. 搜索（对局棋力）}\quad 叶子评估即 $Q$，使用 negamax + $\alpha$-$\beta$，
+配合 Zobrist 置换表、迭代加深（上限 5 层）与威胁延伸；
+候选按"我方进攻分 与 对方威胁分 的较大者"排序。
+
+\vspace{0.6em}
+\textbf{注}\quad
+掩码 $m=14$ 对应活三 $(\cdot\,\bullet\,\bullet\,\bullet\,\cdot)$，
+$m=7$ 对应眠三 $(\bullet\,\bullet\,\bullet\,\cdot\,\cdot)$，
+$m=13$ 对应跳三 $(\bullet\,\cdot\,\bullet\,\bullet\,\cdot)$，
+$m=31$ 对应成五。
+v2 把同一套窗口按行棋方与对方各数一遍：v1 的"按子数计分"相当于把
+$32$ 类按 $\mathrm{popcount}$ 分组后加权；双视角版本因此严格包含 v1 的评估，
+并能区分活三/眠三，也能"看见"对方的威胁。
 
 \end{document}
-
