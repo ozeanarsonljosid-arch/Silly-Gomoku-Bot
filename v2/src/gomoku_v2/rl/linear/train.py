@@ -18,7 +18,7 @@ ALPHA = 0.01
 
 # ε 退火（见 decisions D19）：前期多探索，后期收敛
 EPSILON_START = 0.2
-EPSILON_MIN = 0.05
+EPSILON_MIN = 0.01
 EPSILON_DECAY = 0.999
 
 
