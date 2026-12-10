@@ -16,10 +16,28 @@ from gomoku_v2.bots.random_player import RandomPlayer
 from gomoku_v2.bots.search_player import SearchPlayer
 
 # ════════════════════════════════════════════════════════════════════
-#  ★ 只改这一行就能换网页对手：
+#  ★ 只改这一行就能换网页对手。字符串与模型的对应关系：
+#
+#    "linear"  →  v2 线性评估 + 搜索
+#                  · 64 维双视角特征（自己 32 + 对方 32）
+#                  · 权重 = bots/weights/linear-v2-default.json
+#                    （v1 手调权重的对称形式，未训练）
+#                  · negamax + α-β + Zobrist/置换表 + 迭代加深（≤5 层）
+#                  · 每步约 2 秒
+#
+#    "v1"      →  v1 引擎（冻结的旧版，v1/search.py）
+#                  · negamax + α-β + 残局精确解
+#                  · 5 秒预算 / 5 层上限（与 v1 网页端一致）
+#
+#    "random"  →  随机玩家
+#                  · 在半径 3 的候选点里等概率挑一个
+#                  · 最弱，只用于调试/对照
+#
 DEFAULT_BOT = "linear"
 # ════════════════════════════════════════════════════════════════════
 
+# 合法名字；顺序只影响将来下拉框的排列
+# random = 随机玩家 | v1 = v1 引擎 | linear = v2 线性评估 + 搜索
 AVAILABLE = ("random", "v1", "linear")
 
 LABELS = {
