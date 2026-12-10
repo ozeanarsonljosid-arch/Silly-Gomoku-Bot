@@ -16,16 +16,19 @@
 
 from gomoku_v2.core.position import EMPTY, SIZE
 
-CELLS = SIZE * SIZE
-FULL_MASK = (1 << CELLS) - 1
-
-
 def _index(row: int, col: int) -> int:
     return row * SIZE + col
 
 
-def _cell_indexes():
-    return [divmod(index, SIZE) for index in range(CELLS)]
+def _bits(value: int):
+    """依次产出整数里每一个为 1 的位的下标（从低到高）。
+
+    例：0b1010 → 1, 3
+    """
+    while value:
+        low = value & -value
+        yield low.bit_length() - 1
+        value ^= low
 
 
 def _neighbour_masks(radius: int) -> tuple:
@@ -81,18 +84,10 @@ def candidates_from_masks(occupied: int, stones: int, radius: int = 3) -> list[t
     if not stones:
         return list(CENTER_OPENING)
 
-    mask = 0
-    rest = stones
     neighbours = NEIGHBOUR_MASKS[radius]
-    while rest:
-        low = rest & -rest
-        mask |= neighbours[low.bit_length() - 1]
-        rest ^= low
+    mask = 0
+    for index in _bits(stones):
+        mask |= neighbours[index]
 
     mask &= ~occupied
-    result = []
-    while mask:
-        low = mask & -mask
-        result.append(divmod(low.bit_length() - 1, SIZE))
-        mask ^= low
-    return result
+    return [divmod(index, SIZE) for index in _bits(mask)]
