@@ -4,6 +4,7 @@ import pytest
 
 from gomoku_v2.features import PATTERNS
 from gomoku_v2.rl.linear.model import NORMALIZER, LinearModel
+from gomoku_v2.rl.linear.scales import DEFAULT_SCALE
 from gomoku_v2.rl.linear.train import sample_target, update
 
 
@@ -37,7 +38,7 @@ def test_one_step_matches_hand_calculation():
     features = features_with(114.0)        # g0 = 114 / 572 = 0.199...
     samples = [(features, 1)]
 
-    stats = update(model, samples, winner=1, alpha=0.1, frozen=())
+    stats = update(model, samples, winner=1, alpha=0.1, frozen=(), scale=None)
 
     expected = 0.1 * 1.0 * (114.0 / NORMALIZER)
     assert model.weights[0] == pytest.approx(expected)
@@ -54,7 +55,7 @@ def test_zero_error_leaves_the_weights_alone():
     weights[0] = 1.0 / g
     model.set_weights(weights)
 
-    stats = update(model, [(features_with(114.0), 1)], winner=1, alpha=0.5, frozen=())
+    stats = update(model, [(features_with(114.0), 1)], winner=1, alpha=0.5, frozen=(), scale=None)
 
     assert stats["mean_abs_error"] == pytest.approx(0.0, abs=1e-9)
     assert model.weights[0] == pytest.approx(weights[0])
@@ -65,7 +66,7 @@ def test_updates_toward_the_target():
     features = features_with(100.0)
     g = 100.0 / NORMALIZER
 
-    update(model, [(features, 1)], winner=1, alpha=0.1, frozen=())
+    update(model, [(features, 1)], winner=1, alpha=0.1, frozen=(), scale=None)
 
     q_after = model.weights[0] * g
     assert 0.0 < q_after < 1.0          # 朝 +1 靠近，但一步没到
@@ -83,21 +84,39 @@ def test_set_weights_validates_length():
 
 def test_weight_change_is_reported():
     model = LinearModel(zero_weights())
-    stats = update(model, [(features_with(100.0), 1)], winner=1, alpha=0.1, frozen=())
+    stats = update(model, [(features_with(100.0), 1)], winner=1, alpha=0.1, frozen=(), scale=None)
 
     assert stats["weight_change"] > 0
 
-def test_default_freezes_low_order_features():
-    """默认冻结：下标 0（全空窗口）不动，下标 7（三颗子）会动。"""
+def test_freezing_a_named_index_keeps_it_untouched():
     model = LinearModel([0.0] * PATTERNS)
     features = [0.0] * PATTERNS
-    features[0] = 100.0      # 低阶
-    features[7] = 50.0       # 三连
+    features[0] = 100.0
+    features[7] = 50.0
 
-    update(model, [(tuple(features), 1)], winner=1, alpha=0.1)
+    update(model, [(tuple(features), 1)], winner=1, alpha=0.1,
+           frozen=(0,), scale=None)
 
     assert model.weights[0] == 0.0
     assert model.weights[7] > 0.0
+
+
+def test_scale_changes_the_relative_step_sizes():
+    """同一个局面：归一化后，稀疏特征（7）相对高频特征（0）的步子变小。"""
+    features = [0.0] * PATTERNS
+    features[0] = 100.0
+    features[7] = 10.0
+
+    plain = LinearModel([0.0] * PATTERNS)
+    update(plain, [(tuple(features), 1)], winner=1, alpha=0.1, scale=None)
+
+    scaled = LinearModel([0.0] * PATTERNS)
+    update(scaled, [(tuple(features), 1)], winner=1, alpha=0.1, scale=DEFAULT_SCALE)
+
+    plain_ratio = plain.weights[7] / plain.weights[0]
+    scaled_ratio = scaled.weights[7] / scaled.weights[0]
+
+    assert scaled_ratio > plain_ratio
 
 
 def test_frozen_empty_learns_everything_again():
@@ -105,6 +124,6 @@ def test_frozen_empty_learns_everything_again():
     features = [0.0] * PATTERNS
     features[0] = 100.0
 
-    update(model, [(tuple(features), 1)], winner=1, alpha=0.1, frozen=())
+    update(model, [(tuple(features), 1)], winner=1, alpha=0.1, frozen=(), scale=None)
 
     assert model.weights[0] > 0.0
