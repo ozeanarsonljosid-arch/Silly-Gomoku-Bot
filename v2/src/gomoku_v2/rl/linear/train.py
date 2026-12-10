@@ -16,6 +16,23 @@ from gomoku_v2.rl.linear.model import NORMALIZER
 
 ALPHA = 0.01
 
+# ε 退火（见 decisions D19）：前期多探索，后期收敛
+EPSILON_START = 0.2
+EPSILON_MIN = 0.05
+EPSILON_DECAY = 0.999
+
+
+def epsilon_at(episode: int) -> float:
+    """第 episode 局（从 0 数）的探索率。
+
+    参数：
+        episode  已经下了多少局
+
+    返回：
+        max(EPSILON_MIN, EPSILON_START × EPSILON_DECAY^episode)
+    """
+    return max(EPSILON_MIN, EPSILON_START * (EPSILON_DECAY ** episode))
+
 
 def sample_target(winner, player) -> float:
     """这一步棋的结果标签 z：赢家 +1、输家 −1、和棋 0。"""

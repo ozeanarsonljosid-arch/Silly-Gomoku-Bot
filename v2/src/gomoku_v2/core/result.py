@@ -24,6 +24,15 @@ def _makes_five(board, row: int, col: int, player: int) -> bool:
     return False
 
 
+def makes_five(board, move, player) -> bool:
+    """把 (row, col) 填成 player 后，是否立刻成五。
+
+    给"战术护栏"用：落子前判断这一步会不会直接赢。
+    """
+    row, col = move
+    return _makes_five(board, row, col, player)
+
+
 def winner(position) -> int | None:
     """谁赢了：1 / 2 / None（没人赢）。"""
     if position.last_move is None:
