@@ -5,41 +5,10 @@ HTTP 层只做两件事：解析请求 → 调这里；把返回值写成响应�
 """
 
 import threading
-from pathlib import Path
 
 from gomoku_v2.arena.session import Session
-from gomoku_v2.bots.linear_search_player import DEFAULT_WEIGHTS_PATH, LinearSearchPlayer
-from gomoku_v2.bots.random_player import RandomPlayer
-from gomoku_v2.bots.search_player import SearchPlayer
+from gomoku_v2.bots.registry import make_bot
 from gomoku_v2.core.position import BLACK, WHITE
-
-# 网页上的 v1 引擎：5 秒预算、5 层上限（与 v1 网页端一致）
-V1_TIME_MS = 5000
-V1_MAX_DEPTH = 5
-
-# 网页默认的线性搜索棋手：2 秒预算、迭代加深到 5 层
-LINEAR_TIME_MS = 2000
-LINEAR_MAX_DEPTH = 5
-
-
-def make_bot(name: str):
-    """按名字造一个 bot；名字不认识返回 None，由调用方给 400。"""
-    if name == "random":
-        return RandomPlayer()
-    if name == "v1":
-        return SearchPlayer(time_limit_ms=V1_TIME_MS, max_depth=V1_MAX_DEPTH)
-    if name == "linear":
-        return LinearSearchPlayer(
-            DEFAULT_WEIGHTS_PATH,
-            max_depth=LINEAR_MAX_DEPTH,
-            time_limit_ms=LINEAR_TIME_MS,
-            use_tt=True,
-            quiescence=True,
-            leaf_mode="static",
-            search_radius=2,
-            name="linear-v2",
-        )
-    return None
 
 
 # 建局也要互斥：两个并发 GET 不能各建一局再互相覆盖

@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from gomoku_v2.arena.routing import get_game, post_move
+from gomoku_v2.bots.registry import DEFAULT_BOT
 
 HOST, PORT = "127.0.0.1", 8000
 WEB_DIR = Path(__file__).parent / "web"
@@ -66,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(url.query)
             color = int(query.get("color", ["1"])[0])
             limit = float(query.get("limit", ["30"])[0])
-            bot = query.get("bot", ["linear"])[0]  # 网页默认 linear；可传 v1 / random
+            bot = query.get("bot", [DEFAULT_BOT])[0]  # 默认值见 bots/registry.py
             return self._send(*get_game(SESSIONS, parts[1], color, limit, bot))
 
         name = "index.html" if url.path in ("/", "") else url.path.lstrip("/")
