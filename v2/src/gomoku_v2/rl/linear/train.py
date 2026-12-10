@@ -19,6 +19,11 @@ from gomoku_v2.rl.linear.model import LinearModel
 
 ALPHA = 0.01
 
+# 默认冻结的低阶特征：掩码里"我方子数 ≤ 1"的 6 个模式。
+# 依据 D26：训练中这些"高频大计数"特征的权重会暴涨（w1 涨约 600 倍），
+# 把战术特征（三连/四连）的相对作用淹没。冻结它们 = 保留 v1 的先验。
+FROZEN_FEATURES = (0, 1, 2, 4, 8, 16)
+
 # ε 退火（见 decisions D19）：前期多探索，后期收敛
 EPSILON_START = 0.2
 EPSILON_MIN = 0.01
@@ -44,11 +49,18 @@ def sample_target(winner, player) -> float:
     return 1.0 if winner == player else -1.0
 
 
-def update(model, samples, winner, alpha: float = ALPHA) -> dict:
-    """用一局的样本原地更新 model 的 32 个权重，返回本次更新统计。"""
+def update(model, samples, winner, alpha: float = ALPHA,
+           frozen=FROZEN_FEATURES) -> dict:
+    """用一局的样本原地更新 model 的 32 个权重，返回本次更新统计。
+
+    参数：
+        frozen  这些下标的权重不参与更新（默认冻结低阶特征）；
+                传 () 表示"全部学习"（旧行为）。
+    """
     if not samples:
         raise ValueError("samples 不能为空")
 
+    frozen_set = set(frozen)
     before = model.weights
     weights = list(before)
     total_error = 0.0
@@ -60,6 +72,8 @@ def update(model, samples, winner, alpha: float = ALPHA) -> dict:
         delta = target - q
         total_error += abs(delta)
         for i, g in enumerate(gradient):
+            if i in frozen_set:
+                continue
             weights[i] += alpha * delta * g
 
     model.set_weights(weights)
@@ -73,7 +87,8 @@ def update(model, samples, winner, alpha: float = ALPHA) -> dict:
 
 def train(model, rng, games: int, epsilon: float | None = None,
           alpha: float = ALPHA, record_every: int = 100,
-          opponent: str = "random", snapshot_every: int = 100) -> dict:
+          opponent: str = "random", snapshot_every: int = 100,
+          frozen=FROZEN_FEATURES) -> dict:
     """自博弈训练 games 局，原地更新 model 的权重。
 
     每一局：
@@ -145,7 +160,7 @@ def train(model, rng, games: int, epsilon: float | None = None,
                             opponent_model=model, opponent_epsilon=0.3)
         else:
             game = play_one(model, rng, current_epsilon, policy_color)
-        stats = update(model, game["samples"], game["winner"], alpha)
+        stats = update(model, game["samples"], game["winner"], alpha, frozen=frozen)
 
         updates += stats["updates"]
         error_sum += stats["mean_abs_error"] * stats["updates"]

@@ -37,7 +37,7 @@ def test_one_step_matches_hand_calculation():
     features = features_with(114.0)        # g0 = 114 / 572 = 0.199...
     samples = [(features, 1)]
 
-    stats = update(model, samples, winner=1, alpha=0.1)
+    stats = update(model, samples, winner=1, alpha=0.1, frozen=())
 
     expected = 0.1 * 1.0 * (114.0 / NORMALIZER)
     assert model.weights[0] == pytest.approx(expected)
@@ -54,7 +54,7 @@ def test_zero_error_leaves_the_weights_alone():
     weights[0] = 1.0 / g
     model.set_weights(weights)
 
-    stats = update(model, [(features_with(114.0), 1)], winner=1, alpha=0.5)
+    stats = update(model, [(features_with(114.0), 1)], winner=1, alpha=0.5, frozen=())
 
     assert stats["mean_abs_error"] == pytest.approx(0.0, abs=1e-9)
     assert model.weights[0] == pytest.approx(weights[0])
@@ -65,7 +65,7 @@ def test_updates_toward_the_target():
     features = features_with(100.0)
     g = 100.0 / NORMALIZER
 
-    update(model, [(features, 1)], winner=1, alpha=0.1)
+    update(model, [(features, 1)], winner=1, alpha=0.1, frozen=())
 
     q_after = model.weights[0] * g
     assert 0.0 < q_after < 1.0          # 朝 +1 靠近，但一步没到
@@ -83,6 +83,28 @@ def test_set_weights_validates_length():
 
 def test_weight_change_is_reported():
     model = LinearModel(zero_weights())
-    stats = update(model, [(features_with(100.0), 1)], winner=1, alpha=0.1)
+    stats = update(model, [(features_with(100.0), 1)], winner=1, alpha=0.1, frozen=())
 
     assert stats["weight_change"] > 0
+
+def test_default_freezes_low_order_features():
+    """默认冻结：下标 0（全空窗口）不动，下标 7（三颗子）会动。"""
+    model = LinearModel([0.0] * PATTERNS)
+    features = [0.0] * PATTERNS
+    features[0] = 100.0      # 低阶
+    features[7] = 50.0       # 三连
+
+    update(model, [(tuple(features), 1)], winner=1, alpha=0.1)
+
+    assert model.weights[0] == 0.0
+    assert model.weights[7] > 0.0
+
+
+def test_frozen_empty_learns_everything_again():
+    model = LinearModel([0.0] * PATTERNS)
+    features = [0.0] * PATTERNS
+    features[0] = 100.0
+
+    update(model, [(tuple(features), 1)], winner=1, alpha=0.1, frozen=())
+
+    assert model.weights[0] > 0.0
