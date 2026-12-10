@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from gomoku_v2.features import PATTERNS, WINDOW_TOTAL, move_features, move_features_fast, window_counts
+from gomoku_v2.features import PATTERNS, WINDOW_TOTAL, move_features
 
 # 特征口径的名字，写进 JSON，防止将来换了定义却读到旧权重
 FEATURE_NAME = "window5-v1"
@@ -55,23 +55,23 @@ class LinearModel:
         features = move_features(board, move, player)
         return sum(weight * value for weight, value in zip(self._weights, features)) / NORMALIZER
 
-    def best_move(self, board, player, moves) -> tuple[int, int]:
-        """在候选 moves 里选分数最高的那个（同分取第一个）。
+    def scores(self, board, player, moves) -> list[float]:
+        """一次算完一批候选的 Q 值（有 C++ 内核就用它，否则纯 Python）。"""
+        from gomoku_v2.rl.linear.kernel import score_candidates
 
-        先整盘数一次窗口，再对每个候选只重算受影响的窗口（约 28 倍加速）。
-        """
+        return score_candidates(board, player, moves, self._weights)
+
+    def best_move(self, board, player, moves) -> tuple[int, int]:
+        """在候选 moves 里选分数最高的那个（同分取第一个）。"""
         if not moves:
             raise ValueError("moves 不能为空")
 
-        base = window_counts(board, player)
-        best_move = None
-        best_score = None
-        for move in moves:
-            features = move_features_fast(board, move, player, base)
-            value = sum(w * f for w, f in zip(self._weights, features)) / NORMALIZER
-            if best_score is None or value > best_score:
-                best_move, best_score = move, value
-        return tuple(best_move)
+        values = self.scores(board, player, moves)
+        best_index = 0
+        for index in range(1, len(values)):
+            if values[index] > values[best_index]:
+                best_index = index
+        return tuple(moves[best_index])
 
     def as_dict(self, meta: dict | None = None) -> dict:
         """导出成可以 json.dump 的字典（含 format / feature / weights）。"""

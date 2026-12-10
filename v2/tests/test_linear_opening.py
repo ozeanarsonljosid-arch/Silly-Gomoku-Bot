@@ -28,6 +28,9 @@ class DummyModel:
     def score(self, board, move, player):
         return self._scores[move]
 
+    def scores(self, board, player, moves):
+        return [self._scores[move] for move in moves]
+
 
 def test_sample_params_switch_at_the_boundary():
     assert sample_params(0) == (OPENING_TEMPERATURE, OPENING_GAP)

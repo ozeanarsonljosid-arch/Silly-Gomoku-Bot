@@ -13,3 +13,6 @@ data/
 *.pt
 *.npz
 *.npy
+
+# C++ 内核产物（本地编译，不入库）
+native/*.dll

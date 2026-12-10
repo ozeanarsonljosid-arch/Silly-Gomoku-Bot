@@ -82,3 +82,14 @@ runs/rl/network/ ...                   部分七（将来）
 ```
 
 **目录结构与代码结构一一对应；`runs/` 下只提交 `.gitkeep`，具体数据不进 git。**
+
+---
+
+## 可选：编译 C++ 加速内核
+
+```powershell
+# 需要 g++（MinGW/UCRT64）
+powershell -ExecutionPolicy Bypass -File native\build.ps1
+```
+
+**产物 `native/gomoku_kernel.dll` 不入库；没有它时自动退回纯 Python。**

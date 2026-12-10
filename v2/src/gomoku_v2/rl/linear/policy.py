@@ -120,7 +120,8 @@ def choose_soft(model, board, player, moves, rng,
         if forced is not None:
             return forced
 
-    scored = [(model.score(board, move, player), move) for move in moves]
+    values = model.scores(board, player, moves)
+    scored = list(zip(values, moves))
     best = max(value for value, _ in scored)
     kept = [(value, move) for value, move in scored if value >= best - gap]
 

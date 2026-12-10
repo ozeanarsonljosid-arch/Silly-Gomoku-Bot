@@ -350,6 +350,23 @@
 
 ---
 
+## D24 · 只把"给候选打分"这一个内核挪到 C++
+
+- **日期**：2026-12-10
+- **背景**：一次走子要评估约 100 个候选，纯 Python 约 1.8 毫秒；
+  全量重写 C++ 的收益不值（移植、测试、服务、报告都要重来）。
+- **决定**：
+  - 只实现一个 C 函数 `gomoku_score_candidates(board, player, moves, count, weights, out)`
+  - 源码 `v2/native/score.cpp`，编译脚本 `v2/native/build.ps1`（g++，`-static` 免运行库依赖）
+  - Python 侧 `rl/linear/kernel.py` 用 ctypes 加载 `native/gomoku_kernel.dll`
+  - **DLL 可选**：不存在时自动退回纯 Python（测试用 `GOMOKU_KERNEL_DLL` 验证）
+  - 其余一切（规则、候选生成、训练、评估、服务）仍在 Python
+- **实测**（166 个候选）：1801 微秒 → 52.8 微秒（约 34 倍）；
+  一局训练 13.8 → 6.5 ms（random 对手），自博弈 142 → 16.4 ms。
+- **代价**：多一个编译步骤、一个二进制产物（不入库）、float32 精度（差异 < 1e-6）。
+
+---
+
 ## 待定
 
 | # | 问题 | 选项 | 当前倾向 |
