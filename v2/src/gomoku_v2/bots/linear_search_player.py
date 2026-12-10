@@ -39,7 +39,17 @@ class LinearSearchPlayer(Player):
     name = "linear-search"
 
     def __init__(self, weights=None, depth: int = 2, top_k: int = 8,
-                 guard: bool = True, name: str = "linear-search") -> None:
+                 guard: bool = True, name: str = "linear-search",
+                 max_depth: int = 5, time_limit_ms: int | None = None,
+                 use_tt: bool = False, quiescence: bool = False) -> None:
+        """构造。
+
+        参数（新增的四个是 S22.3 的搜索增强，默认关闭以保持旧行为）：
+            max_depth      迭代加深上限（time_limit_ms 给定时生效）
+            time_limit_ms  每步时间预算；None = 固定 depth（旧行为）
+            use_tt         是否启用置换表（需要 Zobrist）
+            quiescence     是否启用威胁延伸（叶子处多看一眼成五/必堵）
+        """
         if depth < 1:
             raise ValueError(f"depth 必须 ≥ 1，收到 {depth}")
         if top_k < 1:
@@ -54,6 +64,10 @@ class LinearSearchPlayer(Player):
         self.top_k = top_k
         self.guard = guard
         self.name = name
+        self.max_depth = max_depth
+        self.time_limit_ms = time_limit_ms
+        self.use_tt = use_tt
+        self.quiescence = quiescence
 
     @staticmethod
     def _load_weights(weights):
