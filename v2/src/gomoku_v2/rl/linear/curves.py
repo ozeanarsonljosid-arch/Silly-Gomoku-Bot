@@ -82,10 +82,21 @@ def render_curve(history, out_dir: Path, key: str, filename: str,
     if not xelatex or not pdftoppm:
         raise RuntimeError("需要 xelatex 与 pdftoppm 才能生成图片")
 
-    subprocess.run(
+    result = subprocess.run(
         [xelatex, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
-        cwd=out_dir, check=True, capture_output=True,
+        cwd=out_dir, capture_output=True,
     )
+    if result.returncode != 0:
+        log_path = out_dir / f"{filename}.log"
+        tail = ""
+        if log_path.exists():
+            lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            tail = "\n".join(lines[-15:])
+        raise RuntimeError(
+            f"xelatex 编译失败（退出码 {result.returncode}）。\n"
+            f"日志尾部：\n{tail}\n"
+            f"可用 --render-only 或手动运行 xelatex 排查。"
+        )
     pdf_path = out_dir / f"{filename}.pdf"
     subprocess.run(
         [pdftoppm, "-png", "-r", "150", "-singlefile", pdf_path.name, filename],
