@@ -19,11 +19,18 @@
     · 护栏：一步成五 / 必须堵，先于搜索
 """
 
+import json
 from pathlib import Path
 
 from gomoku_v2.bots.player import Player
+from gomoku_v2.core.candidates import candidates
+from gomoku_v2.core.result import board_full, is_over, makes_five, winner
+from gomoku_v2.core.rules import play
+from gomoku_v2.features import BLACK, PATTERNS, WHITE, move_features_fast, window_counts
 
 WIN_SCORE = 1_000_000.0
+NORMALIZER = 572.0
+SEARCH_RADIUS = 2
 
 
 class LinearSearchPlayer(Player):
@@ -33,51 +40,130 @@ class LinearSearchPlayer(Player):
 
     def __init__(self, weights=None, depth: int = 2, top_k: int = 8,
                  guard: bool = True, name: str = "linear-search") -> None:
-        """构造。
+        if depth < 1:
+            raise ValueError(f"depth 必须 ≥ 1，收到 {depth}")
+        if top_k < 1:
+            raise ValueError(f"top_k 必须 ≥ 1，收到 {top_k}")
 
-        参数：
-            weights  32 个权重（序列），或 weights.json 的路径（str/Path）
-            depth    搜索深度：1 = 与贪心等价，2 = 多看对手一手
-            top_k    每层保留的候选数（控制分支因子）
-            guard    是否启用"一步成五 / 必须堵"护栏
-            name     显示名（arena 的记录里用）
+        values = self._load_weights(weights)
+        if len(values) != PATTERNS:
+            raise ValueError(f"权重长度必须是 {PATTERNS}，收到 {len(values)}")
 
-        异常：
-            ValueError  权重长度不是 32，或 depth < 1，或 top_k < 1
-        """
-        raise NotImplementedError("S22.2b 实现")
+        self.weights = tuple(float(w) for w in values)
+        self.depth = depth
+        self.top_k = top_k
+        self.guard = guard
+        self.name = name
+
+    @staticmethod
+    def _load_weights(weights):
+        """接受 32 个数的序列，或 weights.json 的路径。"""
+        if weights is None:
+            raise ValueError("必须提供 weights（序列或 weights.json 路径）")
+        if isinstance(weights, (str, Path)):
+            data = json.loads(Path(weights).read_text(encoding="utf-8"))
+            return data["weights"]
+        return list(weights)
 
     # ------------------------------------------------------------------
     #  公开接口
     # ------------------------------------------------------------------
 
     def choose(self, position) -> tuple[int, int]:
-        """给出落点：护栏 → 搜索 → 返回最好的一步。
+        """给出落点：护栏 → 搜索 → 返回最好的一步。"""
+        moves = candidates(position.board, 3)      # 对局用半径 3
+        if not moves:
+            raise ValueError("没有可落子的点")
 
-        参数：
-            position  Position（只读）
+        if self.guard:
+            forced = self._guard_move(position, moves)
+            if forced is not None:
+                return forced
 
-        返回：
-            (row, col)
-        """
-        raise NotImplementedError("S22.2b 实现")
+        scores = self.score_moves(position.board, position.turn, moves)
+
+        if self.depth == 1:
+            # 深度 1：与贪心完全一致（排序取最高分，同分取第一个）
+            best_index = max(range(len(moves)), key=lambda i: scores[i])
+            return tuple(moves[best_index])
+
+        ordered = [move for _, move in sorted(zip(scores, moves), key=lambda pair: -pair[0])]
+        ordered = ordered[: self.top_k]        # 根节点也收窄：否则 100×8×60 太慢
+        best_move = ordered[0]
+        best_value = -float("inf")
+        alpha = -float("inf")
+
+        for move in ordered:
+            child = play(position, move)
+            value = -self.negamax(child, self.depth - 1, -float("inf"), -alpha)
+            if value > best_value:
+                best_value = value
+                best_move = move
+            if best_value > alpha:
+                alpha = best_value
+
+        return tuple(best_move)
 
     # ------------------------------------------------------------------
-    #  内部：评分与搜索（仅供测试与调试）
+    #  内部：评分与搜索
     # ------------------------------------------------------------------
 
     def score_moves(self, board, player, moves) -> list[float]:
         """一次算完一批候选的 Q 值（与 rl 的 LinearModel.scores 同公式）。"""
-        raise NotImplementedError("S22.2b 实现")
+        base = window_counts(board, player)
+        result = []
+        for move in moves:
+            features = move_features_fast(board, move, player, base)
+            result.append(sum(w * f for w, f in zip(self.weights, features)) / NORMALIZER)
+        return result
 
     def leaf_value(self, position) -> float:
         """叶子估值：从"该方最好一步"的 Q 看当前局面对该方多好。"""
-        raise NotImplementedError("S22.2b 实现")
+        moves = candidates(position.board, SEARCH_RADIUS)
+        if not moves:
+            return 0.0
+        return max(self.score_moves(position.board, position.turn, moves))
 
     def negamax(self, position, depth: int, alpha: float, beta: float) -> float:
-        """negamax + α-β。
+        """negamax + α-β，返回"当前该走一方"视角的分数。"""
+        if is_over(position):
+            if board_full(position) and winner(position) is None:
+                return 0.0
+            return -WIN_SCORE          # 上一手成五：轮到的一方已经输了
 
-        返回：
-            从"当前该走的一方"视角的分数。
-        """
-        raise NotImplementedError("S22.2b 实现")
+        if depth == 0:
+            return self.leaf_value(position)
+
+        moves = candidates(position.board, SEARCH_RADIUS)
+        if not moves:
+            return 0.0
+
+        scores = self.score_moves(position.board, position.turn, moves)
+        ordered = [move for _, move in sorted(zip(scores, moves), key=lambda pair: -pair[0])]
+        ordered = ordered[: self.top_k]
+
+        best = -float("inf")
+        for move in ordered:
+            child = play(position, move)
+            value = -self.negamax(child, depth - 1, -beta, -alpha)
+            if value > best:
+                best = value
+            if best > alpha:
+                alpha = best
+            if alpha >= beta:
+                break               # α-β 剪枝
+        return best
+
+    def _guard_move(self, position, moves):
+        """护栏：先看能不能直接成五，再看要不要堵。"""
+        board = position.board
+        player = position.turn
+        for move in moves:
+            if makes_five(board, move, player):
+                return tuple(move)
+
+        opponent = WHITE if player == BLACK else BLACK
+        for move in moves:
+            if makes_five(board, move, opponent):
+                return tuple(move)
+        return None
