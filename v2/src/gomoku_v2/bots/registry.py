@@ -11,6 +11,8 @@
     4. （可选）在 LABELS 里加中文名。
 """
 
+import random
+
 from gomoku_v2.bots.linear_search_player import DEFAULT_WEIGHTS_PATH, LinearSearchPlayer
 from gomoku_v2.bots.random_player import RandomPlayer
 from gomoku_v2.bots.search_player import SearchPlayer
@@ -54,6 +56,10 @@ V1_MAX_DEPTH = 5
 LINEAR_TIME_MS = 2000
 LINEAR_MAX_DEPTH = 5
 
+# "greedy"  = 永远下搜索最好的那一步（可复现）
+# "softmax" = 在搜索分值接近的几步里按 δ/T 退火抽样（开局有变化）
+LINEAR_SELECTION = "softmax"
+
 
 def make_bot(name: str):
     """按名字造一个 bot；名字不认识返回 None，由调用方给 400。"""
@@ -71,6 +77,8 @@ def make_bot(name: str):
             leaf_mode="static",
             search_radius=2,
             name="linear-v2",
+            selection=LINEAR_SELECTION,
+            rng=random.Random(),
         )
     return None
 

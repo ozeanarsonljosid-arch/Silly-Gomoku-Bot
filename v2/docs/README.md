@@ -123,3 +123,5 @@ from gomoku_v2.bots import ...
 | 类之间的关系 | [class-diagram.html](class-diagram.html) |
 | 为什么选 B 不选 A | [decisions.md](decisions.md) 的 P1 |
 | 下一步做什么 | [Plan/README.md](Plan/README.md) |
+| 训练模型怎么想、为什么没学成 | [model/training.md](model/training.md) |
+| 模型公式（64 维双视角） | [model/formulas.pdf](model/formulas.pdf) |

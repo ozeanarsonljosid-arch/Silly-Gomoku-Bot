@@ -139,11 +139,25 @@ a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
 \end{center}
 
 \vspace{0.4em}
+\textbf{8.1 搜索根节点上的退火抽样（网页对局）}\quad
+搜索返回每个根候选的分值 $\hat Q(s,a)$，在
+\begin{equation}
+A_{\delta(\text{ply})}(s)=\bigl\{a:\hat Q(s,a)\ge \max_{a'}\hat Q(s,a')-\delta(\text{ply})\bigr\}
+\end{equation}
+中按 $\exp\bigl(\hat Q/T(\text{ply})\bigr)$ 抽样，其中
+\begin{equation}
+\delta(\text{ply})=\max\bigl(0.04,\;0.15\cdot0.85^{\text{ply}}\bigr),
+\qquad
+T(\text{ply})=\max\bigl(0.02,\;0.10\cdot0.90^{\text{ply}}\bigr),
+\end{equation}
+$\text{ply}$ 为我方已经下了几手；评估与复现实验用 greedy 模式。
+
+\vspace{0.4em}
 \textbf{9. 训练与对局用两套策略}\quad 训练时用 $\varepsilon$-greedy 退火
 \begin{equation}
 \varepsilon(e) = \max\bigl(0.01,\; 0.2 \times 0.999^{\,e}\bigr),
 \end{equation}
-对局与评估时用第 8 节的抽样策略（无 $\varepsilon$）。
+评估与复现用 greedy；网页对局用第 8.1 节的退火抽样（无 $\varepsilon$）。
 
 \vspace{0.4em}
 \textbf{10. 搜索（对局棋力）}\quad 叶子评估即 $Q$，使用 negamax + $\alpha$-$\beta$，
@@ -151,6 +165,14 @@ a \sim \dfrac{\exp\bigl(Q(s,a)/T\bigr)}
 候选按"我方进攻分 与 对方威胁分 的较大者"排序。
 
 \vspace{0.6em}
+\vspace{0.4em}
+\textbf{11. 训练模型的思路（摘要）}\quad
+训练对象是 $Q(s,a)=w\cdot g$；数据来自自博弈；目标为终局回填 $z_t\in\{-1,0,+1\}$，
+按平方误差做随机梯度下降 $w\leftarrow w+\alpha\delta_t g_t$（式 7）。
+六组实验的结论与原因见 \texttt{docs/model/training.md}：
+旧 32 维特征看不见对手是主因；修复为 64 维后搜索可胜 v1，
+但学习本身的权重仍未超过未训练的初值。
+
 \textbf{注}\quad
 掩码 $m=14$ 对应活三 $(\cdot\,\bullet\,\bullet\,\bullet\,\cdot)$，
 $m=7$ 对应眠三 $(\bullet\,\bullet\,\bullet\,\cdot\,\cdot)$，

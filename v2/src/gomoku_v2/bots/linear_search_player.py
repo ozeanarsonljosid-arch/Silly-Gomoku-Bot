@@ -22,6 +22,8 @@
 """
 
 import json
+import math
+import random
 import time
 from pathlib import Path
 
@@ -57,7 +59,13 @@ class LinearSearchPlayer(Player):
                  guard: bool = True, name: str = "linear-search",
                  max_depth: int = 5, time_limit_ms: int | None = None,
                  use_tt: bool = False, quiescence: bool = False,
-                 leaf_mode: str = "best", search_radius: int = SEARCH_RADIUS) -> None:
+                 leaf_mode: str = "best", search_radius: int = SEARCH_RADIUS,
+                 selection: str = "greedy",
+                 delta_start: float = 0.15, delta_min: float = 0.04,
+                 delta_decay: float = 0.85,
+                 temperature_start: float = 0.10, temperature_min: float = 0.02,
+                 temperature_decay: float = 0.90,
+                 rng: random.Random | None = None) -> None:
         """构造。
 
         参数（新增的四个是 S22.3 的搜索增强，默认关闭以保持旧行为）：
@@ -70,6 +78,8 @@ class LinearSearchPlayer(Player):
             raise ValueError(f"depth 必须 ≥ 1，收到 {depth}")
         if top_k < 1:
             raise ValueError(f"top_k 必须 ≥ 1，收到 {top_k}")
+        if selection not in ("greedy", "softmax"):
+            raise ValueError(f"selection 必须是 greedy/softmax，收到 {selection}")
 
         values = self._load_weights(weights)
         if len(values) != FEATURE_SIZE:
@@ -90,6 +100,14 @@ class LinearSearchPlayer(Player):
         self._deadline = None
         self.nodes = 0           # 最近一次 choose 访问的节点数（调试用）
         self.depth_reached = 0   # 迭代加深实际完成到的深度（调试用）
+        self.selection = selection
+        self.delta_start = delta_start
+        self.delta_min = delta_min
+        self.delta_decay = delta_decay
+        self.temperature_start = temperature_start
+        self.temperature_min = temperature_min
+        self.temperature_decay = temperature_decay
+        self._rng = rng if rng is not None else random.Random()
 
     @staticmethod
     def _load_weights(weights):
@@ -116,15 +134,17 @@ class LinearSearchPlayer(Player):
             if forced is not None:
                 return forced
 
+        ply = self._our_ply(position)
+
         if self.time_limit_ms is None:
-            return self._fixed_depth_choose(position, moves)
-        return self._budgeted_choose(position, moves)
+            return self._fixed_depth_choose(position, moves, ply)
+        return self._budgeted_choose(position, moves, ply)
 
     # ------------------------------------------------------------------
     #  固定深度：保持旧行为，可复现
     # ------------------------------------------------------------------
 
-    def _fixed_depth_choose(self, position, moves):
+    def _fixed_depth_choose(self, position, moves, ply: int):
         scores = self.score_moves(position.board, position.turn, moves)
 
         if self.depth == 1:
@@ -136,54 +156,57 @@ class LinearSearchPlayer(Player):
         best_move = ordered[0]
         best_value = -float("inf")
         alpha = -float("inf")
+        values = []
 
         for move in ordered:
             child = play(position, move)
             value = -self.negamax(child, self.depth - 1, -float("inf"), -alpha)
+            values.append((move, value))
             if value > best_value:
                 best_value = value
                 best_move = move
             if best_value > alpha:
                 alpha = best_value
 
-        return tuple(best_move)
+        return self._maybe_sample(values, ply)
 
     # ------------------------------------------------------------------
     #  迭代加深 + 时间预算（与 v1 公平对比时用）
     # ------------------------------------------------------------------
 
-    def _budgeted_choose(self, position, moves):
+    def _budgeted_choose(self, position, moves, ply: int):
         self.nodes = 0
         self._tt.clear()
         self._deadline = time.perf_counter() + self.time_limit_ms / 1000.0
 
         root_hash = zobrist.board_hash(position.board, position.turn)
         ordered = self._ordered_moves(position, moves, self.top_k, include_defence=True)
-        best_move = ordered[0]
+        values = [(move, -float("inf")) for move in ordered]
         best_value = -float("inf")
 
         for depth in range(1, self.max_depth + 1):
             try:
-                move, value = self._root(position, root_hash, ordered, depth)
+                move, best_value, values = self._root(position, root_hash, ordered, depth)
             except _SearchTimeout:
                 break
-            best_move, best_value = move, value
             self.depth_reached = depth
-            if abs(value) >= WIN_SCORE / 2:
+            if abs(best_value) >= WIN_SCORE / 2:
                 break               # 已经看到必胜/必败，不用再深
-        return tuple(best_move)
+        return self._maybe_sample(values, ply)
 
     def _root(self, position, root_hash, ordered, depth):
         alpha = -float("inf")
         beta = float("inf")
         best_move = ordered[0]
         best_value = -float("inf")
+        values = []
 
         for move in ordered:
             child_hash = zobrist.switch_turn(
                 zobrist.toggle(root_hash, move[0], move[1], position.turn))
             child = play(position, move)
             value = -self._search(child, child_hash, depth - 1, -beta, -alpha, 0)
+            values.append((move, value))
             if value > best_value:
                 best_value = value
                 best_move = move
@@ -191,7 +214,7 @@ class LinearSearchPlayer(Player):
                 alpha = best_value
             if alpha >= beta:
                 break
-        return best_move, best_value
+        return best_move, best_value, values
 
     # ------------------------------------------------------------------
     #  内部：评分与搜索
@@ -335,6 +358,57 @@ class LinearSearchPlayer(Player):
         if self.leaf_mode == "static":
             return self.static_value(position)
         return self.leaf_value(position)
+
+    def _our_ply(self, position) -> int:
+        """我方已经下了几手（0 表示第一手）；用来给 δ/T 退火定位。"""
+        count = 0
+        for row in position.board:
+            for cell in row:
+                if cell == position.turn:
+                    count += 1
+        return count
+
+    def _anneal(self, ply: int) -> tuple[float, float]:
+        """返回当前手数的 (δ, T)：越往后越小，到下限为止。"""
+        delta = max(self.delta_min, self.delta_start * self.delta_decay ** ply)
+        temperature = max(
+            self.temperature_min,
+            self.temperature_start * self.temperature_decay ** ply,
+        )
+        return delta, temperature
+
+    def _maybe_sample(self, values, ply: int):
+        """greedy：取最高分；softmax：在 δ 邻域里按 exp(v/T) 抽一个。
+
+        参数：
+            values  [(落点, 根搜索分值), ...]
+            ply     我方第几手（决定 δ/T）
+        """
+        if not values:
+            raise ValueError("根候选为空")
+        if self.selection == "greedy" or len(values) == 1:
+            return tuple(max(values, key=lambda item: item[1])[0])
+
+        best = max(value for _, value in values)
+        if best >= WIN_SCORE / 2:
+            kept = [(move, value) for move, value in values if value >= WIN_SCORE / 2]
+        else:
+            delta, _ = self._anneal(ply)
+            kept = [(move, value) for move, value in values if value >= best - delta]
+
+        _, temperature = self._anneal(ply)
+        weights = [math.exp((value - best) / max(temperature, 1e-9)) for _, value in kept]
+        total = sum(weights)
+        if total <= 0:
+            return tuple(max(values, key=lambda item: item[1])[0])
+
+        threshold = self._rng.random() * total
+        running = 0.0
+        for (move, _), weight in zip(kept, weights):
+            running += weight
+            if running >= threshold:
+                return tuple(move)
+        return tuple(kept[-1][0])
 
     def _ordered_moves(self, position, moves, limit: int, include_defence: bool = False):
         """候选排序，取前 limit 个。
