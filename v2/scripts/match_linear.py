@@ -45,6 +45,8 @@ def main() -> int:
     parser.add_argument("--leaf-mode", choices=("best", "static"), default="best")
     parser.add_argument("--search-radius", type=int, default=2)
     parser.add_argument("--out", default=None, help="输出目录（默认 runs/product/linear_vs_v1/<时间戳>）")
+    parser.add_argument("--opening", action="store_true",
+                        help="随机开局：前两手的落点从中心 3x3 里随机挑，避免每局重复")
     args = parser.parse_args()
 
     out_dir = Path(args.out) if args.out else RUNS / time.strftime("%Y-%m-%d-%H%M%S")
@@ -66,13 +68,23 @@ def main() -> int:
     engine = SearchPlayer()
     print(f"线性(depth={args.depth}) vs v1(默认 1000ms/4 层)；目标 {args.games} 局")
 
+    import random as _random
+    _rng = _random.Random(2026)
+    center = [(r, c) for r in range(6, 9) for c in range(6, 9)]
+
     started = time.perf_counter()
     for index in range(done, args.games):
+        opening = ()
+        if args.opening:
+            black_first = _rng.choice(center)
+            white_first = _rng.choice([m for m in center if m != black_first])
+            opening = (black_first, white_first)
+
         if index % 2 == 0:
-            record = run(linear, engine, move_limit=60.0)
+            record = run(linear, engine, opening=opening, move_limit=60.0)
             we_are = "black"
         else:
-            record = run(engine, linear, move_limit=60.0)
+            record = run(engine, linear, opening=opening, move_limit=60.0)
             we_are = "white"
 
         our_result = record.result
