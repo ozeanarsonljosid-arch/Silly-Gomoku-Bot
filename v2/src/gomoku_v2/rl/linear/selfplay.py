@@ -6,12 +6,20 @@
     new_game() / play(pos, move) / legal_moves(pos) / is_over / winner
 """
 
+import random
+
 from gomoku_v2.core.position import BLACK
+from gomoku_v2.core.result import is_over, winner
+from gomoku_v2.core.rules import legal_moves, new_game, play
+from gomoku_v2.features import move_features
+from gomoku_v2.rl.linear.policy import choose
 
 DEFAULT_EPSILON = 0.2
 
+BLACK, WHITE = 1, 2
 
-def play_one(model, rng, epsilon: float = DEFAULT_EPSILON,
+
+def play_one(model, rng: random.Random, epsilon: float = DEFAULT_EPSILON,
              policy_color: int = BLACK) -> dict:
     """下完一局，返回终局与训练样本。
 
@@ -29,10 +37,28 @@ def play_one(model, rng, epsilon: float = DEFAULT_EPSILON,
         "board"    终局棋盘（15×15 的 tuple of tuples，0/1/2）
         "winner"   1 / 2 / None（和棋）
         "moves"    这一局的落子顺序 [(row, col), ...]
-        "samples"  训练样本，只记策略方走过的每一步：
-                   列表元素为 (features, player)
-                     · features  长度 6 的 tuple，落子前算好的 f(s, a)
-                     · player    1 或 2，这一手是谁走的
-                   （对手的步不记——我们只学自己的决策）
+        "samples"  只记策略方走过的每一步：(features, player)
     """
-    raise NotImplementedError("S20.3b 实现")
+    position = new_game()
+    samples = []
+    moves = []
+
+    while not is_over(position):
+        player = position.turn
+        candidates = legal_moves(position)
+
+        if player == policy_color:
+            move = choose(model, position.board, player, candidates, rng, epsilon)
+            samples.append((move_features(position.board, move, player), player))
+        else:
+            move = rng.choice(candidates)
+
+        moves.append(move)
+        position = play(position, move)
+
+    return {
+        "board": position.board,
+        "winner": winner(position),
+        "moves": moves,
+        "samples": samples,
+    }
