@@ -48,5 +48,6 @@
     "loss_rate": 0.0,
     "draw_rate": 0.0
   },
-  "weights": "runs\\rl\\linear\\2026-12-10-150432\\weights.json"
+  "weights": "runs\\rl\\linear\\2026-12-10-150432\\weights.json",
+  "note": "天花板效应：初始权重已能 300/300 战胜随机对手，训练前后均 100%，该对手无法区分强弱。等待 opponent_model 参数后重跑。"
 }
