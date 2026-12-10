@@ -20,7 +20,8 @@ BLACK, WHITE = 1, 2
 
 
 def play_one(model, rng: random.Random, epsilon: float = DEFAULT_EPSILON,
-             policy_color: int = BLACK) -> dict:
+             policy_color: int = BLACK, opponent_model=None,
+             opponent_epsilon: float = 0.0) -> dict:
     """下完一局，返回终局与训练样本。
 
     对局双方：
@@ -32,6 +33,8 @@ def play_one(model, rng: random.Random, epsilon: float = DEFAULT_EPSILON,
         rng           random.Random，控制随机性（固定种子可复现）
         epsilon       策略方的探索率；0 = 纯贪心，1 = 纯随机
         policy_color  策略方执黑(1)还是执白(2)
+        opponent_model   对手用的 LinearModel；None = 纯随机对手
+        opponent_epsilon 对手的探索率（对手也开护栏）
 
     返回 dict：
         "board"    终局棋盘（15×15 的 tuple of tuples，0/1/2）
@@ -50,8 +53,11 @@ def play_one(model, rng: random.Random, epsilon: float = DEFAULT_EPSILON,
         if player == policy_color:
             move = choose(model, position.board, player, candidates, rng, epsilon)
             samples.append((move_features(position.board, move, player), player))
-        else:
+        elif opponent_model is None:
             move = rng.choice(candidates)
+        else:
+            move = choose(opponent_model, position.board, player, candidates,
+                          rng, opponent_epsilon)
 
         moves.append(move)
         position = play(position, move)

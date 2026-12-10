@@ -15,6 +15,7 @@
 from gomoku_v2.core.position import BLACK, WHITE
 from gomoku_v2.rl.linear.model import NORMALIZER
 from gomoku_v2.rl.linear.selfplay import play_one
+from gomoku_v2.rl.linear.model import LinearModel
 
 ALPHA = 0.01
 
@@ -71,7 +72,8 @@ def update(model, samples, winner, alpha: float = ALPHA) -> dict:
     }
 
 def train(model, rng, games: int, epsilon: float | None = None,
-          alpha: float = ALPHA, record_every: int = 100) -> dict:
+          alpha: float = ALPHA, record_every: int = 100,
+          opponent: str = "random", snapshot_every: int = 100) -> dict:
     """自博弈训练 games 局，原地更新 model 的权重。
 
     每一局：
@@ -88,6 +90,11 @@ def train(model, rng, games: int, epsilon: float | None = None,
                       传数字 → 全程固定该探索率
         alpha         学习率
         record_every  每多少局记录一次误差（用于画训练曲线）
+        opponent      对手类型：
+                        "random" 纯随机（默认）
+                        "frozen" 每 snapshot_every 局冻结一次自己的快照
+                        "weak"   用当前自己 + ε=0.3（更弱的自己）
+        snapshot_every  "frozen" 模式下多久更新一次快照
 
     返回 dict：
         "games"          实际训练的局数
@@ -101,6 +108,8 @@ def train(model, rng, games: int, epsilon: float | None = None,
     异常：
         ValueError  games <= 0 或 record_every <= 0
     """
+    if opponent not in ("random", "frozen", "weak"):
+        raise ValueError(f"未知对手类型：{opponent}")
     if games <= 0:
         raise ValueError(f"games 必须为正，收到 {games}")
     if record_every <= 0:
@@ -116,6 +125,8 @@ def train(model, rng, games: int, epsilon: float | None = None,
     epsilon_start = None
     epsilon_end = None
 
+    snapshot = LinearModel(model.weights) if opponent == "frozen" else None
+
     for episode in range(games):
         current_epsilon = epsilon if epsilon is not None else epsilon_at(episode)
         if epsilon_start is None:
@@ -123,7 +134,17 @@ def train(model, rng, games: int, epsilon: float | None = None,
         epsilon_end = current_epsilon
 
         policy_color = BLACK if episode % 2 == 0 else WHITE
-        game = play_one(model, rng, current_epsilon, policy_color)
+
+        if opponent == "frozen":
+            if episode % snapshot_every == 0 and episode > 0:
+                snapshot.set_weights(model.weights)
+            game = play_one(model, rng, current_epsilon, policy_color,
+                            opponent_model=snapshot)
+        elif opponent == "weak":
+            game = play_one(model, rng, current_epsilon, policy_color,
+                            opponent_model=model, opponent_epsilon=0.3)
+        else:
+            game = play_one(model, rng, current_epsilon, policy_color)
         stats = update(model, game["samples"], game["winner"], alpha)
 
         updates += stats["updates"]
@@ -155,5 +176,6 @@ def train(model, rng, games: int, epsilon: float | None = None,
         "epsilon_start": epsilon_start,
         "epsilon_end": epsilon_end,
         "wins": wins,
+        "opponent": opponent,
         "history": history,
     }
