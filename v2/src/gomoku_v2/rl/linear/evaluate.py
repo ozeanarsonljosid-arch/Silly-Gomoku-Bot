@@ -103,6 +103,7 @@ def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
     return {
         "games": games,
         "mode": mode,
+        "opponent": "随机玩家（候选点等概率）",
         "wins": wins,
         "losses": losses,
         "draws": draws,
@@ -114,7 +115,8 @@ def evaluate(model: LinearModel, games: int = 300, seed: int = 0,
 
 def format_result(label: str, result: dict) -> str:
     """一行文字汇总，供命令行打印。"""
-    return (f"{label:<16} {result['games']:>4} 局（{result['mode']}）："
+    return (f"{label}  vs  {result.get('opponent', '随机玩家')}"
+            f"　{result['games']} 局（{result['mode']}）："
             f"胜 {result['wins']:>3} / 负 {result['losses']:>3} / 和 {result['draws']:>3}"
             f"　胜率 {result['win_rate']:.1%}")
 

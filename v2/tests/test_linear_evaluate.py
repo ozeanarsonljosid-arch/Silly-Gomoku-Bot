@@ -51,6 +51,7 @@ def test_format_result_mentions_the_numbers():
                                  "losses": 3, "draws": 3,
                                  "win_rate": 0.4, "loss_rate": 0.3, "draw_rate": 0.3})
 
+    assert "随机玩家" in text
     assert "10 局" in text
     assert "胜" in text and "负" in text and "和" in text
     assert "40.0%" in text
