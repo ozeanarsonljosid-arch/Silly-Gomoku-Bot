@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P7 第一次完整实验</title>
+<style>
+  body {
+    margin: 0; background: #020617; color: #e2e8f0;
+    font-family: "Segoe UI", "Microsoft YaHei", monospace;
+    line-height: 1.8; padding: 30px 18px 70px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .bad { color: #fb7185; }
+  .good { color: #34d399; }
+  a { color: #22d3ee; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>P7 第一次完整实验</h1>
+<div class="sub">2026-12-11 · Ozean-v4 · 自博弈 → 训练 → 评估</div>
+
+<div class="note">
+  <b>结论先行：</b>流程跑通，但这次结果<b>不能证明变强</b>。
+  训练前 4 胜 0 负，训练后 2 胜 2 负；评估只有 4 局，样本太小，
+  且训练损失虽下降，评估反而更差，属于典型的“小样本噪声 / 过拟合”。
+</div>
+
+<h2>配置</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>自博弈局数</td><td>5</td></tr>
+  <tr><td>自博弈每步模拟</td><td>5</td></tr>
+  <tr><td>训练 epoch</td><td>8</td></tr>
+  <tr><td>batch size</td><td>8</td></tr>
+  <tr><td>评估局数</td><td>4（交替黑白）</td></tr>
+  <tr><td>评估对手</td><td>随机玩家</td></tr>
+  <tr><td>每局最多手数</td><td>225</td></tr>
+  <tr><td>seed</td><td>42</td></tr>
+</table>
+
+<h2>自博弈</h2>
+<pre>5 局全部下完
+手数：72 / 100 / 88 / 39 / 89
+样本：388 条 (position, π, z)</pre>
+
+<h2>训练曲线</h2>
+<table>
+  <tr><th>epoch</th><th>policy loss</th><th>value loss</th><th>total</th></tr>
+  <tr><td>1</td><td>5.206</td><td>0.952</td><td>6.158</td></tr>
+  <tr><td>2</td><td>5.202</td><td>0.894</td><td>6.096</td></tr>
+  <tr><td>3</td><td>5.199</td><td>0.894</td><td>6.093</td></tr>
+  <tr><td>4</td><td>5.194</td><td>0.889</td><td>6.083</td></tr>
+  <tr><td>5</td><td>5.186</td><td>0.875</td><td>6.061</td></tr>
+  <tr><td>6</td><td>5.165</td><td>0.867</td><td>6.031</td></tr>
+  <tr><td>7</td><td>5.137</td><td>0.859</td><td>5.996</td></tr>
+  <tr><td>8</td><td>5.101</td><td>0.801</td><td>5.902</td></tr>
+</table>
+
+<p>两个损失都在下降，说明“训练机器”在工作。</p>
+
+<h2>评估：训练前 vs 训练后</h2>
+<table>
+  <tr><th></th><th>胜</th><th>负</th><th>和</th><th>未完成</th></tr>
+  <tr><td>训练前</td><td class="good">4</td><td>0</td><td>0</td><td>0</td></tr>
+  <tr><td>训练后</td><td>2</td><td class="bad">2</td><td>0</td><td>0</td></tr>
+</table>
+
+<h2>怎么解释</h2>
+<ul>
+  <li><b>流程正确：</b>5 局自博弈 → 388 条样本 → 8 epoch → checkpoint，全部产出。</li>
+  <li><b>不能证明学习有效：</b>评估只有 4 局，随机波动极大；4-0 和 2-2 的差异不显著。</li>
+  <li><b>训练损失下降 ≠ 棋力提升：</b>只有 388 条样本、5 次模拟/步，网络很容易过拟合这几局。</li>
+  <li><b>随机玩家太弱：</b>未训练 MCTS 就能 4-0，说明这个基线区分度不够。</li>
+</ul>
+
+<h2>产物</h2>
+<pre>v4/runs/experiments/p7-full/
+├── checkpoint.pt   模型 + 优化器
+├── weights.pt      仅模型权重（推理用）
+├── config.json
+├── history.json
+└── summary.json</pre>
+
+<p>权重可这样加载：</p>
+<pre>from ozean_v4.net.model import OzeanNet
+model = OzeanNet.load("runs/experiments/p7-full/weights.pt")</pre>
+
+<h2>下一步</h2>
+<ol>
+  <li>把评估局数提到 20~50，并固定随机种子；</li>
+  <li>自博弈局数提到 50~100，每步模拟数提到 20~30；</li>
+  <li>训练前/后使用同一批固定开局，做配对比较；</li>
+  <li>把 weights.pt 接进网页，实际手玩测试；</li>
+  <li>只有评估稳定提升，才继续调网络/训练。</li>
+</ol>
+
+<footer>
+  实验记录 · Ozean-v4 · 2026-12-11 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>

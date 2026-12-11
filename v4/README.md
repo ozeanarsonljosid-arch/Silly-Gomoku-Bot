@@ -15,7 +15,8 @@ P3：自博弈（28 passed；OzeanNet → evaluator，一局 (s,π,z)）
 P4：训练循环（36 passed；Buffer + 两个损失 + checkpoint）
 P5：评估（42 passed；随机基线 + 固定开局 + 交替黑白）
 P6：API / 网页（49 passed；HTTP + 静态页面）
-下一步：P7 完整实验（自博弈 + 训练 + 评估）
+P7：完整实验（50 passed；首次 4-0 → 2-2，流程通但不显著）
+下一步：扩大评估样本 / 接训练权重 / 收尾
 ```
 
 ## 运行网页
@@ -58,6 +59,7 @@ http://127.0.0.1:8000/
 - [**实施计划（HTML）**](docs/plan/index.html)：先做什么、怎么验收、算力与云端判断
 - [**Classroom（HTML，从这里开始）**](docs/classroom/index.html)：一课一个概念，带交互检查题
 - [模型详解（HTML）](docs/模型详解.html)：输入平面、CNN 结构、前向示例、MCTS、训练循环、v3 对比
+- [P7 第一次完整实验](docs/实验记录/2026-12-11-P7-第一次实验.html)：5 局自博弈 → 388 样本 → 8 epoch → 4-0/2-2
 
 ## 与 v3 的关系
 
