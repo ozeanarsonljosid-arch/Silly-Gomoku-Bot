@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "v1" / "src"))
 
 from ozean_v4.env.board import BLACK, is_over, new_game, play, winner  # noqa: E402
 from ozean_v4.net.evaluator import NetEvaluator  # noqa: E402
-from ozean_v4.net.model import OzeanNet  # noqa: E402
+from ozean_v4.net.model import load_model  # noqa: E402
 from ozean_v4.players import MCTSPlayer  # noqa: E402
 
 
@@ -74,7 +74,7 @@ def main() -> int:
     parser.add_argument("--max-plies", type=int, default=225)
     args = parser.parse_args()
 
-    model = OzeanNet.load(args.weights)
+    model = load_model(args.weights)
     v4 = MCTSPlayer(
         NetEvaluator(model),
         simulations=args.simulations,

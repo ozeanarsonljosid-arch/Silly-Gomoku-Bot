@@ -20,7 +20,7 @@ from torch.nn import functional as F
 
 from ozean_v4.data.katago import load_shards
 from ozean_v4.net.evaluator import NetEvaluator
-from ozean_v4.net.model import OzeanNet
+from ozean_v4.net.model import OzeanNet, load_model
 from ozean_v4.players import MCTSPlayer
 from ozean_v4.selfplay import Sample, play_game
 from ozean_v4.tactics import evaluate_tactics
@@ -187,8 +187,8 @@ def run_katago_rl(
     )
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    student = OzeanNet.load(config.init_weights)
-    reference = OzeanNet.load(config.init_weights)
+    student = load_model(config.init_weights)
+    reference = load_model(config.init_weights)
     reference.eval()
     for parameter in reference.parameters():
         parameter.requires_grad_(False)

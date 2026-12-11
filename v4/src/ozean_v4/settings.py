@@ -57,6 +57,8 @@ def latest_weights() -> Path | None:
     candidates = (
         list((V4_ROOT / "runs" / "experiments").glob("*/weights.pt"))
         + list((V4_ROOT / "runs" / "iterative").glob("*/weights.pt"))
+        + list((V4_ROOT / "runs" / "katago_rl").glob("*/weights.pt"))
+        + list((V4_ROOT / "runs" / "katago").glob("*/weights.pt"))
     )
     if not candidates:
         return None

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>60k vs 60 万：参数量对比</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>60k vs 60 万：参数量对比</h1>
+<div class="sub">2026-12-12 · 128 通道 × 2 残差块 · 同一批 KataGo 子集</div>
+
+<div class="note">
+  <b>结论：</b>参数量从 60,610 提到 603,650（约 10 倍），
+  同一批 19,968 条数据上 val policy 从 3.433 降到 3.098；
+  对 v1 从 3/6 提升到 <b>6/6</b>；
+  对 v3 仍然 <b>0/6</b>。
+  参数 scaling 有效，但没跨过 v3 的搜索优势。
+</div>
+
+<h2>一、架构</h2>
+<table>
+  <tr><th></th><th>小模型</th><th>大模型</th></tr>
+  <tr><td>输入</td><td>3×15×15</td><td>3×15×15</td></tr>
+  <tr><td>主干</td><td>3 层 3×3 卷积</td><td>stem + 2 个残差块</td></tr>
+  <tr><td>通道</td><td>32 / 64 / 64</td><td>128</td></tr>
+  <tr><td>policy</td><td>1×1 conv → 225</td><td>1×1 conv → 225</td></tr>
+  <tr><td>value</td><td>GAP → 64 → 1</td><td>GAP → 64 → 1</td></tr>
+  <tr><td>参数</td><td>60,610</td><td><b>603,650</b></td></tr>
+</table>
+
+<h2>二、同一批数据预训练</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>train</td><td>20 shard × 1,000 = 19,968 条</td></tr>
+  <tr><td>val</td><td>511 条</td></tr>
+  <tr><td>epoch</td><td>2</td></tr>
+  <tr><td>batch</td><td>16</td></tr>
+</table>
+
+<table>
+  <tr><th>模型</th><th>val policy</th><th>val value</th><th>裸战术</th><th>带护栏</th></tr>
+  <tr><td>60k</td><td>3.433</td><td>0.601</td><td>8 / 8</td><td>8 / 8</td></tr>
+  <tr><td><b>603k</b></td><td class="good">3.098</td><td>0.601</td><td>8 / 8</td><td>8 / 8</td></tr>
+</table>
+
+<p>参数多 10 倍，policy 明显更低；战术题两者都饱和。</p>
+
+<h2>三、Reference KL 自博弈</h2>
+<pre>自博弈 2 轮 × 5 局 × 100 模拟
+lr 1e-4，β=0.2，25% KataGo 回放</pre>
+
+<table>
+  <tr><th>轮</th><th>val policy</th><th>val value</th><th>KL</th><th>裸战术</th></tr>
+  <tr><td>1</td><td>3.240</td><td>0.592</td><td>0.075</td><td>8 / 8</td></tr>
+  <tr><td>2</td><td>3.235</td><td>0.601</td><td>0.119</td><td>8 / 8</td></tr>
+</table>
+
+<p>用时 125.7 秒；比小模型没有明显变慢，因为自博弈局面数少。</p>
+
+<h2>四、Head-to-head（各 6 局）</h2>
+<table>
+  <tr><th>模型</th><th>对 v3</th><th>对 v1</th></tr>
+  <tr><td>小模型 + KL</td><td class="bad">0 / 6</td><td>3 / 6</td></tr>
+  <tr><td><b>大模型 + KL</b></td><td class="bad">0 / 6</td><td class="good"><b>6 / 6</b></td></tr>
+</table>
+
+<p>大模型终于稳定赢 v1；但对 v3 仍然全败。</p>
+
+<h2>五、网页延迟</h2>
+<table>
+  <tr><th>模型</th><th>100 模拟/步</th></tr>
+  <tr><td>60k</td><td>约 0.1 秒</td></tr>
+  <tr><td>603k</td><td>约 0.45 秒</td></tr>
+</table>
+
+<p>大模型网页仍可用，只是每步慢约 4 倍。</p>
+
+<h2>六、怎么解释</h2>
+<ul>
+  <li><b>参数 scaling 有效：</b>同一批数据，val policy 3.433→3.098；</li>
+  <li><b>对 v1 明显提升：</b>3/6→6/6；</li>
+  <li><b>对 v3 没用：</b>0/6→0/6；</li>
+  <li><b>原因是搜索：</b>v3 是 αβ 深度 6 + 2 秒；v4 是 100 次 MCTS；</li>
+  <li><b>不是容量不够，是搜索不够深。</b></li>
+</ul>
+
+<h2>七、下一步</h2>
+<ol>
+  <li>VCF/战术求解器：补“算得深”；</li>
+  <li>候选裁剪 / 树复用：让 100 模拟覆盖更有效；</li>
+  <li>继续扩到 1.2M/4 blocks：只有在搜索修好后才有意义。</li>
+</ol>
+
+<h2>八、产物</h2>
+<pre>v4/runs/katago/ref-small-20x1000/weights.pt  60k baseline
+v4/runs/katago/ref-large-20x1000/weights.pt  603k reference
+v4/runs/katago_rl/large-kl02/weights.pt      603k + KL
+</pre>
+
+<footer>
+  参数量对比 · Ozean-v4 · 2026-12-12 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>

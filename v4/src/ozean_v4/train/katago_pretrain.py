@@ -23,7 +23,7 @@ import torch
 
 from ozean_v4.data.katago import load_shards
 from ozean_v4.net.evaluator import NetEvaluator
-from ozean_v4.net.model import OzeanNet
+from ozean_v4.net.model import OzeanNet, OzeanNetLarge
 from ozean_v4.players import MCTSPlayer
 from ozean_v4.tactics import evaluate_tactics
 from ozean_v4.train.loop import (
@@ -43,6 +43,7 @@ class KatagoPretrainConfig:
 
     shards: int = 10
     val_shards: int = 2
+    model_arch: str = "small"
     limit_per_shard: int | None = 4000
     epochs: int = 5
     batch_size: int = 16
@@ -109,7 +110,10 @@ def run_katago_pretrain(
     )
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    model = OzeanNet()
+    if config.model_arch == "large":
+        model = OzeanNetLarge()
+    else:
+        model = OzeanNet()
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
 
     started = time.perf_counter()

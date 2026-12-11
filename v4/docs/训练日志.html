@@ -277,8 +277,28 @@ value 头：GAP → FC 64 → 1 → tanh
       预训练解决“会不会看棋”，不解决“算得够不够深”。
     </div>
   </div>
+
   <div class="entry">
-    <div class="when">阶段 13 · 现在</div>
+    <div class="when">阶段 14 · 参数量 ×10</div>
+    <h3>大模型终于稳定赢 v1，但还是打不过 v3</h3>
+    <p>
+      128 通道 × 2 残差块，603,650 参数。
+      同一批 19,968 条数据：val policy 3.433 → 3.098；
+      KL 自博弈后 3.235；裸战术 8/8。
+    </p>
+    <p>
+      Head-to-head：对 v1 从 3/6 提升到 <b>6/6</b>；
+      对 v3 仍然 <b>0/6</b>。
+    </p>
+    <div class="note rose">
+      <b>第八个教训：</b>参数 scaling 真的有用，
+      但它修的是“先验/容量”；
+      v3 的 αβ 深度 6 仍然压着 100 次 MCTS。
+      下一步该修搜索，而不是继续堆参数。
+    </div>
+  </div>
+  <div class="entry">
+    <div class="when">阶段 15 · 现在</div>
     <h3>能玩，但还不是“强”</h3>
     <p>
       当前网页默认加载最新实验权重，

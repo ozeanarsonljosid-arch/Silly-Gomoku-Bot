@@ -26,7 +26,7 @@ from torch.nn import functional as F
 
 from ozean_v4.eval import evaluate
 from ozean_v4.net.evaluator import NetEvaluator
-from ozean_v4.net.model import OzeanNet
+from ozean_v4.net.model import OzeanNet, load_model
 from ozean_v4.players import MCTSPlayer, RandomPlayer
 from ozean_v4.selfplay import Sample, play_game
 from ozean_v4.train.buffer import ReplayBuffer
@@ -256,7 +256,7 @@ def run_iterative_experiment(config: IterativeConfig, *, log=print) -> dict:
 
     seed = config.seed
     if config.init_weights:
-        model = OzeanNet.load(config.init_weights)
+        model = load_model(config.init_weights)
     else:
         model = OzeanNet()
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)

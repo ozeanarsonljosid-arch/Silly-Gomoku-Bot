@@ -42,7 +42,7 @@ from ozean_v4.env.board import (
     play,
 )
 from ozean_v4.net.evaluator import NetEvaluator
-from ozean_v4.net.model import OzeanNet
+from ozean_v4.net.model import OzeanNet, load_model
 from ozean_v4.players import MCTSPlayer, RandomPlayer
 from ozean_v4 import settings
 
@@ -101,13 +101,14 @@ class GameHTTPServer(ThreadingHTTPServer):
         self.random_opening = random_opening
         self.opening_radius = opening_radius
 
-        # 建网络；如果给了权重文件，就加载训练权重。
-        model = OzeanNet()
+        # 建网络；如果给了权重文件，就按 state_dict 形状选择架构。
         self.weights_path = Path(weights_path) if weights_path else None
         self.trained = False
         if self.weights_path is not None:
-            _load_model_weights(model, self.weights_path)
+            model = load_model(self.weights_path)
             self.trained = True
+        else:
+            model = OzeanNet()
 
         # 所有对局共用一个 NetEvaluator（模型只读，可共享）。
         self.evaluator = NetEvaluator(model)

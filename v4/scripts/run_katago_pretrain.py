@@ -22,6 +22,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="KataGo-Gomoku 蒸馏预训练")
     parser.add_argument("--shards", type=int, default=10)
     parser.add_argument("--val-shards", type=int, default=2)
+    parser.add_argument("--arch", choices=("small", "large"), default="small")
     parser.add_argument("--limit-per-shard", type=int, default=4000)
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=16)
@@ -34,6 +35,7 @@ def main() -> int:
     config = KatagoPretrainConfig(
         shards=args.shards,
         val_shards=args.val_shards,
+        model_arch=args.arch,
         limit_per_shard=args.limit_per_shard,
         epochs=args.epochs,
         batch_size=args.batch_size,

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 
-from ozean_v4.net.model import OzeanNet, count_parameters
+from ozean_v4.net.model import OzeanNet, OzeanNetLarge, count_parameters, load_model
 
 TEST_RUNS = Path(__file__).resolve().parents[1] / "runs" / "_test"
 
@@ -64,3 +64,42 @@ def test_save_and_load_roundtrip():
             TEST_RUNS.rmdir()
         except OSError:
             pass
+
+def test_large_model_parameter_count_and_forward():
+    model = OzeanNetLarge()
+    assert count_parameters(model) == 603650
+
+    x = torch.zeros(2, 3, 15, 15)
+    logits, value = model(x)
+
+    assert logits.shape == (2, 225)
+    assert value.shape == (2,)
+    assert torch.all(value >= -1) and torch.all(value <= 1)
+
+
+def test_load_model_selects_small_or_large():
+    import shutil
+    import uuid
+    from pathlib import Path as _Path
+
+    root = _Path(__file__).resolve().parents[1] / "runs" / "_test"
+    run_dir = root / uuid.uuid4().hex
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        small_path = run_dir / "small.pt"
+        large_path = run_dir / "large.pt"
+        OzeanNet().save(small_path)
+        OzeanNetLarge().save(large_path)
+
+        small = load_model(small_path)
+        large = load_model(large_path)
+
+        assert type(small) is OzeanNet
+        assert type(large) is OzeanNetLarge
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        try:
+            root.rmdir()
+        except OSError:
+            pass
+

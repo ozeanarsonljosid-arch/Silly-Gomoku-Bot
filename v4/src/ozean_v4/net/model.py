@@ -129,6 +129,75 @@ class OzeanNet(nn.Module):
         return model
 
 
+class ResidualBlock(nn.Module):
+    """128 通道残差块：两层 3×3 卷积 + BatchNorm + 跳连。"""
+
+    def __init__(self, channels: int = 128) -> None:
+        super().__init__()
+        self.conv1 = nn.Conv2d(channels, channels, 3, padding=1)
+        self.bn1 = nn.BatchNorm2d(channels)
+        self.conv2 = nn.Conv2d(channels, channels, 3, padding=1)
+        self.bn2 = nn.BatchNorm2d(channels)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        residual = x
+        x = F.relu(self.bn1(self.conv1(x)))
+        x = self.bn2(self.conv2(x))
+        return F.relu(x + residual)
+
+
+class OzeanNetLarge(OzeanNet):
+    """约 63 万参数版本：128 通道 + 2 个残差块。
+
+    输入/输出接口和 OzeanNet 完全一致；
+    旧权重仍是 OzeanNet（60,610），新权重用这个类加载。
+    """
+
+    def __init__(self, channels: int = 128, blocks: int = 2) -> None:
+        super(OzeanNet, self).__init__()
+        self.channels = channels
+
+        self.stem = nn.Conv2d(3, channels, 3, padding=1)
+        self.stem_bn = nn.BatchNorm2d(channels)
+        self.blocks = nn.ModuleList(
+            [ResidualBlock(channels) for _ in range(blocks)]
+        )
+
+        self.policy = nn.Conv2d(channels, 1, 1)
+        self.value_fc1 = nn.Linear(channels, 64)
+        self.value_fc2 = nn.Linear(64, 1)
+
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        x = F.relu(self.stem_bn(self.stem(x)))
+        for block in self.blocks:
+            x = block(x)
+
+        logits = self.policy(x).flatten(1)
+        pooled = x.mean(dim=(2, 3))
+        value = torch.tanh(self.value_fc2(F.relu(self.value_fc1(pooled))))
+        return logits, value.squeeze(-1)
+
+
+def load_model(path, map_location="cpu") -> OzeanNet:
+    """按 state_dict 的形状自动选择 60k 还是 63 万参数架构。
+
+    支持：
+      · weights.pt：直接 state_dict；
+      · checkpoint.pt：{"model": state_dict, ...}。
+    """
+    state = torch.load(path, map_location=map_location)
+    if isinstance(state, dict) and "model" in state:
+        state = state["model"]
+
+    if any(key.startswith("stem.") for key in state):
+        model: OzeanNet = OzeanNetLarge()
+    else:
+        model = OzeanNet()
+    model.load_state_dict(state)
+    return model
+
+
+
 def count_parameters(model: nn.Module) -> int:
     """统计可训练参数总数。
 
