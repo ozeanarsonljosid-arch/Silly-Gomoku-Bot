@@ -46,12 +46,11 @@ HUMAN_GAMES_DIR = V4_ROOT / "runs" / "human_games"
 # 只在前几手给 MCTS 根节点加一点 Dirichlet 噪声，
 # 让每局开局不完全一样；中后盘不加，避免主动下坏棋。
 WEB_NOISE = True
-WEB_NOISE_EPSILON = 0.5     # 开局噪声；前两手用 0.5
-WEB_NOISE_PLIES = 2         # 电脑前两手；第一手随机开局，第二手开始加噪声
+WEB_NOISE_EPSILON = 0.3     # 只给前两步加 0.3 噪声
+WEB_NOISE_PLIES = 2         # 只给前两步加噪声
 
-# 第一手用中心附近随机开局，保证每局开头不同；
-# 第二手开始用 0.5 根噪声。
-WEB_RANDOM_OPENING = True
+# 关闭中心随机开局；只靠前两步的根噪声产生变化。
+WEB_RANDOM_OPENING = False
 WEB_OPENING_RADIUS = 2      # 以天元为中心，半径 2 的 5×5 区域
 
 # ── 权重 ──────────────────────────────────────────────────
