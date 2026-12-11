@@ -9,3 +9,5 @@ __pycache__/
 *.toc
 docs/*-*.png
 .uv-cache/
+pytest-cache-files-*/
+.pytest_cache/
