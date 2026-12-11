@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v4 模型详解：小 CNN + MCTS</title>
+<style>
+  :root {
+    --bg: #020617;
+    --panel: #0f172a;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --cyan: #22d3ee;
+    --green: #34d399;
+    --violet: #a78bfa;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --orange: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "JetBrains Mono", "Cascadia Mono", "Consolas",
+                 "Microsoft YaHei", monospace;
+    line-height: 1.75; padding: 32px 20px 80px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 22px; margin-bottom: 30px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+         background: var(--cyan); margin-right: 10px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .4 } }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 14px; }
+  nav {
+    margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px;
+  }
+  nav a {
+    color: var(--muted); text-decoration: none; font-size: 12px;
+    border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px;
+  }
+  nav a:hover { color: var(--cyan); border-color: var(--cyan); }
+
+  section { margin: 34px 0; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  h2 .num { color: var(--cyan); margin-right: 8px; }
+  h3 { font-size: 15px; margin: 22px 0 8px; color: var(--cyan); }
+  p { margin: 8px 0; color: var(--text); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  code, .mono { font-family: inherit; }
+  code { background: #111c31; border: 1px solid var(--border);
+         border-radius: 4px; padding: 1px 5px; color: var(--green); font-size: .92em; }
+  pre {
+    background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; font-size: 13px; color: #cbd5e1;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px; margin: 14px 0;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 900px) {
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    body { padding: 20px 12px 60px; }
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td code { white-space: nowrap; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 5px 0; }
+  .tag {
+    display: inline-block; font-size: 11px; border-radius: 999px;
+    padding: 2px 8px; margin-right: 6px; border: 1px solid;
+  }
+  .tag.cyan { color: var(--cyan); border-color: var(--cyan); }
+  .tag.green { color: var(--green); border-color: var(--green); }
+  .tag.amber { color: var(--amber); border-color: var(--amber); }
+  .tag.violet { color: var(--violet); border-color: var(--violet); }
+  .note { border-left: 3px solid var(--amber); padding: 8px 14px;
+          background: rgba(251,191,36,.06); border-radius: 0 8px 8px 0; margin: 12px 0; }
+  .note.cyan { border-left-color: var(--cyan); background: rgba(34,211,238,.06); }
+  .note.rose { border-left-color: var(--rose); background: rgba(251,113,133,.06); }
+  .formula {
+    background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; margin: 10px 0; overflow-x: auto;
+    font-size: 14px; color: #e2e8f0;
+  }
+  .formula .hl { color: var(--cyan); }
+  .formula .num { color: var(--green); }
+  figure { margin: 14px 0; }
+  figcaption { color: var(--dim); font-size: 12px; margin-top: 6px; text-align: center; }
+  svg { display: block; width: 100%; height: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+  footer { margin-top: 50px; padding-top: 18px; border-top: 1px solid var(--border);
+           color: var(--dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1><span class="dot"></span>v4 模型详解：小 CNN + MCTS</h1>
+  <p class="sub">从"3 张棋盘平面"到"网络给直觉、MCTS 做搜索"——不写代码，只讲清楚这个模型是什么。</p>
+  <nav>
+    <a href="#summary">一页摘要</a>
+    <a href="#input">输入</a>
+    <a href="#cnn">网络</a>
+    <a href="#forward">前向示例</a>
+    <a href="#mcts">MCTS</a>
+    <a href="#train">训练</a>
+    <a href="#compare">与 v3 对比</a>
+    <a href="#glossary">术语</a>
+  </nav>
+</header>
+
+<!-- ============================================================ -->
+<section id="summary">
+  <h2><span class="num">01</span>一页摘要</h2>
+  <div class="card">
+    <p><b>一句话：</b>v4 用一个"看图的小网络"给每个空位打分，再用 MCTS 把这份直觉变成真正的搜索。</p>
+<pre>棋盘 15×15
+  │ 编码成 3 个平面（我方 / 对方 / 行棋方）
+  ▼
+小 CNN（约 6 万参数）
+  ├─ policy：225 个空位的偏好（logits）
+  └─ value ：当前行棋方的胜率（−1 ~ +1）
+  ▼
+MCTS（PUCT）：用 policy 当先验、value 当评估，模拟 100 次
+  ▼
+按访问次数（π）落子</pre>
+    <div class="grid3">
+      <div class="card" style="margin:0">
+        <span class="tag cyan">输入</span>
+        <p class="small">3 × 15 × 15 的 0/1 平面，<b>不再</b>手工统计窗口。</p>
+      </div>
+      <div class="card" style="margin:0">
+        <span class="tag green">网络</span>
+        <p class="small">3 层 3×3 卷积 + 两个头；约 6 万参数。</p>
+      </div>
+      <div class="card" style="margin:0">
+        <span class="tag violet">搜索</span>
+        <p class="small">MCTS：选择 → 扩展 → 回传；每步 100 次模拟起步。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="input">
+  <h2><span class="num">02</span>输入：3 张 15×15 的"图"</h2>
+  <p>网络不认识"活三""眠三"，它只看到三张图：</p>
+
+  <figure>
+    <svg viewBox="0 0 900 300" role="img" aria-label="三个输入平面">
+      <!-- 平面 1 -->
+      <g transform="translate(20,20)">
+        <text x="0" y="0" fill="#22d3ee" font-size="13" font-weight="600">平面 0：我方棋子</text>
+        <rect x="0" y="12" width="240" height="240" rx="8" fill="#0b1220" stroke="#334155"/>
+        <g stroke="#1e293b" stroke-width="1">
+          <!-- 15x15 grid lines, spacing 16 -->
+          <g id="g1"></g>
+        </g>
+        <!-- 示意棋子：用少量石子和网格 -->
+        <g fill="none" stroke="#1e293b" stroke-width="1">
+          <path d="M16 12 V252 M32 12 V252 M48 12 V252 M64 12 V252 M80 12 V252 M96 12 V252 M112 12 V252 M128 12 V252 M144 12 V252 M160 12 V252 M176 12 V252 M192 12 V252 M208 12 V252 M224 12 V252"/>
+          <path d="M0 28 H240 M0 44 H240 M0 60 H240 M0 76 H240 M0 92 H240 M0 108 H240 M0 124 H240 M0 140 H240 M0 156 H240 M0 172 H240 M0 188 H240 M0 204 H240 M0 220 H240 M0 236 H240"/>
+        </g>
+        <circle cx="112" cy="108" r="6" fill="#020617" stroke="#22d3ee"/>
+        <circle cx="128" cy="124" r="6" fill="#020617" stroke="#22d3ee"/>
+        <circle cx="144" cy="140" r="6" fill="#020617" stroke="#22d3ee"/>
+        <circle cx="96" cy="92" r="6" fill="#020617" stroke="#22d3ee"/>
+        <text x="120" y="280" fill="#64748b" font-size="11" text-anchor="middle">每个格子 0/1</text>
+      </g>
+
+      <!-- 平面 2 -->
+      <g transform="translate(330,20)">
+        <text x="0" y="0" fill="#fbbf24" font-size="13" font-weight="600">平面 1：对方棋子</text>
+        <rect x="0" y="12" width="240" height="240" rx="8" fill="#0b1220" stroke="#334155"/>
+        <g fill="none" stroke="#1e293b" stroke-width="1">
+          <path d="M16 12 V252 M32 12 V252 M48 12 V252 M64 12 V252 M80 12 V252 M96 12 V252 M112 12 V252 M128 12 V252 M144 12 V252 M160 12 V252 M176 12 V252 M192 12 V252 M208 12 V252 M224 12 V252"/>
+          <path d="M0 28 H240 M0 44 H240 M0 60 H240 M0 76 H240 M0 92 H240 M0 108 H240 M0 124 H240 M0 140 H240 M0 156 H240 M0 172 H240 M0 188 H240 M0 204 H240 M0 220 H240 M0 236 H240"/>
+        </g>
+        <circle cx="160" cy="156" r="6" fill="#f8fafc" stroke="#fbbf24"/>
+        <circle cx="176" cy="140" r="6" fill="#f8fafc" stroke="#fbbf24"/>
+        <circle cx="192" cy="124" r="6" fill="#f8fafc" stroke="#fbbf24"/>
+        <text x="120" y="280" fill="#64748b" font-size="11" text-anchor="middle">每个格子 0/1</text>
+      </g>
+
+      <!-- 平面 3 -->
+      <g transform="translate(640,20)">
+        <text x="0" y="0" fill="#a78bfa" font-size="13" font-weight="600">平面 2：行棋方颜色</text>
+        <rect x="0" y="12" width="240" height="240" rx="8" fill="#0b1220" stroke="#334155"/>
+        <rect x="8" y="20" width="224" height="224" rx="4" fill="#a78bfa" opacity="0.35"/>
+        <text x="120" y="138" fill="#e2e8f0" font-size="22" text-anchor="middle">全 0 或全 1</text>
+        <text x="120" y="280" fill="#64748b" font-size="11" text-anchor="middle">告诉网络"轮到谁"</text>
+      </g>
+    </svg>
+    <figcaption>三个平面对应网络的三个输入通道；每格 0/1。</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>为什么不用 v3 的 64 维窗口计数</h3>
+      <ul>
+        <li>窗口计数是"手工设计的特征"，已经决定了模型能看见什么；</li>
+        <li>活三/眠三/双威胁是<b>关系</b>，线性权重表达不了；</li>
+        <li>原始棋盘让网络自己学这些局部形状，不用我们告诉它。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>3 个平面够不够</h3>
+      <ul>
+        <li>两颗子/空格/轮次都能表达；</li>
+        <li>可选加"上一手位置"作为第 4 个平面；</li>
+        <li>v4 先用 3 个，保持简单。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="cnn">
+  <h2><span class="num">03</span>网络：3 层卷积 + 两个头</h2>
+
+  <figure>
+    <svg viewBox="0 0 1100 420" role="img" aria-label="CNN 结构">
+      <defs>
+        <marker id="ar" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+        </marker>
+      </defs>
+      <!-- Input -->
+      <g transform="translate(20,120)">
+        <rect width="150" height="150" rx="10" fill="rgba(8,51,68,.55)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="75" y="55" fill="#e2e8f0" font-size="13" text-anchor="middle" font-weight="600">输入</text>
+        <text x="75" y="78" fill="#94a3b8" font-size="12" text-anchor="middle">3 × 15 × 15</text>
+        <text x="75" y="98" fill="#64748b" font-size="11" text-anchor="middle">我方 / 对方 / 轮次</text>
+      </g>
+      <line x1="170" y1="195" x2="220" y2="195" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
+
+      <!-- Conv1 -->
+      <g transform="translate(225,105)">
+        <rect width="160" height="180" rx="10" fill="rgba(6,78,59,.5)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="80" y="52" fill="#e2e8f0" font-size="13" text-anchor="middle">Conv 3×3</text>
+        <text x="80" y="76" fill="#94a3b8" font-size="12" text-anchor="middle">3 → 32</text>
+        <text x="80" y="98" fill="#64748b" font-size="11" text-anchor="middle">32 × 15 × 15</text>
+        <text x="80" y="122" fill="#64748b" font-size="11" text-anchor="middle">+ ReLU</text>
+      </g>
+      <line x1="385" y1="195" x2="435" y2="195" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
+
+      <!-- Conv2 -->
+      <g transform="translate(440,105)">
+        <rect width="160" height="180" rx="10" fill="rgba(6,78,59,.5)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="80" y="52" fill="#e2e8f0" font-size="13" text-anchor="middle">Conv 3×3</text>
+        <text x="80" y="76" fill="#94a3b8" font-size="12" text-anchor="middle">32 → 64</text>
+        <text x="80" y="98" fill="#64748b" font-size="11" text-anchor="middle">64 × 15 × 15</text>
+        <text x="80" y="122" fill="#64748b" font-size="11" text-anchor="middle">+ ReLU</text>
+      </g>
+      <line x1="600" y1="195" x2="650" y2="195" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
+
+      <!-- Conv3 -->
+      <g transform="translate(655,105)">
+        <rect width="160" height="180" rx="10" fill="rgba(6,78,59,.5)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="80" y="52" fill="#e2e8f0" font-size="13" text-anchor="middle">Conv 3×3</text>
+        <text x="80" y="76" fill="#94a3b8" font-size="12" text-anchor="middle">64 → 64</text>
+        <text x="80" y="98" fill="#64748b" font-size="11" text-anchor="middle">64 × 15 × 15</text>
+        <text x="80" y="122" fill="#64748b" font-size="11" text-anchor="middle">+ ReLU</text>
+      </g>
+
+      <!-- Branches -->
+      <line x1="815" y1="150" x2="870" y2="90" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
+      <line x1="815" y1="240" x2="870" y2="300" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar)"/>
+
+      <!-- Policy head -->
+      <g transform="translate(875,35)">
+        <rect width="190" height="105" rx="10" fill="rgba(76,29,149,.45)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="95" y="34" fill="#e2e8f0" font-size="13" text-anchor="middle">Policy 头</text>
+        <text x="95" y="56" fill="#94a3b8" font-size="11" text-anchor="middle">Conv 1×1 → 1 通道</text>
+        <text x="95" y="78" fill="#94a3b8" font-size="11" text-anchor="middle">15×15 = 225 logits</text>
+      </g>
+
+      <!-- Value head -->
+      <g transform="translate(875,265)">
+        <rect width="190" height="120" rx="10" fill="rgba(120,53,15,.4)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="95" y="34" fill="#e2e8f0" font-size="13" text-anchor="middle">Value 头</text>
+        <text x="95" y="56" fill="#94a3b8" font-size="11" text-anchor="middle">全局平均 64 → FC 64</text>
+        <text x="95" y="78" fill="#94a3b8" font-size="11" text-anchor="middle">→ FC 1 → tanh</text>
+        <text x="95" y="100" fill="#fbbf24" font-size="11" text-anchor="middle">1 个数（−1 ~ +1）</text>
+      </g>
+    </svg>
+    <figcaption>输入 3×15×15；三层 3×3 卷积后分两个头。</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>3×3 卷积在做什么</h3>
+      <ul>
+        <li>每次只看一个 3×3 小窗口，同一组权重扫过全盘；</li>
+        <li>学到"横/竖/斜的局部形状"；</li>
+        <li>不管出现在棋盘哪个位置，检测方式一样（平移不变）；</li>
+        <li>三层 3×3 的感受野是 7×7，足够看局部战术；全局信息交给 MCTS。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>参数量（约 6 万）</h3>
+      <table>
+        <tr><th>层</th><th>参数量</th></tr>
+        <tr><td>Conv 3→32</td><td>896</td></tr>
+        <tr><td>Conv 32→64</td><td>18,496</td></tr>
+        <tr><td>Conv 64→64</td><td>36,928</td></tr>
+        <tr><td>Policy 1×1</td><td>65</td></tr>
+        <tr><td>Value 头</td><td>~4,200</td></tr>
+        <tr><td><b>合计</b></td><td><b>~60,585</b></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="note cyan">
+    <b>输出怎么变成概率：</b>policy 头给出 225 个 logits；把已占格和非法格设为 −∞（mask），
+    其余做 softmax，得到每个空位的先验概率 P。value 头直接 tanh，范围 −1 ~ +1。
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="forward">
+  <h2><span class="num">04</span>一次前向传播的示例</h2>
+  <p>假设当前轮到黑棋，棋盘上已有几颗子：</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>输入张量</h3>
+<pre>shape = (3, 15, 15)
+
+平面 0（黑方棋子）: 0/1
+平面 1（白方棋子）: 0/1
+平面 2（轮次=黑）: 全 1</pre>
+    </div>
+    <div class="card">
+      <h3>逐层形状</h3>
+<pre>输入          3 × 15 × 15
+Conv 32      32 × 15 × 15
+Conv 64      64 × 15 × 15
+Conv 64      64 × 15 × 15
+Policy 头     1 × 15 × 15 → 225
+Value 头      1 个数</pre>
+    </div>
+  </div>
+
+  <h3>policy 输出（示意）</h3>
+  <table>
+    <tr><th>空位</th><th>logit</th><th>softmax 后 P</th></tr>
+    <tr><td><code>(7, 7)</code></td><td>2.3</td><td>0.31</td></tr>
+    <tr><td><code>(7, 8)</code></td><td>1.8</td><td>0.24</td></tr>
+    <tr><td><code>(8, 7)</code></td><td>1.2</td><td>0.16</td></tr>
+    <tr><td><code>(0, 0)</code></td><td>−4.0</td><td>0.00（几乎不可能）</td></tr>
+    <tr><td><code>(7, 7) 已占</code></td><td>−∞</td><td>0（mask）</td></tr>
+  </table>
+
+  <h3>value 输出（示意）</h3>
+  <div class="formula">
+    v = tanh(网络输出) ≈ <span class="num">0.62</span>
+    → 网络认为"黑棋现在约 62% 胜率"
+  </div>
+
+  <div class="note">
+    <b>注意：</b>这只是"看一眼"的直觉，不是最终决策。真正的落子由 MCTS 反复调用网络后决定。
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="mcts">
+  <h2><span class="num">05</span>MCTS：把直觉变成计算</h2>
+
+  <p>MCTS 不展开整棵树，而是"把模拟次数分给看起来有希望的分支"。</p>
+
+  <figure>
+    <svg viewBox="0 0 1000 430" role="img" aria-label="MCTS 树">
+      <defs>
+        <marker id="ar2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+        </marker>
+      </defs>
+
+      <!-- root -->
+      <g transform="translate(420,20)">
+        <rect width="160" height="62" rx="8" fill="rgba(8,51,68,.5)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="80" y="24" fill="#e2e8f0" font-size="12" text-anchor="middle">根节点（当前局面）</text>
+        <text x="80" y="44" fill="#94a3b8" font-size="11" text-anchor="middle">N=100  Q=0.55</text>
+      </g>
+
+      <!-- level 1 -->
+      <g transform="translate(120,150)">
+        <rect width="150" height="70" rx="8" fill="rgba(6,78,59,.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="75" y="24" fill="#e2e8f0" font-size="12" text-anchor="middle">候选 A</text>
+        <text x="75" y="44" fill="#94a3b8" font-size="11" text-anchor="middle">P=0.31 N=42 Q=0.71</text>
+        <text x="75" y="60" fill="#64748b" font-size="10" text-anchor="middle">看起来最好</text>
+      </g>
+      <g transform="translate(425,150)">
+        <rect width="150" height="70" rx="8" fill="rgba(6,78,59,.35)" stroke="#34d399" stroke-width="1.2"/>
+        <text x="75" y="24" fill="#e2e8f0" font-size="12" text-anchor="middle">候选 B</text>
+        <text x="75" y="44" fill="#94a3b8" font-size="11" text-anchor="middle">P=0.24 N=31 Q=0.52</text>
+      </g>
+      <g transform="translate(730,150)">
+        <rect width="150" height="70" rx="8" fill="rgba(6,78,59,.25)" stroke="#34d399" stroke-width="1"/>
+        <text x="75" y="24" fill="#e2e8f0" font-size="12" text-anchor="middle">候选 C</text>
+        <text x="75" y="44" fill="#94a3b8" font-size="11" text-anchor="middle">P=0.16 N=27 Q=0.40</text>
+      </g>
+
+      <!-- edges -->
+      <line x1="470" y1="82" x2="210" y2="148" stroke="#22d3ee" stroke-width="2" marker-end="url(#ar2)"/>
+      <line x1="500" y1="82" x2="500" y2="148" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar2)"/>
+      <line x1="530" y1="82" x2="790" y2="148" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar2)"/>
+
+      <!-- path down -->
+      <g transform="translate(120,270)">
+        <rect width="150" height="64" rx="8" fill="rgba(76,29,149,.4)" stroke="#a78bfa" stroke-width="1.2"/>
+        <text x="75" y="24" fill="#e2e8f0" font-size="11" text-anchor="middle">… 继续选到叶子</text>
+        <text x="75" y="44" fill="#94a3b8" font-size="10" text-anchor="middle">调用网络 → (P, v)</text>
+      </g>
+      <line x1="195" y1="220" x2="195" y2="268" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#ar2)"/>
+
+      <!-- backup -->
+      <g transform="translate(760,280)">
+        <rect width="210" height="98" rx="10" fill="rgba(251,146,60,.15)" stroke="#fb923c" stroke-width="1.2"/>
+        <text x="105" y="26" fill="#fb923c" font-size="12" text-anchor="middle">回传（Backup）</text>
+        <text x="105" y="48" fill="#94a3b8" font-size="11" text-anchor="middle">v 沿路径取负</text>
+        <text x="105" y="68" fill="#94a3b8" font-size="11" text-anchor="middle">更新 N、W、Q</text>
+        <text x="105" y="86" fill="#64748b" font-size="10" text-anchor="middle">每个节点都更新</text>
+      </g>
+    </svg>
+    <figcaption>MCTS 的树：根 → 候选 → … → 叶子；每次模拟都走一条路径并回传。</figcaption>
+  </figure>
+
+  <h3>每次模拟的四步</h3>
+  <div class="grid2">
+    <div class="card">
+      <h3>① 选择 Selection</h3>
+      <div class="formula">
+        PUCT = Q + c · P · √N<sub>parent</sub> / (1 + N<sub>child</sub>)
+      </div>
+      <p class="small">从根往下，每次选 PUCT 最大的子节点；Q 是平均价值，P 是网络先验。</p>
+    </div>
+    <div class="card">
+      <h3>② 扩展 Expansion</h3>
+      <p class="small">到叶子（没有展开过的局面）时，调用网络得到该局面的 policy 和 value。</p>
+    </div>
+    <div class="card">
+      <h3>③ 回传 Backup</h3>
+      <p class="small">value 沿路径“取负”往回传：我的好就是对方坏。更新每个节点的 N、W、Q。</p>
+    </div>
+    <div class="card">
+      <h3>④ 根节点噪声（自博弈）</h3>
+      <p class="small">P ← (1−ε)·P + ε·Dirichlet(α)，鼓励尝试不同开局。</p>
+    </div>
+  </div>
+
+  <h3>落子：访问次数 → π</h3>
+  <div class="formula">
+    π<sub>i</sub> = N<sub>i</sub> / Σ N<sub>j</sub> &nbsp;&nbsp;（每个根候选的访问次数归一化）
+    <br>
+    前几步按 π 采样（温度 T=1）；之后 T→0，取访问最多的一步。
+  </div>
+  <p class="small muted">自博弈时把这个 π 存下来，作为网络的“策略标签”。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="train">
+  <h2><span class="num">06</span>训练：网络怎么变强</h2>
+
+  <figure>
+    <svg viewBox="0 0 1060 300" role="img" aria-label="训练循环">
+      <defs>
+        <marker id="ar3" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+        </marker>
+      </defs>
+      <g transform="translate(20,90)">
+        <rect width="190" height="110" rx="10" fill="rgba(8,51,68,.5)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="95" y="34" fill="#e2e8f0" font-size="13" text-anchor="middle">当前网络 + MCTS</text>
+        <text x="95" y="58" fill="#94a3b8" font-size="11" text-anchor="middle">自博弈 K 局</text>
+        <text x="95" y="80" fill="#64748b" font-size="11" text-anchor="middle">带 Dirichlet 噪声</text>
+      </g>
+      <line x1="210" y1="145" x2="265" y2="145" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+      <g transform="translate(270,90)">
+        <rect width="190" height="110" rx="10" fill="rgba(76,29,149,.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="95" y="32" fill="#e2e8f0" font-size="13" text-anchor="middle">样本 (s, π, z)</text>
+        <text x="95" y="56" fill="#94a3b8" font-size="11" text-anchor="middle">s：局面</text>
+        <text x="95" y="76" fill="#94a3b8" font-size="11" text-anchor="middle">π：MCTS 访问分布</text>
+        <text x="95" y="96" fill="#94a3b8" font-size="11" text-anchor="middle">z：终局结果</text>
+      </g>
+      <line x1="460" y1="145" x2="515" y2="145" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+      <g transform="translate(520,90)">
+        <rect width="190" height="110" rx="10" fill="rgba(120,53,15,.4)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="95" y="32" fill="#e2e8f0" font-size="13" text-anchor="middle">Replay Buffer</text>
+        <text x="95" y="56" fill="#94a3b8" font-size="11" text-anchor="middle">保留最近 N 局</text>
+        <text x="95" y="76" fill="#64748b" font-size="11" text-anchor="middle">随机采样 mini-batch</text>
+      </g>
+      <line x1="710" y1="145" x2="765" y2="145" stroke="#64748b" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+      <g transform="translate(770,90)">
+        <rect width="190" height="110" rx="10" fill="rgba(6,78,59,.45)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="95" y="34" fill="#e2e8f0" font-size="13" text-anchor="middle">训练</text>
+        <text x="95" y="58" fill="#94a3b8" font-size="11" text-anchor="middle">策略 CE + 价值 MSE</text>
+        <text x="95" y="80" fill="#64748b" font-size="11" text-anchor="middle">更新网络参数</text>
+      </g>
+
+      <path d="M 865 200 L 865 250 L 115 250 L 115 202" fill="none" stroke="#64748b"
+            stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ar3)"/>
+      <text x="490" y="268" fill="#64748b" font-size="11" text-anchor="middle">循环：新网络 → 再自博弈</text>
+    </svg>
+    <figcaption>AlphaZero 式自博弈循环：网络 → MCTS → 样本 → 训练 → 新网络。</figcaption>
+  </figure>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>两个损失</h3>
+<pre>策略：L_p = − Σ π_a · log p_a
+价值：L_v = (z − v)²
+总损失：L = L_p + L_v</pre>
+      <p class="small muted">π 是 MCTS 的访问分布，不是网络的原始 policy。</p>
+    </div>
+    <div class="card">
+      <h3>一个重要区别</h3>
+      <ul>
+        <li>v3 学的是"终局 ±1"；</li>
+        <li>v4 的策略标签来自 MCTS 搜索，信息更密；</li>
+        <li>所以网络是在学"搜索后的判断"，不是"人怎么下"。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>算力预期（CPU）</h3>
+  <table>
+    <tr><th>每步模拟</th><th>每步耗时（估）</th><th>一局（40 步）</th><th>100 局</th></tr>
+    <tr><td>50</td><td>~0.1 s</td><td>~4 s</td><td>~7 分钟</td></tr>
+    <tr><td>100</td><td>~0.2 s</td><td>~8 s</td><td>~13 分钟</td></tr>
+    <tr><td>200</td><td>~0.4 s</td><td>~16 s</td><td>~27 分钟</td></tr>
+  </table>
+  <div class="note rose">
+    <b>现实预期：</b>CPU 上不可能复现完整 AlphaZero。v4 的目标是"跑通 + 能看到学习曲线"，
+    不是"超过 v3 的线性 + 搜索"。
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="compare">
+  <h2><span class="num">07</span>v3 vs v4：一张表</h2>
+  <table>
+    <tr><th>项</th><th>v3（线性 + 搜索）</th><th>v4（网络 + MCTS）</th></tr>
+    <tr><td>输入</td><td>64 维手工窗口计数</td><td><b>3 × 15 × 15 原始棋盘</b></td></tr>
+    <tr><td>模型</td><td>线性，64 参数</td><td>小 CNN，约 6 万参数</td></tr>
+    <tr><td>特征</td><td>人设计（活三/眠三…）</td><td><b>网络自己学</b></td></tr>
+    <tr><td>搜索</td><td>negamax + α-β</td><td>MCTS（PUCT）</td></tr>
+    <tr><td>训练目标</td><td>终局 ±1（MC）</td><td>MCTS 访问分布 π + 终局 z</td></tr>
+    <tr><td>先验</td><td>v1 手调权重</td><td>随机初始化（从零学）</td></tr>
+    <tr><td>优势</td><td>快、可解释、已验证能赢 v1</td><td>能学空间模式、上限更高</td></tr>
+    <tr><td>代价</td><td>表示受限于人设计</td><td>CPU 训练慢、需要大量对局</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section id="glossary">
+  <h2><span class="num">08</span>术语表 & 常见误解</h2>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>术语</h3>
+      <ul>
+        <li><b>policy</b>：每个空位的先验概率（225 维）。</li>
+        <li><b>value</b>：当前行棋方的胜率估计（−1~+1）。</li>
+        <li><b>PUCT</b>：MCTS 选择节点用的分数（Q + 先验项 + 探索项）。</li>
+        <li><b>π</b>：根节点访问次数归一化后的分布。</li>
+        <li><b>Replay Buffer</b>：存放最近自博弈样本的队列。</li>
+        <li><b>Dirichlet 噪声</b>：自博弈时给根节点先验加随机扰动。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>常见误解</h3>
+      <ul>
+        <li>❌ "网络直接决定落子" → 网络只给先验，MCTS 才决定。</li>
+        <li>❌ "policy 就是最终选择" → 最终选择是访问次数最多的点。</li>
+        <li>❌ "value 是全局胜率" → 是当前行棋方视角的胜率。</li>
+        <li>❌ "训练就是看人怎么下" → 训练标签来自 MCTS 自博弈。</li>
+        <li>❌ "CNN 能看全盘" → 三层感受野只有 7×7，全局靠 MCTS。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="note cyan" style="margin-top:18px">
+    <b>记住一句话：</b>
+    网络负责"哪些点看起来有希望"（policy）和"现在谁占优"（value）；
+    MCTS 负责"实际算一算"，并把结果变成下一次训练的标签。
+  </div>
+</section>
+
+<footer>
+  v4 · 模型详解 · 2026-12-11 · 纯静态 HTML（无外部依赖）·
+  与 v3 的 <code>docs/02-模型.md</code> 配套阅读
+</footer>
+
+</div>
+</body>
+</html>
