@@ -10,7 +10,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from gomoku3 import registry
+from gomoku3 import human_log, registry
 from gomoku3.api.schemas import dump_state, parse_move, parse_position
 from gomoku3.env.board import describe, play
 from gomoku3.env.candidates import candidates
@@ -109,19 +109,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def _game_step(self, body: dict):
         model_id = body.get("model_id", "linear-v3-default")
+        game_id = body.get("game_id") or human_log.new_game_id()
         try:
             position = parse_position(body)
             human_move = parse_move(body)
         except ValueError as exc:
-            return _json(self, 400, {"error": str(exc)})
+            human_log.log_error(game_id, str(exc), body)
+            return _json(self, 400, {"error": str(exc), "game_id": game_id})
 
         try:
             after_human = play(position, human_move)
         except ValueError as exc:
-            return _json(self, 400, {"error": str(exc)})
+            human_log.log_error(game_id, str(exc), body)
+            return _json(self, 400, {"error": str(exc), "game_id": game_id})
 
-        state = dump_state(after_human, human_move=list(human_move))
+        state = dump_state(after_human, human_move=list(human_move), game_id=game_id)
         if state["status"] != "playing":
+            human_log.log_step(game_id, model_id, human_move, None,
+                               state["board"], state["turn"], state["status"])
             return _json(self, 200, state)
 
         player = self.players.get(model_id)
@@ -137,10 +142,14 @@ class Handler(BaseHTTPRequestHandler):
             after_bot = play(after_human, bot_move)
         except Exception as exc:                      # noqa: BLE001
             traceback.print_exc()
-            return _json(self, 500, {"error": f"engine_failed: {exc}"})
+            human_log.log_error(game_id, f"engine_failed: {exc}", body)
+            return _json(self, 500, {"error": f"engine_failed: {exc}", "game_id": game_id})
 
-        return _json(self, 200, dump_state(after_bot, human_move=list(human_move),
-                                           bot_move=list(bot_move)))
+        state = dump_state(after_bot, human_move=list(human_move),
+                           bot_move=list(bot_move), game_id=game_id)
+        human_log.log_step(game_id, model_id, human_move, bot_move,
+                           state["board"], state["turn"], state["status"])
+        return _json(self, 200, state)
 
 
 class Server(HTTPServer):

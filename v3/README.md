@@ -69,6 +69,26 @@ uv run pytest -q
 powershell -ExecutionPolicy Bypass -File docs\build.ps1
 ```
 
+## 人机对局记录
+
+网页上每一步都会写到：
+
+```
+v3/runs/human_games/<日期>/<game_id>.jsonl
+```
+
+每行一步：你下哪、电脑下哪、之后棋盘、状态。
+
+看一局：
+
+```powershell
+cd v3
+uv run python scripts/show_human_game.py runs\human_games\<日期>\<game_id>.jsonl
+```
+
+**要排查"诡异局面"时，把那个 jsonl 的路径发我即可。**
+（`runs/` 不入库，记录只在本机。）
+
 **入库规则：** `docs/` 只提交 `.tex` 与 `.pdf`；`*.aux/*.log/*.out` 和预览 `*.png` 不入库。
 
 ## 现在到哪了

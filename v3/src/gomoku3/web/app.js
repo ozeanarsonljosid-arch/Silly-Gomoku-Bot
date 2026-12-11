@@ -8,8 +8,14 @@ const state = {
   status: "playing",
   lastMove: null,
   modelId: "linear-v3-default",
+  gameId: null,
   busy: false,
 };
+
+function newGameId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(16) + "-" + Math.random().toString(16).slice(2);
+}
 
 const boardEl = document.getElementById("board");
 const statusEl = document.getElementById("status");
@@ -82,11 +88,13 @@ async function onCell(row, col) {
       turn: 1,
       move: [row, col],
       model_id: state.modelId,
+      game_id: state.gameId,
     });
     state.board = data.board;
     state.turn = data.turn;
     state.status = data.status;
     state.lastMove = data.bot_move || data.human_move || state.lastMove;
+    if (data.game_id) state.gameId = data.game_id;
   } catch (error) {
     console.error(error);
     state.board = before;           // 请求失败：撤回刚才画的子
@@ -99,6 +107,7 @@ async function onCell(row, col) {
 }
 
 function newGame() {
+  state.gameId = newGameId();
   state.board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   state.turn = 1;
   state.status = "playing";
@@ -136,7 +145,7 @@ window.addEventListener("error", (event) => {
 
 try {
   loadModels();
-  render();
+  newGame();
 } catch (error) {
   statusEl.textContent = "初始化失败：" + error.message;
 }
