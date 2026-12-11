@@ -46,6 +46,7 @@ uv run pytest -q
 ## 现在到哪了
 
 - [x] 目录骨架（只有说明，没有实现）
+- [x] 模型说明书（docs/02-模型.md）
 - [ ] board.py
 - [ ] features.py / model.py
 - [ ] search.py / players.py / play.py
