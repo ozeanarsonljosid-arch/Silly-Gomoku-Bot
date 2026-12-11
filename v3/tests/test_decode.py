@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from gomoku3.engine.decode import anneal, greedy, sample, uniform
+from gomoku3.engine.decode import anneal, greedy, sample, sample_relative, uniform
 
 
 def test_greedy_takes_the_best():
@@ -39,3 +39,25 @@ def test_uniform_is_reproducible():
     first = [uniform([(1, 1), (2, 2), (3, 3)], random.Random(9)) for _ in range(5)]
     second = [uniform([(1, 1), (2, 2), (3, 3)], random.Random(9)) for _ in range(5)]
     assert first == second
+
+def test_relative_sampling_respects_the_real_spread():
+    """分值都在 1e-3 量级时，δ 也要跟着缩小，不能把远处候选算进来。"""
+    rng = random.Random(0)
+    moves = [(1, 1), (2, 2), (3, 3)]
+    scores = [0.0010, 0.0009, 0.0001]
+    for _ in range(100):
+        assert sample_relative(moves, scores, 0.15, 0.10, rng) in {(1, 1), (2, 2)}
+
+
+def test_relative_sampling_prefers_forced_wins():
+    rng = random.Random(1)
+    moves = [(1, 1), (2, 2)]
+    scores = [1_000_000.0, 0.1]
+    assert sample_relative(moves, scores, 0.15, 0.10, rng) == (1, 1)
+
+
+def test_relative_sampling_falls_back_to_greedy_when_all_lose():
+    rng = random.Random(2)
+    moves = [(1, 1), (2, 2)]
+    scores = [-1_000_000.0, -1_000_000.0]
+    assert sample_relative(moves, scores, 0.15, 0.10, rng) == (1, 1)

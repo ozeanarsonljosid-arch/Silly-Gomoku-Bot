@@ -416,6 +416,10 @@ $T$ & 0.100 & 0.059 & 0.035 \\
 \end{tabular}
 \end{center}
 
+实现中再乘以根分值的跨度：$\delta_{\mathrm{eff}}=\delta(\mathrm{ply})\cdot\mathrm{span}$，
+$T_{\mathrm{eff}}=T(\mathrm{ply})\cdot\mathrm{span}$，其中
+$\mathrm{span}=\max\hat Q-\min\hat Q$（去掉 $\pm10^6$ 的终局分），
+避免"δ 远大于分差"导致抽样退化成均匀随机。
 规则：护栏优先；评估/复现用 greedy，保证数字可复现；网页默认 softmax。
 
 \section{权重文件与接口}

@@ -47,7 +47,7 @@ class Agent:
             if self.strategy == "greedy":
                 return decode.greedy(moves, scores)
             delta, temperature = decode.anneal(ply)
-            return decode.sample(moves, scores, delta, temperature, self._rng)
+            return decode.sample_relative(moves, scores, delta, temperature, self._rng)
 
         move, _, values, depth = search.search(
             position, self.model, moves,
@@ -57,8 +57,8 @@ class Agent:
         if not self.sample_search:
             return tuple(move)
         delta, temperature = decode.anneal(ply)
-        return decode.sample([m for m, _ in values], [v for _, v in values],
-                             delta, temperature, self._rng)
+        return decode.sample_relative([m for m, _ in values], [v for _, v in values],
+                                      delta, temperature, self._rng)
 
     @staticmethod
     def _our_ply(position):
