@@ -330,8 +330,23 @@ value 头：GAP → FC 64 → 1 → tanh
       但不是线性追赶；要想稳定赢 v3，还需要战术搜索或更强评估。
     </div>
   </div>
+
   <div class="entry">
-    <div class="when">阶段 19 · 现在</div>
+    <div class="when">阶段 20 · VCF</div>
+    <h3>加连续冲四，终于 3/6</h3>
+    <p>
+      MCTS 前先跑 VCF：每步 200ms，深度 8。
+      600 模拟对 v3 从 2/6 变成 <b>3/6</b>，
+      3 胜 2 负 1 和；总用时 684.8 秒。
+    </p>
+    <div class="note green">
+      <b>第十一个教训：</b>战术搜索比继续堆模拟更直接。
+      但 6 局样本太小，3/6 只能说明“有提升迹象”，
+      不能说明已经超过 v3。
+    </div>
+  </div>
+  <div class="entry">
+    <div class="when">阶段 21 · 现在</div>
     <h3>能玩，但还不是“强”</h3>
     <p>
       当前网页默认加载最新实验权重，

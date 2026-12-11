@@ -33,6 +33,11 @@ SIMULATIONS = 600
 # 是否启用“立刻成五 / 必须堵五”的护栏。
 USE_GUARD = True
 
+# VCF：连续冲四战术求解；在 MCTS 之前运行。
+USE_VCF = True
+VCF_TIME_MS = 200
+VCF_DEPTH = 8
+
 # 人机对局：内存里保留 moves，结束后写一份 JSON 到 runs/human_games。
 SAVE_HUMAN_GAMES = True
 HUMAN_GAMES_DIR = V4_ROOT / "runs" / "human_games"

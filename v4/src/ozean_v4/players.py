@@ -14,6 +14,7 @@ from typing import Protocol
 from ozean_v4.env.board import SIZE, Position, legal_moves
 from ozean_v4.guard import guard_pi, tactical_move
 from ozean_v4.mcts.search import MCTS, Evaluator
+from ozean_v4.vcf import VCFSolver
 
 
 class Player(Protocol):
@@ -44,6 +45,9 @@ class MCTSPlayer:
         temperature: float = 0.0,
         add_noise: bool = False,
         use_guard: bool = True,
+        use_vcf: bool = False,
+        vcf_time_ms: int = 200,
+        vcf_depth: int = 8,
         rng=None,
     ) -> None:
         """初始化玩家。
@@ -57,12 +61,16 @@ class MCTSPlayer:
           temperature : 默认落子温度；
           add_noise   : 默认是否加根噪声（自博弈打开）；
           use_guard   : 是否先走战术护栏（立刻成五/必须堵五）；
-                        默认 True；研究裸 MCTS 时可关掉；
+          use_vcf     : 是否在 MCTS 前做连续冲四求解；
+          vcf_time_ms : VCF 时间预算；
+          vcf_depth   : VCF 最大深度；
           rng         : 随机源，测试可传固定种子。
         """
         self.temperature = temperature
         self.add_noise = add_noise
         self.use_guard = use_guard
+        self.use_vcf = use_vcf
+        self._vcf = VCFSolver(max_depth=vcf_depth, time_limit_ms=vcf_time_ms)
         self._mcts = MCTS(
             evaluator,
             simulations=simulations,
@@ -88,6 +96,11 @@ class MCTSPlayer:
         # 这是产品层，不是 MCTS 本身；关掉 use_guard 就是裸 MCTS。
         if self.use_guard:
             forced = tactical_move(position)
+            if forced is not None:
+                return forced, guard_pi(forced)
+
+        if self.use_vcf:
+            forced = self._vcf.find_move(position)
             if forced is not None:
                 return forced, guard_pi(forced)
 

@@ -71,6 +71,7 @@ def main() -> int:
     parser.add_argument("--games", type=int, default=6)
     parser.add_argument("--simulations", type=int, default=100)
     parser.add_argument("--v1-depth", type=int, default=2)
+    parser.add_argument("--vcf", action="store_true", help="启用 VCF 连续冲四")
     parser.add_argument("--max-plies", type=int, default=225)
     args = parser.parse_args()
 
@@ -79,6 +80,7 @@ def main() -> int:
         NetEvaluator(model),
         simulations=args.simulations,
         use_guard=True,
+        use_vcf=args.vcf,
         rng=random.Random(123),
     )
     opponent = V1Adapter(args.v1_depth) if args.opponent == "v1" else V3Adapter()

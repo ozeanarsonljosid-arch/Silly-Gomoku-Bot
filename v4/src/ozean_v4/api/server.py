@@ -244,6 +244,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.evaluator,
                 simulations=self.server.simulations,
                 use_guard=self.server.use_guard,
+                use_vcf=settings.USE_VCF,
+                vcf_time_ms=settings.VCF_TIME_MS,
+                vcf_depth=settings.VCF_DEPTH,
                 dirichlet_epsilon=self.server.noise_epsilon,
                 rng=random.Random(game_id),
             )
