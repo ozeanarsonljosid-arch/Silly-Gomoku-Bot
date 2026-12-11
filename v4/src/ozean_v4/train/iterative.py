@@ -60,6 +60,8 @@ class IterativeConfig:
     learning_rate       : Adam 学习率；
     patience            : 连续几次评估不升就早停；
     seed                : 随机种子；
+    init_weights        : 起始权重；None 时随机初始化；
+                          预训练后可以填 pretrain/.../weights.pt；
     output_dir          : 产物目录。
     """
 
@@ -78,6 +80,7 @@ class IterativeConfig:
     learning_rate: float = 1e-3
     patience: int = 3
     seed: int = 0
+    init_weights: str | None = None
     output_dir: str | None = None
 
 
@@ -252,7 +255,10 @@ def run_iterative_experiment(config: IterativeConfig, *, log=print) -> dict:
     run_dir.mkdir(parents=True, exist_ok=True)
 
     seed = config.seed
-    model = OzeanNet()
+    if config.init_weights:
+        model = OzeanNet.load(config.init_weights)
+    else:
+        model = OzeanNet()
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
     evaluator = NetEvaluator(model)
 

@@ -272,6 +272,18 @@ model.to(device)</pre>
     <td><code>guard.py</code></td>
     <td>10 模拟 + 护栏战术 8/8，约 28 ms/步</td>
   </tr>
+  <tr>
+    <td><b>P13 ✅</b> v3 蒸馏预训练</td>
+    <td>v3 搜索根节点 softmax + 终局 z，监督 v4</td>
+    <td><code>pretrain/</code></td>
+    <td>验证 policy 5.27→2.74；裸战术 0→2/8</td>
+  </tr>
+  <tr>
+    <td><b>P14 ✅</b> 预训练后 scaling</td>
+    <td>从蒸馏权重出发，低模拟自博弈</td>
+    <td><code>train/iterative.py</code></td>
+    <td>验证变差：policy 2.74→3.15，value 0.52→2.00</td>
+  </tr>
 </table>
 
 <h2><span class="n">5</span>每一部分要理解什么</h2>
@@ -378,12 +390,13 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、API 49、实验 51、护栏 58、迭代 64、配置 67、scaling 72、二级护栏 75 测试。
+  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、测试累计 80（含蒸馏/预训练后 scaling）。
   首次完整实验：5 局自博弈 → 388 样本 → 8 epoch；训练前 4-0、训练后 2-2（样本太小，不显著）。
   护栏已让网页不再漏掉“立刻成五/必须堵五”。
   迭代训练首次：Δw 0.39→0.56（未收敛），对随机评估 4-0/4-0 饱和；本地 4 轮约 91 秒。
   搜索 scaling：10→2000 模拟，win 从 2/3→3/3，但 block_five/block_three 始终 0/2。
   二级护栏：10 模拟下战术 8/8，每步约 28 ms，省掉了大量搜索预算。
+  蒸馏预训练：验证 policy 5.27→2.74；但低模拟自博弈 scaling 后变差（2.74→3.15）。
 </div>
 
 <footer>

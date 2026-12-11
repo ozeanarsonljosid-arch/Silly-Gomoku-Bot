@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v3 蒸馏预训练 + 预训练后 scaling</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>v3 蒸馏预训练 + 预训练后 scaling</h1>
+<div class="sub">2026-12-11 · 老师：v3 default + 搜索 · 学生：OzeanNet · 战术题 8 道</div>
+
+<div class="note">
+  <b>结论：</b>蒸馏确实把初始策略拉近了老师
+  （验证 policy 从 scratch 的约 5.27 降到 2.74），
+  但用 10 次模拟自博弈继续训练后，验证 policy/value 反而变差。
+  这说明“预训练 + 直接自博弈 scaling”这步还没走通。
+</div>
+
+<h2>一、预训练配置</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>老师</td><td>v3 64 维线性（default）+ 搜索</td></tr>
+  <tr><td>老师预算</td><td>100 ms / 3 层 / top_k=8</td></tr>
+  <tr><td>局面来源</td><td>v4 随机网络自博弈 2 局</td></tr>
+  <tr><td>样本</td><td>90 条</td></tr>
+  <tr><td>训练</td><td>5 epoch，batch 8，lr 1e-3</td></tr>
+  <tr><td>标签</td><td>老师根节点分值 softmax + 终局 z</td></tr>
+</table>
+
+<h3>预训练损失</h3>
+<table>
+  <tr><th>epoch</th><th>policy</th><th>value</th></tr>
+  <tr><td>1</td><td>5.182</td><td>0.831</td></tr>
+  <tr><td>2</td><td>4.392</td><td>0.183</td></tr>
+  <tr><td>3</td><td>3.927</td><td>0.006</td></tr>
+  <tr><td>4</td><td>3.599</td><td>0.001</td></tr>
+  <tr><td>5</td><td>3.373</td><td>0.000</td></tr>
+</table>
+
+<h3>预训练前后战术</h3>
+<table>
+  <tr><th></th><th>裸 MCTS</th><th>带护栏</th></tr>
+  <tr><td>训练前</td><td class="bad">0 / 8</td><td>8 / 8</td></tr>
+  <tr><td>训练后</td><td class="good">2 / 8</td><td>8 / 8</td></tr>
+</table>
+
+<p>裸 MCTS 从 0 到 2，说明老师标签确实给了学生一点棋感。</p>
+
+<h2>二、预训练后 scaling</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>起始权重</td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td></tr>
+  <tr><td>轮数</td><td>4</td></tr>
+  <tr><td>每轮自博弈</td><td>5 局，每步 10 模拟</td></tr>
+  <tr><td>训练</td><td>3 epoch，batch 8</td></tr>
+  <tr><td>固定验证</td><td>1 局自博弈</td></tr>
+  <tr><td>评估</td><td>每 2 轮，4 局随机</td></tr>
+</table>
+
+<table>
+  <tr><th>轮</th><th>Δw</th><th>验证 policy</th><th>验证 value</th><th>KL</th></tr>
+  <tr><td>1</td><td>0.248</td><td>2.743</td><td>0.522</td><td>0.386</td></tr>
+  <tr><td>2</td><td>0.294</td><td>2.748</td><td>0.783</td><td>0.145</td></tr>
+  <tr><td>3</td><td>0.249</td><td class="bad">2.888</td><td class="bad">0.858</td><td>0.091</td></tr>
+  <tr><td>4</td><td>0.234</td><td class="bad">3.150</td><td class="bad">1.996</td><td>0.173</td></tr>
+</table>
+
+<p>验证 policy/value 都在变差；评估对随机仍然是 4-0，测不出差别。</p>
+
+<h2>三、战术对比</h2>
+<table>
+  <tr><th>权重</th><th>裸 MCTS 10</th><th>带护栏 10</th></tr>
+  <tr><td>预训练</td><td>2 / 8</td><td>8 / 8</td></tr>
+  <tr><td>预训练 + scaling</td><td class="good">3 / 8</td><td>8 / 8</td></tr>
+  <tr><td>从零 scaling（b-smoke）</td><td>2 / 8</td><td>8 / 8</td></tr>
+</table>
+
+<h2>四、怎么解释</h2>
+<ul>
+  <li><b>蒸馏有效：</b>初始 policy 明显接近老师；裸战术 0→2。</li>
+  <li><b>自博弈 scaling 伤害了蒸馏：</b>验证 policy 从 2.74 升到 3.15；value 从 0.52 升到 2.00。</li>
+  <li><b>原因：</b>自博弈只有 10 次模拟，π 标签很弱；
+      学生被拉回“当前弱搜索”的行为，而不是保持老师。</li>
+  <li><b>评估仍饱和：</b>对随机 4-0，无法判断真实强弱。</li>
+</ul>
+
+<h2>五、下一步</h2>
+<ol>
+  <li><b>锚定老师</b>：训练时加 teacher KL 正则，防止自博弈把老师知识冲掉；</li>
+  <li><b>提高标签质量</b>：自博弈 100+ 模拟，或继续用老师生成部分数据；</li>
+  <li><b>冻结/低学习率</b>：先冻结主干，只微调 policy/value；</li>
+  <li><b>更好评估</b>：对预训练 checkpoint 做 head-to-head，而不是对随机。</li>
+</ol>
+
+<h2>六、产物</h2>
+<pre>v4/runs/pretrain/v3-teacher/
+v4/runs/iterative/pretrained-smoke/
+</pre>
+
+<footer>
+  蒸馏实验 · Ozean-v4 · 2026-12-11 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>

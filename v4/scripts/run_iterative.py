@@ -29,6 +29,7 @@ def main() -> int:
     parser.add_argument("--max-plies", type=int, default=225)
     parser.add_argument("--patience", type=int, default=3)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--init-weights", default=None, help="预训练权重路径")
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -47,6 +48,7 @@ def main() -> int:
         eval_max_plies=args.max_plies,
         patience=args.patience,
         seed=args.seed,
+        init_weights=args.init_weights,
         output_dir=args.out,
     )
     result = run_iterative_experiment(config)

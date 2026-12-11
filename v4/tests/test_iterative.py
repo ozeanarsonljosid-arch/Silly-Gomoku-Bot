@@ -108,3 +108,40 @@ def test_small_iterative_experiment_end_to_end():
             TEST_RUNS.rmdir()
         except OSError:
             pass
+
+def test_iterative_can_start_from_saved_weights():
+    run_dir = TEST_RUNS / uuid.uuid4().hex
+    weights = run_dir / "init.pt"
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        OzeanNet().save(weights)
+
+        config = IterativeConfig(
+            rounds=1,
+            games_per_round=1,
+            selfplay_simulations=1,
+            train_epochs=1,
+            batch_size=1,
+            validation_games=1,
+            validation_simulations=1,
+            eval_every_rounds=1,
+            eval_games=1,
+            eval_simulations=1,
+            max_plies=2,
+            eval_max_plies=2,
+            patience=1,
+            seed=0,
+            init_weights=str(weights),
+            output_dir=str(run_dir / "run"),
+        )
+        result = run_iterative_experiment(config, log=None)
+
+        assert result["rounds_done"] == 1
+        assert (run_dir / "run" / "weights.pt").is_file()
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        try:
+            TEST_RUNS.rmdir()
+        except OSError:
+            pass
+
