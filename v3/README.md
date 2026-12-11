@@ -66,11 +66,11 @@ powershell -ExecutionPolicy Bypass -File docs\build.ps1
 - [x] 目录骨架（env / models / engine / players / api）
 - [x] 架构文档（docs/01-架构.md）
 - [x] 模型说明书（docs/02-模型.md + PDF）
-- [ ] env/board.py + candidates.py
-- [ ] models/linear（features + model）
+- [x] env/board.py + candidates.py
+- [x] models/linear（features + model + kernel）
 - [ ] engine（guard / search / decode）
 - [ ] players（Agent / Random / Human）
 - [ ] play.py + registry.py
 - [ ] api + web
 - [ ] train/linear.py
-- [ ] kernel（可选）
+- [x] kernel（可选，C++ dual 已编译）
