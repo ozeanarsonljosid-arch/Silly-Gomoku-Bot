@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 11 课（加餐）· KL 正则</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 11 课 · 加餐</span>
+  <h1 style="font-size:20px;margin:0">KL 正则：别把老师教的忘了</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>用大白话理解 KL 是什么、
+  为什么训练时要加一项“别离老师太远”的惩罚。
+</div>
+
+<h2><span class="n">1</span>先看一个场景</h2>
+<p>我们用 v3 当老师，先预训练了 v4：</p>
+<pre>预训练后：验证 policy = 2.74
+10 次模拟自博弈 4 轮后：3.15</pre>
+<p>policy loss 变大了，说明：</p>
+<div class="card">
+  <b>学生被“弱自博弈标签”拉走了，把老师教的东西忘了。</b>
+</div>
+<p>KL 正则就是用来解决这个问题的。</p>
+
+<h2><span class="n">2</span>KL 是什么</h2>
+<p>KL 衡量两个概率分布的差异。老师对三个落点给出：</p>
+
+<table>
+  <tr><th>落点</th><th>老师概率</th><th>学生概率</th></tr>
+  <tr><td>A</td><td>0.7</td><td>0.4</td></tr>
+  <tr><td>B</td><td>0.2</td><td>0.3</td></tr>
+  <tr><td>C</td><td>0.1</td><td>0.3</td></tr>
+</table>
+
+<div class="formula" style="background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px 16px;margin:10px 0">
+  KL(老师 || 学生) = Σ 老师(i) · log( 老师(i) / 学生(i) )
+</div>
+
+<p>这三项算出来大约是：</p>
+<pre>0.7 × log(0.7 / 0.4)  ≈ +0.392
+0.2 × log(0.2 / 0.3)  ≈ -0.081
+0.1 × log(0.1 / 0.3)  ≈ -0.110
+合计 ≈ 0.20</pre>
+
+<p>如果学生和老师完全一样：</p>
+<pre>KL = 0</pre>
+
+<p>差得越多，KL 越大。</p>
+
+<div class="note">
+  <b>注意：</b>KL 不是距离，不对称。<br>
+  KL(老师 || 学生) ≠ KL(学生 || 老师)。
+</div>
+
+<h2><span class="n">3</span>KL 正则加在哪里</h2>
+<p>普通训练只有两个损失：</p>
+<pre>L = 策略损失(自博弈 π, 学生 policy)
+  + 价值损失(z, 学生 value)</pre>
+
+<p>加 KL 正则后：</p>
+<div class="formula" style="background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px 16px;margin:10px 0">
+  L = 策略损失(自博弈 π, 学生 policy)
+    + 价值损失(z, 学生 value)
+    + λ · KL(老师 || 学生)
+</div>
+
+<table>
+  <tr><th>符号</th><th>意思</th></tr>
+  <tr><td>λ</td><td>正则强度；0 = 不加，越大越“黏”老师</td></tr>
+  <tr><td>老师 policy</td><td>v3 搜索给的概率（预训练数据）</td></tr>
+  <tr><td>学生 policy</td><td>当前网络输出</td></tr>
+</table>
+
+<div class="note green">
+  <b>一句话：</b>自博弈让你学新东西，KL 项让你别把老师的基本功忘光。
+</div>
+
+<h2><span class="n">4</span>λ 太大/太小会怎样</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>λ 太小（如 0）</h3>
+    <ul>
+      <li>学生很快忘掉老师；</li>
+      <li>回到弱自博弈行为；</li>
+      <li>验证 policy 变差。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>λ 太大（如 100）</h3>
+    <ul>
+      <li>学生几乎只模仿老师；</li>
+      <li>自博弈学不到新东西；</li>
+      <li>永远停在老师水平。</li>
+    </ul>
+  </div>
+</div>
+<p>常见起点：<code>λ = 0.1 ~ 1.0</code>，看验证集和战术题再调。</p>
+
+<h2><span class="n">5</span>和“普通蒸馏”的区别</h2>
+<table>
+  <tr><th></th><th>普通蒸馏</th><th>KL 正则</th></tr>
+  <tr>
+    <td>学习信号</td>
+    <td>只有老师</td>
+    <td>自博弈 + 老师</td>
+  </tr>
+  <tr>
+    <td>损失</td>
+    <td>CE(老师 π, 学生)</td>
+    <td>CE(自博弈 π, 学生) + λ·KL</td>
+  </tr>
+  <tr>
+    <td>老师角色</td>
+    <td>唯一目标</td>
+    <td>“别跑太远”的约束</td>
+  </tr>
+</table>
+
+<h2><span class="n">6</span>和“诊断 KL”不是一回事</h2>
+<div class="note">
+  <b>诊断 KL：</b>旧学生 vs 新学生，看“这轮策略变了多少”。<br>
+  <b>KL 正则：</b>老师 vs 学生，看“有没有忘掉老师”。
+</div>
+<p>两者都叫 KL，但用途完全不同。</p>
+
+<h2><span class="n">7</span>实现时要注意</h2>
+<ol>
+  <li><b>老师数据从哪来：</b>预训练时已经有一批 <code>(position, teacher π)</code>，每次训练抽一小批。</li>
+  <li><b>KL 方向：</b>通常用 <code>KL(老师 || 学生)</code>。</li>
+  <li><b>零概率：</b>老师 π 里有很多 0，<code>log(0)</code> 会炸；需要 clip 或平滑。</li>
+  <li><b>λ 要调：</b>不是固定真理。</li>
+</ol>
+
+<h2><span class="n">8</span>伪代码</h2>
+<pre>teacher_probs = 预训练数据里的 teacher π
+student_logits = model(position)
+student_log_probs = log_softmax(mask(student_logits))
+
+ce = -(selfplay_pi * student_log_probs).sum(dim=1).mean()
+kl = (teacher_probs * (
+        log(teacher_probs + eps) - student_log_probs
+      )).sum(dim=1).mean()
+
+loss = ce + value_mse + lam * kl
+loss.backward()
+optimizer.step()</pre>
+
+<h2><span class="n">9</span>检查题</h2>
+
+<div class="quiz" data-answer="A" data-why="两个分布完全一样时，log(1)=0，所以 KL=0。">
+  <div class="q">1. 老师和学生的概率分布完全一样，KL 等于？</div>
+  <div class="options">
+    <button data-choice="A">A. 0</button>
+    <button data-choice="B">B. 1</button>
+    <button data-choice="C">C. 无穷大</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="λ 太大会让学生只模仿老师，自博弈的新知识进不来。">
+  <div class="q">2. KL 正则的 λ 太大，会发生什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 学生忘掉老师</button>
+    <button data-choice="B">B. KL 变成负数</button>
+    <button data-choice="C">C. 学生几乎停在老师水平，学不到新东西</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="B" data-why="诊断 KL 比较旧学生和新学生；KL 正则是比较老师和学生。">
+  <div class="q">3. 我们迭代训练里记录的 KL，和 KL 正则的区别是？</div>
+  <div class="options">
+    <button data-choice="A">A. 完全一样</button>
+    <button data-choice="B">B. 诊断 KL 看新旧学生差异；正则 KL 看学生离老师多远</button>
+    <button data-choice="C">C. 诊断 KL 只在评估时用，正则 KL 只在训练时用</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="10.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <span class="disabled">下一课：待定</span>
+</div>
+
+<footer>v4 Classroom · 第 11 课（加餐）</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>
