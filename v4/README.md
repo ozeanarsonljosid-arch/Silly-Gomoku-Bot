@@ -25,6 +25,7 @@
 
 ## 文档
 
+- [**实施计划（HTML）**](docs/plan/index.html)：先做什么、怎么验收、算力与云端判断
 - [**Classroom（HTML，从这里开始）**](docs/classroom/index.html)：一课一个概念，带交互检查题
 - [模型详解（HTML）](docs/模型详解.html)：输入平面、CNN 结构、前向示例、MCTS、训练循环、v3 对比
 

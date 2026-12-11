@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v4 实施计划：小 CNN + MCTS，一部分一部分来</title>
+<style>
+  :root {
+    --bg: #020617; --panel: #0f172a; --border: #1e293b;
+    --text: #e2e8f0; --muted: #94a3b8; --dim: #64748b;
+    --cyan: #22d3ee; --green: #34d399; --violet: #a78bfa;
+    --amber: #fbbf24; --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", monospace;
+    line-height: 1.8; padding: 30px 18px 70px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 22px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  h2 .n { color: var(--cyan); margin-right: 8px; }
+  h3 { font-size: 15px; color: var(--cyan); margin: 16px 0 4px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px; margin: 12px 0;
+  }
+  .note {
+    border-left: 3px solid var(--amber); background: rgba(251,191,36,.06);
+    padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px;
+  }
+  .note.cyan { border-left-color: var(--cyan); background: rgba(34,211,238,.06); }
+  .note.green { border-left-color: var(--green); background: rgba(52,211,153,.06); }
+  .note.rose { border-left-color: var(--rose); background: rgba(251,113,133,.06); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: #111c31; border: 1px solid var(--border); border-radius: 4px;
+         padding: 1px 5px; color: var(--green); font-size: .92em; }
+  pre {
+    background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+  .pill {
+    display: inline-block; font-size: 11px; border: 1px solid; border-radius: 999px;
+    padding: 1px 8px; margin-right: 5px;
+  }
+  .pill.cyan { color: var(--cyan); border-color: var(--cyan); }
+  .pill.green { color: var(--green); border-color: var(--green); }
+  .pill.amber { color: var(--amber); border-color: var(--amber); }
+  .pill.rose { color: var(--rose); border-color: var(--rose); }
+  .flow {
+    background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; font-size: 13px; color: #cbd5e1; white-space: pre; overflow-x: auto;
+  }
+  footer { margin-top: 40px; color: var(--dim); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>v4 实施计划：小 CNN + MCTS</h1>
+  <p class="sub">一部分一部分生成，每部分先测试，再给你核心代码、逻辑和“要读懂的地方”。</p>
+</header>
+
+<div class="note cyan">
+  <b>阅读方式：</b>这份是“施工图”，不是教材。教学仍然走
+  <a href="../classroom/index.html" style="color:var(--cyan)">Classroom</a>；
+  这里只回答“先做什么、怎么验收、每部分要理解什么”。
+</div>
+
+<h2><span class="n">0</span>目标与非目标</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>目标</h3>
+    <ul>
+      <li>跑通“原始棋盘 → 小 CNN → MCTS → 自博弈 → 训练”的完整闭环；</li>
+      <li>每部分都有可运行的测试，不靠“看起来对”；</li>
+      <li>能在 CPU 上完成小规模实验，看到学习曲线；</li>
+      <li>代码控制在每文件 200 行左右，结构清楚。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>非目标</h3>
+    <ul>
+      <li>不承诺超过 v3 的“线性 + 搜索”；</li>
+      <li>不做完整 AlphaZero 规模（256 filters、几十残差块）；</li>
+      <li>不先写网页；训练跑通后再接 API；</li>
+      <li>不手调卷积核，参数全部训练学习。</li>
+    </ul>
+  </div>
+</div>
+
+<h2><span class="n">1</span>总体架构</h2>
+<div class="flow">棋盘 (15×15)
+  │ 编码
+  ▼
+3 × 15 × 15
+  │ 小 CNN（3 层 3×3，32/64/64）
+  ▼
+64 × 15 × 15
+  ├─ policy 头 → 225 logits → mask/softmax → P
+  └─ value 头  → 1 个 v
+  │
+  ▼
+MCTS：P 当先验，v 当叶子评估，回传更新 Q
+  │
+  ├─ 自博弈：产生 (s, π, z)
+  └─ 落子：按 π / 温度
+  │
+  ▼
+训练：P 学 π（交叉熵），v 学 z（MSE）
+  │
+  ▼
+新网络 → 再自博弈</div>
+
+<h2><span class="n">2</span>算量够不够？要不要上云端</h2>
+
+<div class="note green">
+  <b>结论先行：</b>先本地 CPU 跑 P0–P5，不急着上云端。
+  等测出“一局自博弈要几秒”，再决定要不要租 GPU。
+</div>
+
+<h3>本地 CPU 的现实预期</h3>
+<table>
+  <tr><th>规模</th><th>每步模拟</th><th>一局（约 40 手）</th><th>100 局</th></tr>
+  <tr><td>冒烟</td><td>20</td><td>约 1~2 秒</td><td>2~3 分钟</td></tr>
+  <tr><td>小实验</td><td>100</td><td>约 4~8 秒</td><td>7~13 分钟</td></tr>
+  <tr><td>正式一点</td><td>200</td><td>约 8~16 秒</td><td>13~27 分钟</td></tr>
+</table>
+<p class="muted" style="font-size:13px">
+  估算基于：小 CNN 前向约 1~2 ms，MCTS 每步 100~200 次模拟。
+  实际以 P1 的基准测试为准。
+</p>
+
+<h3>什么时候需要云端</h3>
+<ul>
+  <li>一轮自博弈要 <b>&gt; 30~60 分钟</b>，而你计划跑 10 轮以上；</li>
+  <li>想把网络加到 128+ 通道 / 残差块，CPU 前向太慢；</li>
+  <li>想跑 1000+ 局/轮，靠数据量而不是调参；</li>
+  <li>需要并行多个自博弈进程。</li>
+</ul>
+
+<h3>云端的代价</h3>
+<ul>
+  <li>要配环境、传代码、管理 checkpoint；</li>
+  <li>GPU 对 MCTS 的树操作帮助有限，主要是网络前向；</li>
+  <li>租 GPU 按小时计费（常见消费级/云端 GPU 约几元/小时）；</li>
+  <li>小网络 + 小棋盘，GPU 利用率可能不高。</li>
+</ul>
+
+<h3>建议的决策点</h3>
+<div class="flow">P1 完成后：
+  测一次前向耗时、一次 100 模拟/步的耗时
+  → 估算"100 局自博弈"的时间
+  → 如果 < 15 分钟：本地继续
+  → 如果 > 45 分钟：再考虑云端
+</div>
+
+<p><b>代码从第一行就写成“设备无关”：</b></p>
+<pre>device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+model.to(device)</pre>
+<p>这样以后租 GPU 不用重写；现在本地 CPU 也能跑。</p>
+
+<h2><span class="n">3</span>开发节奏（每一部分都这样）</h2>
+<div class="card">
+  <ol>
+    <li><b>先给签名和文件结构</b>：这一步写哪些文件、每个函数干什么；</li>
+    <li><b>写最小实现</b>：不堆功能，先让测试过；</li>
+    <li><b>跑测试</b>：单元测试 + 一个冒烟命令；</li>
+    <li><b>给你三样东西</b>：
+      <ul>
+        <li>核心代码（不超过 30 行的片段）；</li>
+        <li>这段代码的逻辑（它在整个流程里的位置）；</li>
+        <li>“你要读懂的地方”（3~5 个点，带问题）。</li>
+      </ul>
+    </li>
+    <li><b>你确认后</b>，再进下一部分。</li>
+  </ol>
+</div>
+
+<h2><span class="n">4</span>部分清单</h2>
+<table>
+  <tr><th>部分</th><th>内容</th><th>核心产物</th><th>验收</th></tr>
+  <tr>
+    <td><b>P0</b> 骨架</td>
+    <td>pyproject、包结构、env 从 v3 复制、基础规则测试</td>
+    <td><code>gomoku4/env/</code> + 测试</td>
+    <td>棋盘/落子/五连测试全过</td>
+  </tr>
+  <tr>
+    <td><b>P1</b> 编码 + 网络</td>
+    <td>3 平面编码、小 CNN、policy/value 头、保存/加载、参数量</td>
+    <td><code>net/encoding.py</code>、<code>net/model.py</code></td>
+    <td>前向形状正确；参数量 = 60,610；保存后能加载</td>
+  </tr>
+  <tr>
+    <td><b>P2</b> MCTS</td>
+    <td>节点、PUCT、扩展、回传、访问分布 π</td>
+    <td><code>mcts/search.py</code></td>
+    <td>用假网络也能跑；必胜/必堵局面能选对</td>
+  </tr>
+  <tr>
+    <td><b>P3</b> 自博弈</td>
+    <td>MCTS 玩家、一局对局、记录 (s, π, z)</td>
+    <td><code>players.py</code>、<code>selfplay.py</code></td>
+    <td>能自博弈一局；数据形状正确；无非法落子</td>
+  </tr>
+  <tr>
+    <td><b>P4</b> 训练循环</td>
+    <td>Replay Buffer、策略 CE + 价值 MSE、优化器、checkpoint</td>
+    <td><code>train/loop.py</code></td>
+    <td>小样本能过拟合；损失下降；能保存/恢复</td>
+  </tr>
+  <tr>
+    <td><b>P5</b> 评估</td>
+    <td>对随机、对 v3-default、固定开局、胜率统计</td>
+    <td><code>eval.py</code></td>
+    <td>能出一张胜率表；评估可复现</td>
+  </tr>
+  <tr>
+    <td><b>P6</b> 网页/API</td>
+    <td>复用 v3 的接口思路，接 MCTS 玩家</td>
+    <td><code>api/</code>、<code>web/</code></td>
+    <td>浏览器能下一局；无卡死</td>
+  </tr>
+  <tr>
+    <td><b>P7</b> 实验与报告</td>
+    <td>训练曲线、对照实验、实验记录</td>
+    <td><code>docs/实验记录/</code></td>
+    <td>能回答“学到了什么、没学到什么”</td>
+  </tr>
+</table>
+
+<h2><span class="n">5</span>每一部分要理解什么</h2>
+
+<div class="card">
+  <h3>P0 · 骨架</h3>
+  <p><b>要读懂：</b></p>
+  <ul>
+    <li>为什么 v4 要复制 v3 的 env，而不是 import；</li>
+    <li>Position 为什么是 frozen（不可变）；</li>
+    <li>测试里怎么验证“五连”和“非法落子”。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>P1 · 编码 + 网络</h3>
+  <p><b>核心代码：</b>编码函数、<code>nn.Conv2d</code> 三层、两个头。</p>
+  <p><b>要读懂：</b></p>
+  <ul>
+    <li>三个平面分别放什么；</li>
+    <li>为什么输入通道是 3、输出通道是 32；</li>
+    <li>policy 的 225 个 logits 怎么来；</li>
+    <li>value 的 64 → 64 → 1 和 4,225 个参数；</li>
+    <li>打印每一层 <code>shape</code>，和课堂里的表对上。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>P2 · MCTS</h3>
+  <p><b>核心代码：</b>PUCT 选择、扩展、回传、访问分布。</p>
+  <p><b>要读懂：</b></p>
+  <ul>
+    <li>Q、P、N 各自是什么；</li>
+    <li>回传为什么取负；</li>
+    <li>π 为什么是访问次数归一化；</li>
+    <li>为什么最终落子看 π，不直接看 Q。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>P3 · 自博弈</h3>
+  <p><b>核心代码：</b>一局循环、记录 <code>(s, π, z)</code>。</p>
+  <p><b>要读懂：</b></p>
+  <ul>
+    <li>π 和 z 的视角都是“当前行棋方”；</li>
+    <li>为什么只记录搜索后的 π，不记录网络原始 policy；</li>
+    <li>温度 T 和 Dirichlet 噪声在哪一步用。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>P4 · 训练</h3>
+  <p><b>核心代码：</b>两个损失、反向传播、优化器、checkpoint。</p>
+  <p><b>要读懂：</b></p>
+  <ul>
+    <li>60,610 个参数怎么被更新；</li>
+    <li>为什么 MCTS 不参与反向传播；</li>
+    <li>Replay Buffer 的作用；</li>
+    <li>怎么判断“学到了”而不是“过拟合”。</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>P5 · 评估</h3>
+  <p><b>要读懂：</b></p>
+  <ul>
+    <li>为什么评估搜索预算要和实战一致；</li>
+    <li>胜率多少算“超过”随机/v3；</li>
+    <li>样本量太小为什么不能下结论。</li>
+  </ul>
+</div>
+
+<h2><span class="n">6</span>测试策略</h2>
+<table>
+  <tr><th>层</th><th>测什么</th><th>怎么测</th></tr>
+  <tr><td>环境</td><td>落子、五连、非法手</td><td>纯函数单测</td></tr>
+  <tr><td>编码</td><td>平面数量、0/1、轮次</td><td>手工小棋盘对比</td></tr>
+  <tr><td>网络</td><td>形状、参数量、保存加载</td><td>forward + state_dict</td></tr>
+  <tr><td>MCTS</td><td>选择/回传/π 合法性</td><td>假网络 + 固定局面</td></tr>
+  <tr><td>自博弈</td><td>数据形状、无非法手</td><td>跑 1 局</td></tr>
+  <tr><td>训练</td><td>损失下降、过拟合小样本</td><td>10 个样本训练</td></tr>
+</table>
+
+<h2><span class="n">7</span>风险与备选</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>风险</h3>
+    <ul>
+      <li>CPU 太慢 → 降模拟次数/通道数；</li>
+      <li>训练不升 → 先检查标签和损失，再调超参；</li>
+      <li>MCTS 有 bug → 用必胜/必堵局面做确定性测试；</li>
+      <li>过拟合 → 减少训练步数/加数据。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>备选</h3>
+    <ul>
+      <li>先做 9×9 或 11×11 棋盘验证流程；</li>
+      <li>先做“网络 + 贪心”验证网络，再接 MCTS；</li>
+      <li>云端只跑训练，推理仍在本地。</li>
+    </ul>
+  </div>
+</div>
+
+<h2><span class="n">8</span>下一步</h2>
+<div class="note green">
+  <b>先做 P0：</b>建 <code>v4/</code> 包骨架、复制 env、写规则测试。
+  P0 通过后，再进 P1（编码 + 网络）。
+</div>
+
+<footer>
+  v4 · 实施计划 · 2026-12-11 · 配套：Classroom / 模型详解 / 参数分布
+</footer>
+</div>
+</body>
+</html>
