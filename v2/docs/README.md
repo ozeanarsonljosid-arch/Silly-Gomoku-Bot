@@ -120,6 +120,7 @@ from gomoku_v2.bots import ...
 | 问题 | 去哪看 |
 |---|---|
 | 分层图长什么样 | [architecture.html](architecture.html) |
+| 模块之间怎么连（网络图） | [module-network.html](module-network.html) |
 | 类之间的关系 | [class-diagram.html](class-diagram.html) |
 | 为什么选 B 不选 A | [decisions.md](decisions.md) 的 P1 |
 | 下一步做什么 | [Plan/README.md](Plan/README.md) |
