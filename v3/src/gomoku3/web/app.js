@@ -111,5 +111,13 @@ modelEl.addEventListener("change", () => {
 });
 document.getElementById("new").addEventListener("click", newGame);
 
-loadModels();
-render();
+window.addEventListener("error", (event) => {
+  statusEl.textContent = "页面脚本错误：" + event.message;
+});
+
+try {
+  loadModels();
+  render();
+} catch (error) {
+  statusEl.textContent = "初始化失败：" + error.message;
+}

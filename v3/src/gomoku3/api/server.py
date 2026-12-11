@@ -49,6 +49,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("index.html")
         if path == "/app.js":
             return self._static("app.js")
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
         return _json(self, 404, {"error": "not_found"})
 
     def do_POST(self):
@@ -128,10 +132,22 @@ class Handler(BaseHTTPRequestHandler):
                                            bot_move=list(bot_move)))
 
 
+class Server(HTTPServer):
+    # Windows 上 allow_reuse_address=True 会让两个进程绑同一端口，
+    # 结果浏览器连到旧进程；这里显式关掉，冲突时直接报错。
+    allow_reuse_address = False
+
+
 def main(port: int | None = None) -> None:
     port = port or int(os.environ.get("GOMOKU_PORT", "8000"))
-    server = HTTPServer(("127.0.0.1", port), Handler)
-    print(f"v3 web: http://127.0.0.1:{port}/")
+    try:
+        server = Server(("127.0.0.1", port), Handler)
+    except OSError as exc:
+        print(f"[gomoku v3] 端口 {port} 无法绑定：{exc}", flush=True)
+        print(f"[gomoku v3] 换一个端口试试：launch.cmd {port + 1}", flush=True)
+        return
+
+    print(f"v3 web: http://127.0.0.1:{port}/", flush=True)
     server.serve_forever()
 
 
