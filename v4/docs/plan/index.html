@@ -260,6 +260,12 @@ model.to(device)</pre>
     <td><code>settings.py</code></td>
     <td>改一处即可切换网页行为；环境变量仍可覆盖</td>
   </tr>
+  <tr>
+    <td><b>P11 ✅</b> 战术集 + scaling</td>
+    <td>8 道固定战术题；搜索预算 10→2000</td>
+    <td><code>tactics.py</code>、<code>scaling.py</code></td>
+    <td>能量化“加模拟数有没有用”</td>
+  </tr>
 </table>
 
 <h2><span class="n">5</span>每一部分要理解什么</h2>
@@ -366,10 +372,11 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、API 49、实验 51、护栏 58、迭代 64、配置 67 测试。
+  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、API 49、实验 51、护栏 58、迭代 64、配置 67、scaling 72 测试。
   首次完整实验：5 局自博弈 → 388 样本 → 8 epoch；训练前 4-0、训练后 2-2（样本太小，不显著）。
   护栏已让网页不再漏掉“立刻成五/必须堵五”。
   迭代训练首次：Δw 0.39→0.56（未收敛），对随机评估 4-0/4-0 饱和；本地 4 轮约 91 秒。
+  搜索 scaling：10→2000 模拟，win 从 2/3→3/3，但 block_five/block_three 始终 0/2。
 </div>
 
 <footer>

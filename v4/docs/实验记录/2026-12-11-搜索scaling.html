@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>搜索预算 scaling：10 → 2000 模拟</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .bad { color: #fb7185; }
+  .good { color: #34d399; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>搜索预算 scaling：10 → 2000 模拟</h1>
+<div class="sub">2026-12-11 · 固定权重 b-smoke · 8 道战术题 · 关闭护栏测纯 MCTS</div>
+
+<div class="note">
+  <b>结论先行：</b>加模拟数只修好了“自己能赢”，
+  <b>没有修好“必须堵五”和“防活三”</b>。
+  2000 模拟时仍然 0/2 堵五。
+  这不是 scaling law 的胜利，而是 15×15 全分支 + 弱先验下的覆盖问题。
+</div>
+
+<h2>实验设置</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>权重</td><td><code>runs/iterative/b-smoke/weights.pt</code></td></tr>
+  <tr><td>战术题</td><td>8 道：3 win / 2 block_five / 2 block_three / 1 make_four</td></tr>
+  <tr><td>护栏</td><td><b>关闭</b>（测纯 MCTS 的搜索 scaling）</td></tr>
+  <tr><td>模拟数</td><td>10 / 50 / 100 / 300 / 1000 / 2000</td></tr>
+  <tr><td>seed</td><td>42</td></tr>
+</table>
+
+<h2>总通过率</h2>
+<table>
+  <tr><th>每步模拟</th><th>通过</th><th>通过率</th><th>每步耗时</th></tr>
+  <tr><td>10</td><td>2 / 8</td><td>25.0%</td><td>17.1 ms</td></tr>
+  <tr><td>50</td><td>2 / 8</td><td>25.0%</td><td>83.5 ms</td></tr>
+  <tr><td>100</td><td>2 / 8</td><td>25.0%</td><td>164.7 ms</td></tr>
+  <tr><td>300</td><td>3 / 8</td><td>37.5%</td><td>469.3 ms</td></tr>
+  <tr><td>1000</td><td>3 / 8</td><td>37.5%</td><td>1506.1 ms</td></tr>
+  <tr><td>2000</td><td>4 / 8</td><td>50.0%</td><td>3167.9 ms</td></tr>
+</table>
+
+<p>模拟数 ×200，通过率只从 25% 到 50%；耗时基本线性增长。</p>
+
+<h2>分类看：哪类修好了</h2>
+<table>
+  <tr><th>类别</th><th>10~100</th><th>300</th><th>1000</th><th>2000</th></tr>
+  <tr><td>win（自己成五）</td><td>2/3</td><td class="good">3/3</td><td>3/3</td><td>3/3</td></tr>
+  <tr><td>block_five（必须堵五）</td><td class="bad">0/2</td><td class="bad">0/2</td><td class="bad">0/2</td><td class="bad">0/2</td></tr>
+  <tr><td>block_three（防活三）</td><td class="bad">0/2</td><td class="bad">0/2</td><td class="bad">0/2</td><td class="bad">0/2</td></tr>
+  <tr><td>make_four（做活四）</td><td class="bad">0/1</td><td class="bad">0/1</td><td class="bad">0/1</td><td class="good">1/1</td></tr>
+</table>
+
+<div class="note" style="border-left-color:#fb7185;background:rgba(251,113,133,.06)">
+  <b>为什么 2000 模拟还堵不住五？</b><br>
+  根节点约 225 个合法点。要让“不堵”的分支暴露失败，
+  MCTS 必须走进该分支，再在白棋的约 225 个回应里找到成五点；
+  根节点有 225 个分支，粗略需要 225 × 225 ≈ 5 万次模拟才覆盖一轮。
+  2000 次远远不够。
+</div>
+
+<h2>这对“上 1000 模拟”意味着什么</h2>
+<ul>
+  <li>1000 模拟每步约 1.5 秒；一局 60 手约 90 秒；</li>
+  <li>50 局自博弈约 75 分钟；还没算训练和评估；</li>
+  <li>花这些时间，block_five 仍然是 0/2；</li>
+  <li>所以“无脑上 1000”性价比很低。</li>
+</ul>
+
+<p>生产环境里 block_five 是 2/2，因为<b>护栏</b>直接处理了；
+但护栏不是 scaling，它掩盖了纯搜索的失败。</p>
+
+<h2>要不要上云端</h2>
+<pre>1000 模拟：约 1.5 秒/步
+2000 模拟：约 3.2 秒/步
+50 局 × 60 手 × 2000 模拟 ≈ 2.5 小时（不含训练）</pre>
+<p>结论：<b>先别上云。</b>曲线在防守类上几乎是平的；
+先修“先验/标签/护栏”，再考虑大规模搜索。</p>
+
+<h2>下一步建议</h2>
+<ol>
+  <li><b>二级护栏</b>：检测对手下一步能形成活四的点，提前占；</li>
+  <li>自博弈的 π 标签要包含防守：提高搜索或加战术教师；</li>
+  <li>评估改用战术题 + 旧 checkpoint，不再只看随机；</li>
+  <li>只有防守类曲线开始上升，才值得把模拟数拉到 1000+。</li>
+</ol>
+
+<footer>
+  搜索 scaling 实验 · Ozean-v4 · 2026-12-11 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>
