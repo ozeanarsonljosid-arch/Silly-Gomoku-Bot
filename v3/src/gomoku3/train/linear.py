@@ -175,6 +175,8 @@ def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
                 "wins": stats["wins"],
                 "losses": stats["losses"],
             })
+            with (run_dir / "history.jsonl").open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(history[-1], ensure_ascii=False) + "\n")
             if log:
                 log(f"ep={episode:>4}  ε={epsilon:.3f}  "
                     f"err={history[-1]['mean_abs_error']}  "

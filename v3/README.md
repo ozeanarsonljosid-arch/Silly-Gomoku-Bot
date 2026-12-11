@@ -78,6 +78,11 @@ uv run python scripts/train_linear.py --games 1200 --alpha 0.001 `
 powershell -ExecutionPolicy Bypass -File docs\build.ps1
 ```
 
+## 训练实验
+
+- 自博弈（α=0.001）：对起点 55.3%，已晋升为 `v3-trained-01`
+- 强老师陪练（100ms/4层）：**失败**（全负信号 → 0/300）
+
 ## 可选模型
 
 | id | 说明 | 评估 |
