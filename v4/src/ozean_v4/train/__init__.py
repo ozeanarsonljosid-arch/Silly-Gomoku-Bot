@@ -2,6 +2,7 @@
 
 from ozean_v4.train.buffer import ReplayBuffer
 from ozean_v4.train.experiment import ExperimentConfig, run_experiment
+from ozean_v4.train.iterative import IterativeConfig, run_iterative_experiment
 from ozean_v4.train.loop import (
     TrainingBatch,
     load_checkpoint,
@@ -18,6 +19,8 @@ __all__ = [
     "ReplayBuffer",
     "ExperimentConfig",
     "run_experiment",
+    "IterativeConfig",
+    "run_iterative_experiment",
     "TrainingBatch",
     "load_checkpoint",
     "make_batch",

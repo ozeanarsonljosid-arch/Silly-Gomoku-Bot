@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>B：迭代训练与收敛诊断</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>B：迭代训练与收敛诊断</h1>
+<div class="sub">2026-12-11 · Ozean-v4 · 每轮自博弈 → 训练 → 验证/KL → 评估 → 早停</div>
+
+<div class="note">
+  <b>结论：</b>参数变化没有变小（Δw≈0.39→0.56），所以<b>不能判收敛</b>。
+  固定评估对随机玩家 4-0 / 4-0，已经饱和，无法区分训练前后；
+  这次早停没有触发是合理的，不是代码漏停。
+</div>
+
+<h2>配置（缩减版）</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>轮数</td><td>4</td></tr>
+  <tr><td>每轮自博弈</td><td>5 局</td></tr>
+  <tr><td>每步模拟</td><td>10</td></tr>
+  <tr><td>每轮训练</td><td>3 epoch，batch 8</td></tr>
+  <tr><td>固定验证集</td><td>1 局自博弈（不参与训练）</td></tr>
+  <tr><td>评估</td><td>每 2 轮，4 局，交替黑白</td></tr>
+  <tr><td>早停</td><td>连续 2 次评估无提升</td></tr>
+  <tr><td>每局最多</td><td>225 手</td></tr>
+  <tr><td>seed</td><td>42</td></tr>
+</table>
+
+<h2>逐轮结果</h2>
+<table>
+  <tr>
+    <th>轮</th><th>Δw（相对）</th><th>最大 |Δw|</th>
+    <th>验证 policy</th><th>验证 value</th><th>策略 KL</th><th>评估</th>
+  </tr>
+  <tr>
+    <td>1</td><td>0.3897</td><td>—</td>
+    <td>5.2793</td><td>0.5894</td><td>0.0007</td><td>—</td>
+  </tr>
+  <tr>
+    <td>2</td><td>0.4751</td><td>—</td>
+    <td>5.2615</td><td>0.6143</td><td>0.0034</td>
+    <td class="good">4 胜 0 负</td>
+  </tr>
+  <tr>
+    <td>3</td><td>0.6057</td><td>—</td>
+    <td>5.1774</td><td>0.7143</td><td>0.0075</td><td>—</td>
+  </tr>
+  <tr>
+    <td>4</td><td>0.5617</td><td>—</td>
+    <td>5.0539</td><td>0.4867</td><td>0.0262</td>
+    <td class="good">4 胜 0 负</td>
+  </tr>
+</table>
+
+<h2>怎么读这些数</h2>
+<ul>
+  <li><b>Δw 没有收敛：</b>0.39 → 0.48 → 0.61 → 0.56；
+      权重还在大幅移动，不能说“稳定”。</li>
+  <li><b>验证 policy loss 下降：</b>5.279 → 5.054；
+      但离随机猜 ln(225)=5.416 只差一点，说明策略仍然接近均匀。</li>
+  <li><b>KL 很小但上升：</b>0.0007 → 0.026；
+      策略在变，但变化幅度还小。</li>
+  <li><b>评估饱和：</b>对随机玩家 4-0 / 4-0；
+      护栏 + 基本搜索已经足够赢随机，无法反映训练差异。</li>
+</ul>
+
+<h2>你的“参数变化看收敛”想法</h2>
+<p>这次实验正好说明：</p>
+<pre>Δw 大 → 不能停；
+如果未来 Δw 很小，也只能当“诊断”，
+还要看验证 loss / KL / 固定评估是否一起稳定。</pre>
+
+<h2>耗时与云端</h2>
+<pre>4 轮 × 5 局 × 10 模拟：90.8 秒
+默认放大到 8 轮 × 10 局 × 20 模拟：
+  自博弈计算量约 8 倍 → 约 12~20 分钟（粗估）</pre>
+<p>结论：<b>本地 CPU 足够跑 B，不需要云端。</b></p>
+
+<h2>产物</h2>
+<pre>v4/runs/iterative/b-smoke/
+├── best.pt
+├── checkpoint.pt
+├── weights.pt
+├── config.json
+├── history.json
+└── summary.json</pre>
+
+<h2>下一步</h2>
+<ol>
+  <li>换更硬的评估基线：对旧 checkpoint / 对 random + 让子；</li>
+  <li>固定验证集增大到 10~20 局；</li>
+  <li>加真实早停：评估连续无提升才停，参数变化只记录；</li>
+  <li>只有评估真的有区分度，再谈“训练变强”。</li>
+</ol>
+
+<footer>
+  B 迭代训练 · Ozean-v4 · 2026-12-11 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>

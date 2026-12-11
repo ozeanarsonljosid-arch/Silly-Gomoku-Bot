@@ -319,13 +319,16 @@ def _load_model_weights(model: OzeanNet, path) -> None:
 
 
 def _latest_weights() -> Path | None:
-    """在 runs/experiments/*/weights.pt 里找最新的一份。
+    """在 runs/experiments 和 runs/iterative 里找最新的 weights.pt。
 
     launch.cmd 不指定 OZEAN_WEIGHTS 时自动用它；
     找不到就返回 None（随机权重）。
     """
-    root = Path(__file__).resolve().parents[3] / "runs" / "experiments"
-    candidates = list(root.glob("*/weights.pt"))
+    base = Path(__file__).resolve().parents[3] / "runs"
+    candidates = (
+        list((base / "experiments").glob("*/weights.pt"))
+        + list((base / "iterative").glob("*/weights.pt"))
+    )
     if not candidates:
         return None
     return max(candidates, key=lambda path: path.stat().st_mtime)
