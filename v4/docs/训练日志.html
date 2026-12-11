@@ -258,8 +258,27 @@ value 头：GAP → FC 64 → 1 → tanh
       加预算不等于加监督。
     </div>
   </div>
+
   <div class="entry">
-    <div class="when">阶段 11 · 现在</div>
+    <div class="when">阶段 12 · KataGo 数据 + KL</div>
+    <h3>先验终于强了，但整盘还是打不过 v3</h3>
+    <p>
+      用 fs15x 的 20 个 shard 预训练：
+      val policy 5.276 → 3.271，裸战术 1/8 → 8/8。
+      再自博弈 2 轮，加冻结 reference 的 KL 和 25% KataGo 回放：
+      战术保持 8/8，val policy 3.316 → 3.353。
+    </p>
+    <p>
+      但 head-to-head 仍然是：对 v3 0/6，对 v1 3/6。
+    </p>
+    <div class="note rose">
+      <b>第七个教训：</b>先验强 ≠ 完整玩家强。
+      v3 的 αβ 深搜和手工评估，仍然压过 60k 网络 + 100 MCTS。
+      预训练解决“会不会看棋”，不解决“算得够不够深”。
+    </div>
+  </div>
+  <div class="entry">
+    <div class="when">阶段 13 · 现在</div>
     <h3>能玩，但还不是“强”</h3>
     <p>
       当前网页默认加载最新实验权重，

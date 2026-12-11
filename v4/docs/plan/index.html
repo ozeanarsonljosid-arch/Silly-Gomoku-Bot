@@ -290,6 +290,18 @@ model.to(device)</pre>
     <td><code>scripts/run_iterative.py</code></td>
     <td>19.9 分钟；验证仍恶化，评估 50-0 饱和</td>
   </tr>
+  <tr>
+    <td><b>P16 ✅</b> KataGo 蒸馏数据</td>
+    <td>fs15x 20 shard，解析 + 监督预训练</td>
+    <td><code>data/katago.py</code>、<code>train/katago_pretrain.py</code></td>
+    <td>79,872 条；val 5.28→3.27；裸战术 1→8/8</td>
+  </tr>
+  <tr>
+    <td><b>P17 ✅</b> Reference KL</td>
+    <td>自博弈 + 冻结 reference + KataGo 回放</td>
+    <td><code>train/katago_rl.py</code></td>
+    <td>战术保持 8/8；对 v3 0/6、v1 3/6</td>
+  </tr>
 </table>
 
 <h2><span class="n">5</span>每一部分要理解什么</h2>
@@ -396,7 +408,7 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、测试累计 80（含蒸馏/预训练后 scaling）。
+  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、测试累计 85（含 KataGo 解析/预训练/KL）。
   首次完整实验：5 局自博弈 → 388 样本 → 8 epoch；训练前 4-0、训练后 2-2（样本太小，不显著）。
   护栏已让网页不再漏掉“立刻成五/必须堵五”。
   迭代训练首次：Δw 0.39→0.56（未收敛），对随机评估 4-0/4-0 饱和；本地 4 轮约 91 秒。

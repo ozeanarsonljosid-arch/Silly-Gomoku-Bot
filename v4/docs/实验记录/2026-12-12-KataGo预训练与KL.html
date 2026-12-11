@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KataGo 蒸馏预训练 + Reference KL</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>KataGo 蒸馏预训练 + Reference KL</h1>
+<div class="sub">2026-12-12 · fs15x · 79,872 条预训练 · 2 轮 KL 自博弈</div>
+
+<div class="note">
+  <b>结论：</b>KataGo 数据把先验和裸战术拉起来了
+  （val policy 5.28 → 3.27，裸战术 1/8 → 8/8）；
+  但 reference KL 自博弈后，对 v3 仍然 0/6，对 v1 3/6。
+  先验变强，不等于完整对局变强。
+</div>
+
+<h2>一、数据与预训练</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>规则</td><td><code>fs15x</code>，无禁手 15×15</td></tr>
+  <tr><td>train shard</td><td>20 个，每个取 4,000 条</td></tr>
+  <tr><td>train 样本</td><td>79,872</td></tr>
+  <tr><td>val 样本</td><td>511</td></tr>
+  <tr><td>epoch</td><td>3</td></tr>
+  <tr><td>batch</td><td>16</td></tr>
+  <tr><td>学习率</td><td>1e-3</td></tr>
+</table>
+
+<table>
+  <tr><th>指标</th><th>训练前</th><th>训练后</th></tr>
+  <tr><td>val policy</td><td>5.276</td><td class="good">3.271</td></tr>
+  <tr><td>val value</td><td>0.606</td><td>0.605</td></tr>
+  <tr><td>裸战术</td><td>1 / 8</td><td class="good">8 / 8</td></tr>
+  <tr><td>带护栏</td><td>8 / 8</td><td>8 / 8</td></tr>
+</table>
+
+<p>权重：<code>runs/katago/ref-20x4000/weights.pt</code></p>
+
+<h2>二、Reference KL + KataGo 回放</h2>
+<pre>L = CE(自博弈 π, 学生)
+  + MSE(z, 学生 value)
+  + β · KL(冻结 reference || 学生)</pre>
+
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>轮数</td><td>2</td></tr>
+  <tr><td>每轮自博弈</td><td>5 局 × 100 模拟</td></tr>
+  <tr><td>学习率</td><td>1e-4</td></tr>
+  <tr><td>KL β</td><td>0.2</td></tr>
+  <tr><td>KataGo 回放比例</td><td>25%</td></tr>
+  <tr><td>回放样本</td><td>2 个 shard × 2,000</td></tr>
+</table>
+
+<table>
+  <tr><th>轮</th><th>val policy</th><th>val value</th><th>训练 KL</th><th>裸战术</th></tr>
+  <tr><td>1</td><td>3.316</td><td>0.595</td><td>0.010</td><td>8 / 8</td></tr>
+  <tr><td>2</td><td>3.353</td><td>0.600</td><td>0.049</td><td>8 / 8</td></tr>
+</table>
+
+<p>KL 很小，战术没退化；但 val policy 从 3.271 略升到 3.353。</p>
+
+<h2>三、Head-to-head（各 6 局，交替黑白）</h2>
+<table>
+  <tr><th>对手</th><th>v4 胜</th><th>说明</th></tr>
+  <tr><td>v3 default（2s / 深度 6）</td><td class="bad">0 / 6</td><td>全败</td></tr>
+  <tr><td>v1 depth2</td><td>3 / 6</td><td>按颜色分裂：执黑赢，执白输</td></tr>
+</table>
+
+<h2>四、怎么读</h2>
+<ul>
+  <li><b>预训练有效：</b>policy 从 5.28 到 3.27，裸战术 1→8；</li>
+  <li><b>KL 稳住了战术：</b>2 轮后仍是 8/8；</li>
+  <li><b>但整体棋力没超过 v3：</b>v3 是 αβ 深搜 + 手工评估；</li>
+  <li><b>v1 3/6 也不是稳定优势：</b>只是按先后手分裂。</li>
+</ul>
+
+<h2>五、下一步</h2>
+<ol>
+  <li>更强搜索：VCF/算杀、候选裁剪、树复用；</li>
+  <li>更大网络/更多数据（60k 参数对 5000 万局面太小）；</li>
+  <li>用 head-to-head 而不是随机评估；</li>
+  <li>如果只是课程项目，可以收束。</li>
+</ol>
+
+<h2>六、产物</h2>
+<pre>v4/dataset/fs15x_label28b/               20 train + 4 val shards
+v4/runs/katago/ref-20x4000/weights.pt   预训练 reference
+v4/runs/katago_rl/kl02-2rounds/weights.pt  KL 后权重
+</pre>
+
+<footer>
+  KataGo 蒸馏 + KL · Ozean-v4 · 2026-12-12 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>
