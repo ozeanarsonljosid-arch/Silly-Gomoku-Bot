@@ -53,6 +53,14 @@ $env:PYTHONPATH = "src"
 uv run pytest -q
 ```
 
+训练（自博弈 + 早停）：
+
+```powershell
+cd v3
+uv run python scripts/train_linear.py --games 1200 --alpha 0.001 `
+    --snapshot-every 200 --eval-games 100 --accept-games 300 --seed 42
+```
+
 打开网页（人机对弈）：
 
 ```text
@@ -103,6 +111,6 @@ uv run python scripts/show_human_game.py runs\human_games\<日期>\<game_id>.jso
 - [x] players（Agent / Random；Human 待写）
 - [x] play.py；registry.py 待写
 - [x] api + web（人机对弈可玩）
-- [ ] train/linear.py
+- [x] train/linear.py（自博弈 + 早停；首轮 55.3% vs 起点）
 - [x] 与 v2 的对局验证（12 局 8 胜，见 docs/实验记录/）
 - [x] kernel（可选，C++ dual 已编译）

@@ -320,8 +320,10 @@ w\leftarrow w+\alpha\,\delta_t\,g(s_t,a_t).
 
 v2 最大的教训：学习会先把 v1 先验改坏，再慢慢学——往往还没学会就已经坏了。
 所以每 100 局用当前权重对“冻结起点”打 100 局：
-胜率创新高则保存 \texttt{best.json}；连续 3 次低于 50\% 则停止并回到 best。
-没有早停的结果不允许进 \texttt{data/weights/}。
+胜率创新高则保存 \texttt{best.json} 并把失败计数清零，
+连续 3 次没有超过历史最好则停止。
+训练结束后用 best 权重再打 300 局，超过 55\% 才接纳，否则回到起点权重；
+未通过验收的结果不允许进 \texttt{data/models/}。
 
 \subsection{v2 六次失败（v3 的设计依据）}
 
