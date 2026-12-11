@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 02 课 · 卷积的手算</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 02 课</span>
+  <h1 style="font-size:20px;margin:0">卷积：拿一个 3×3 小窗口在图上滑</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>只回答一个问题——<b>卷积到底在算什么？</b>
+  不用记公式，跟着一个 5×5 的手算例子走一遍就行。
+</div>
+
+<h2><span class="n">1</span>卷积是什么（一句话）</h2>
+<div class="card">
+  拿一个 3×3 的小窗口（叫“卷积核”或“滤波器”），在图上从左到右、从上到下滑动；<br>
+  每到一个位置，把窗口里的数和卷积核里的数“对应相乘再相加”，得到一个输出值。<br>
+  <b>滑完一遍，就得到一张新的图（输出）。</b>
+</div>
+
+<h2><span class="n">2</span>一个具体的卷积核</h2>
+
+<div class="conv-row">
+  <div>
+    <div class="conv-grid">
+      <div class="v one">1</div><div class="v one">1</div><div class="v one">1</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+    </div>
+    <div class="board-label">卷积核（3×3）</div>
+  </div>
+</div>
+
+<p><b>它在检测什么：</b>“上边一行有三个连续的 1”（横向三连）。</p>
+<p>因为它只看窗口的上面一行；上面一行是 1,1,1 时，乘加结果就是 3；否则结果会小很多。</p>
+
+<h2><span class="n">3</span>手算一个 5×5 的例子</h2>
+<p>输入图（1 = 有子，0 = 空）：</p>
+
+<div class="conv-row">
+  <div>
+    <div class="conv-grid big">
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v one">1</div><div class="v one">1</div><div class="v one">1</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+    </div>
+    <div class="board-label">输入：横向三连</div>
+  </div>
+</div>
+
+<h3>把卷积核放在正中间（中心对准第 2 行第 2 列）</h3>
+<div class="conv-row">
+  <div>
+    <div class="conv-grid">
+      <div class="v one">1</div><div class="v one">1</div><div class="v one">1</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+    </div>
+    <div class="board-label">窗口：1 1 1 / 0 0 0 / 0 0 0</div>
+  </div>
+  <div class="arrow">×</div>
+  <div>
+    <div class="conv-grid">
+      <div class="v one">1</div><div class="v one">1</div><div class="v one">1</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+    </div>
+    <div class="board-label">卷积核</div>
+  </div>
+  <div class="arrow">=</div>
+  <div>
+    <div class="big-text">3</div>
+    <div class="board-label">对应相乘再相加</div>
+  </div>
+</div>
+
+<p>再往左滑一格（中心对准第 2 行第 1 列）：</p>
+<div class="conv-row">
+  <div>
+    <div class="conv-grid">
+      <div class="v zero">0</div><div class="v one">1</div><div class="v one">1</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+    </div>
+    <div class="board-label">窗口：0 1 1 / 0 0 0 / 0 0 0</div>
+  </div>
+  <div class="arrow">=</div>
+  <div>
+    <div class="big-text">2</div>
+    <div class="board-label">少了一个 1，结果少 1</div>
+  </div>
+</div>
+
+<p>滑动完整张图，会得到输出图：</p>
+<div class="conv-row">
+  <div>
+    <div class="conv-grid big">
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v hi">2</div><div class="v hi">3</div><div class="v hi">2</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+      <div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div><div class="v zero">0</div>
+    </div>
+    <div class="board-label">输出：中间 3 的位置就是“横向三连”</div>
+  </div>
+</div>
+
+<div class="note green">
+  <b>这就是卷积：</b>把“某种局部模式”变成输出图上的一个高值。
+</div>
+
+<h2><span class="n">4</span>三个细节（知道就行）</h2>
+
+<h3>① 边缘怎么办：padding</h3>
+<p>如果卷积核中心贴到棋盘边上，窗口会超出去。常见做法：在图的四周补一圈 0（<code>padding=1</code>），这样 15×15 的图做完卷积还是 15×15。</p>
+<p>v4 用的就是：<code>3×3 卷积 + padding=1 + stride=1</code> → 输出尺寸不变。</p>
+
+<h3>② 多个卷积核 = 多个通道</h3>
+<p>一个卷积核只能检测一种模式，所以一层会用很多个卷积核：</p>
+<ul>
+  <li>32 个卷积核 → 输出 32 张图（32 个通道）；</li>
+  <li>每个通道检测一种不同的局部模式：有的看横三，有的看竖三，有的看斜三，有的看拐角……</li>
+</ul>
+<p>v4 的通道数：<code>3 → 32 → 64 → 64</code>。</p>
+
+<h3>③ ReLU：把负的输出压成 0</h3>
+<p>卷积结果可能是负数。ReLU 做一件很简单的事：小于 0 变成 0，大于 0 不变。作用：让网络只保留“检测到了”的信号。</p>
+
+<h2><span class="n">5</span>为什么 3×3 就够了</h2>
+<p>一个 3×3 卷积每次只看 3×3 的范围；但堆三层：</p>
+<table>
+  <tr><th>层</th><th>每个点能看到的范围</th></tr>
+  <tr><td>第 1 层</td><td>3×3</td></tr>
+  <tr><td>第 2 层</td><td>5×5</td></tr>
+  <tr><td>第 3 层</td><td><b>7×7</b></td></tr>
+</table>
+<p>所以三层 3×3 卷积的感受野是 <b>7×7</b>：足够看“三连、四连、跳三”这类局部形状。更大的范围（整盘）交给后面的 MCTS 搜索。</p>
+
+<h2><span class="n">6</span>检查题</h2>
+
+<div class="quiz" data-answer="A" data-why="padding=1 在四周补一圈 0，stride=1 不跳格，所以输出仍是 15×15。">
+  <div class="q">1. 一个 3×3 卷积（padding=1，stride=1）作用在 15×15 的图上，输出是多大？</div>
+  <div class="options">
+    <button data-choice="A">A. 15×15</button>
+    <button data-choice="B">B. 13×13</button>
+    <button data-choice="C">C. 17×17</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="B" data-why="它的上边一行权重是 1,1,1，下面两行是 0，所以只在“横向三连”处给出高值。">
+  <div class="q">2. 本课的卷积核 [1 1 1; 0 0 0; 0 0 0] 主要在检测什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 竖着的三连</button>
+    <button data-choice="B">B. 横向的三连（窗口上边一行）</button>
+    <button data-choice="C">C. 一个孤立的子</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="三层 3×3 的参数更少，还能逐层组合出更复杂的模式；7×7 一层也能看同样范围，但参数更多、更死板。">
+  <div class="q">3. 为什么用“三层 3×3 卷积”，而不是“一层 7×7 卷积”？</div>
+  <div class="options">
+    <button data-choice="A">A. 3×3 参数更少，而且能组合出更复杂的模式</button>
+    <button data-choice="B">B. 7×7 不能用来下棋</button>
+    <button data-choice="C">C. 因为棋盘是 15×15</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="01.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <span class="disabled">下一课：卷积层堆起来（待发）</span>
+</div>
+
+<footer>v4 Classroom · 第 02 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 01 课 · 从计数到照片</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 01 课</span>
+  <h1 style="font-size:20px;margin:0">从“64 个计数”到“3 张棋盘照片”</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>只回答一个问题——<b>为什么 v4 的输入是 3 张 15×15 的图？</b>
+</div>
+
+<h2><span class="n">1</span>v3 的输入：一串数字，没有“位置”</h2>
+<p>v3 给模型的 64 个数，是“数出来的”：</p>
+<pre>"活三"出现了 2 次
+"眠三"出现了 1 次
+"成五"出现了 0 次
+...</pre>
+<p><b>它知道“有几个活三”，但不知道“活三在棋盘的哪里”。</b></p>
+
+<p>看同一个 5×5 小棋盘的两个局面（X=黑，O=白）：</p>
+
+<div class="grid2">
+  <div>
+    <div class="board5">
+      <div class="c stone black"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c stone black"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c stone black"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c stone white"></div><div class="c stone white"></div><div class="c stone white"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+    </div>
+    <div class="board-label">局面 A</div>
+  </div>
+  <div>
+    <div class="board5">
+      <div class="c"></div><div class="c"></div><div class="c stone black"></div><div class="c stone black"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c stone black"></div><div class="c stone black"></div><div class="c stone black"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+    </div>
+    <div class="board-label">局面 B</div>
+  </div>
+</div>
+
+<p>两个局面都有 5 颗黑子，模式计数可能很接近，但“三连在哪里、哪边空着”完全不同。<b>计数丢掉了位置，而五子棋的胜负恰恰取决于位置。</b></p>
+
+<h2><span class="n">2</span>v4 的输入：直接给“照片”</h2>
+<p>v4 不再数窗口，而是把棋盘拍成 3 张 15×15 的图：</p>
+
+<table>
+  <tr><th>图</th><th>每格放什么</th><th>例子</th></tr>
+  <tr><td>第 0 张</td><td>我方棋子：有=1，没有=0</td><td>黑子在 (7,7)，则 <code>图[7][7]=1</code></td></tr>
+  <tr><td>第 1 张</td><td>对方棋子：有=1，没有=0</td><td>白子在 (8,6)，则 <code>图[8][6]=1</code></td></tr>
+  <tr><td>第 2 张</td><td>轮到谁：全 1 或全 0</td><td>轮到黑 = 全 1</td></tr>
+</table>
+
+<p>于是“位置”被完整保留：黑子在 (7,7)，就是第 0 张图的第 7 行第 7 列 = 1；换个位置，图就变了。</p>
+
+<h2><span class="n">3</span>用 5×5 小棋盘手算一次</h2>
+<p>还是局面 A，把它拆成三张图：</p>
+
+<div class="grid2">
+  <div>
+    <div class="board5">
+      <div class="c stone x"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c stone x"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c stone x"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+    </div>
+    <div class="board-label">第 0 张：我方棋子</div>
+  </div>
+  <div>
+    <div class="board5">
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+      <div class="c"></div><div class="c stone o"></div><div class="c stone o"></div><div class="c stone o"></div><div class="c"></div>
+      <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+    </div>
+    <div class="board-label">第 1 张：对方棋子</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="board5">
+    <div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div>
+    <div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div>
+    <div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div>
+    <div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div>
+    <div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div><div class="c stone x"></div>
+  </div>
+  <div class="board-label">第 2 张：轮到黑 = 全 1</div>
+</div>
+
+<p>三张叠在一起，就是网络看到的输入：<b>形状 = (3, 15, 15)</b>（3 张图，每张 15 行 × 15 列）。</p>
+
+<h2><span class="n">4</span>为什么是 3 张，不是 1 张</h2>
+<ul>
+  <li>只给“我方棋子”：看不见对方在哪，也不知道轮到谁；</li>
+  <li>只给“所有棋子，用 1/2 区分”：网络要自己学“1 和 2 哪个是我”，轮次信息还是没有；</li>
+  <li>3 张图把三件事分开：<b>我在哪、对方在哪、轮到谁</b>。</li>
+</ul>
+<p>可选的第 4 张是“上一手落在哪”；v4 第一版先用 3 张，够用。</p>
+
+<h2><span class="n">5</span>和 v3 的对比（一句话）</h2>
+<div class="note green">
+  v3：人先数好“活三几个、眠三几个”，再喂给模型。<br>
+  v4：直接把棋盘照片给模型，让它自己学“活三”是什么。
+</div>
+
+<h2><span class="n">6</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="3 张图，每张 15×15，所以是 3 × 15 × 15。">
+  <div class="q">1. v4 的输入形状是？</div>
+  <div class="options">
+    <button data-choice="A">A. 64</button>
+    <button data-choice="B">B. 3 × 15 × 15</button>
+    <button data-choice="C">C. 15 × 15</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="B" data-why="第 2 张图全是 0 或全是 1，用来告诉网络轮到黑还是白。">
+  <div class="q">2. 第 2 张图（行棋方）的作用是？</div>
+  <div class="options">
+    <button data-choice="A">A. 标记哪些格子是空的</button>
+    <button data-choice="B">B. 告诉网络“现在轮到黑还是白”</button>
+    <button data-choice="C">C. 记录上一手</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="B" data-why="64 个计数丢掉了棋子的位置；v4 用三张图把位置完整保留。">
+  <div class="q">3. 为什么“64 个计数”不够？</div>
+  <div class="options">
+    <button data-choice="A">A. 数量太少</button>
+    <button data-choice="B">B. 丢掉了棋子的位置</button>
+    <button data-choice="C">C. 计算太慢</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="00.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="02.html">下一课：卷积的手算 →</a>
+</div>
+
+<footer>v4 Classroom · 第 01 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

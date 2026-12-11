@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 00 课 · 你已经会什么</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 00 课</span>
+  <h1 style="font-size:20px;margin:0">你已经会什么</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>把 v3 的模型用最简单的话说一遍。v4 是接着它改的，所以先确认我们站在同一条起跑线上。
+</div>
+
+<h2><span class="n">1</span>v3 的模型是什么</h2>
+<p>一句话：<b>给一个局面，算出“这一步有多好”的分数。</b></p>
+
+<pre>Q = w · f / 572</pre>
+
+<table>
+  <tr><th>符号</th><th>是什么</th><th>多大</th></tr>
+  <tr><td><code>f</code></td><td>特征：数 572 个窗口里各种模式出现了几次</td><td>64 个数</td></tr>
+  <tr><td><code>w</code></td><td>权重：每种模式值多少分</td><td>64 个数</td></tr>
+  <tr><td><code>Q</code></td><td>这一步的分数</td><td>1 个数</td></tr>
+</table>
+
+<p><b>“窗口”是什么：</b>棋盘上任意 5 个连续的格子（横、竖、两条斜线），一共 572 个。</p>
+<p><b>“64 个特征”是什么：</b>自己视角 32 种模式 + 对方视角 32 种模式 = 64 个数。</p>
+
+<h2><span class="n">2</span>v3 怎么下棋</h2>
+<ol>
+  <li>候选点：棋子附近 ≤3 格的空位（约 100 个）；</li>
+  <li>给每个候选算 Q；</li>
+  <li>搜索（negamax + αβ）看几步之后的 Q；</li>
+  <li>选最好的一步。</li>
+</ol>
+
+<p><b>训练：</b>自博弈下很多局 → 赢了把走过的步打 +1，输了打 −1 → 用这些标签改 64 个权重。</p>
+
+<div class="note green">
+  <b>我们已经知道的结果：</b><br>
+  · 不训练（v1 初值）+ 搜索：能赢 v1<br>
+  · 训练：只有一次小幅提升（55.3%），多数时候学坏
+</div>
+
+<h2><span class="n">3</span>为什么还要 v4</h2>
+<p>因为 v3 的 <code>f</code> 是人设计的：</p>
+<ul>
+  <li>人能想到“活三、眠三、跳三”；</li>
+  <li>但想不到所有“双威胁、先手归属”的关系；</li>
+  <li>64 个线性权重也表达不了这些关系。</li>
+</ul>
+<p><b>v4 换一个思路：</b>不告诉模型“什么是活三”，直接把棋盘（照片）给它，让它自己学。这需要两个新工具：<b>卷积（看图）</b> 和 <b>MCTS（搜索）</b>。</p>
+
+<h2><span class="n">4</span>检查题</h2>
+
+<div class="quiz" data-answer="C" data-why="Q 是“这一步有多好”的分数，范围大约 −1 到 +1，不是胜率。">
+  <div class="q">1. v3 的模型输出 Q 是什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 这一步的胜率（0~1）</button>
+    <button data-choice="B">B. 当前局面的分数</button>
+    <button data-choice="C">C. 这一步有多好（约 −1 ~ +1）</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="64 维 = 自己视角 32 类 + 对方视角 32 类。">
+  <div class="q">2. v3 的 64 个特征里，“32 + 32”分别是什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 自己视角 32 种 + 对方视角 32 种</button>
+    <button data-choice="B">B. 横 32 种 + 竖 32 种</button>
+    <button data-choice="C">C. 黑 32 个 + 白 32 个格子</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="B" data-why="v4 把“人设计的 64 维特征”换成“原始棋盘 + 网络自己学特征”。">
+  <div class="q">3. v4 想换掉 v3 的什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 棋盘大小</button>
+    <button data-choice="B">B. 人设计的 64 维特征</button>
+    <button data-choice="C">C. 五子棋规则</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="index.html">← 课程表</a>
+  <a href="01.html">下一课：从计数到照片 →</a>
+</div>
+
+<footer>v4 Classroom · 第 00 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>
