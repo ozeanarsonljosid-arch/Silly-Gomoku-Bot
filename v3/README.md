@@ -47,6 +47,7 @@ uv run pytest -q
 
 - [x] 目录骨架（只有说明，没有实现）
 - [x] 模型说明书（docs/02-模型.md）
+- [x] 模型文档 PDF（docs/02-model.pdf，8 页，xelatex 编译）
 - [ ] board.py
 - [ ] features.py / model.py
 - [ ] search.py / players.py / play.py
