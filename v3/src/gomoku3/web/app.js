@@ -46,26 +46,40 @@ function updateStatus() {
 }
 
 async function post(path, body) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "请求失败");
-  return data;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "请求失败");
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function onCell(row, col) {
   if (state.busy || state.status !== "playing" || state.turn !== 1) return;
   if (state.board[row][col] !== 0) return;
 
+  // 先把自己的子画上去，再发请求（否则等待期间看起来什么都没发生）
+  // 注意：请求里要发"落子前"的棋盘，否则服务端会认为这格已经被占
+  const before = state.board.map((line) => line.slice());
+  state.board[row][col] = 1;
+  state.turn = 2;
+  state.lastMove = [row, col];
   state.busy = true;
-  updateStatus();
+  render();
+
   try {
     const data = await post("/v1/games/step", {
-      board: state.board,
-      turn: state.turn,
+      board: before,
+      turn: 1,
       move: [row, col],
       model_id: state.modelId,
     });
@@ -74,7 +88,10 @@ async function onCell(row, col) {
     state.status = data.status;
     state.lastMove = data.bot_move || data.human_move || state.lastMove;
   } catch (error) {
-    statusEl.textContent = "出错：" + error.message;
+    console.error(error);
+    state.board = before;           // 请求失败：撤回刚才画的子
+    state.turn = 1;
+    statusEl.textContent = "出错：" + error.message + "（可刷新页面重试）";
   } finally {
     state.busy = false;
     render();

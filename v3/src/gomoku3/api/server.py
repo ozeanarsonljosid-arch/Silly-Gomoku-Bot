@@ -6,6 +6,7 @@
 import json
 import os
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -65,10 +66,14 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         parts = [part for part in path.split("/") if part]
 
-        if len(parts) == 4 and parts[:2] == ["v1", "models"] and parts[3] == "move":
-            return self._model_move(parts[2], body)
-        if len(parts) == 3 and parts[:2] == ["v1", "games"] and parts[2] == "step":
-            return self._game_step(body)
+        try:
+            if len(parts) == 4 and parts[:2] == ["v1", "models"] and parts[3] == "move":
+                return self._model_move(parts[2], body)
+            if len(parts) == 3 and parts[:2] == ["v1", "games"] and parts[2] == "step":
+                return self._game_step(body)
+        except Exception as exc:                      # noqa: BLE001
+            traceback.print_exc()
+            return _json(self, 500, {"error": f"server_failed: {exc}"})
         return _json(self, 404, {"error": "not_found"})
 
     def _static(self, name: str):
@@ -79,6 +84,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8" if name.endswith(".html")
                          else "text/javascript; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -125,9 +131,14 @@ class Handler(BaseHTTPRequestHandler):
                 return _json(self, 400, {"error": "bad_model"})
             self.players[model_id] = player
 
-        with PLAYER_LOCK:
-            bot_move = player.choose(after_human)
-        after_bot = play(after_human, bot_move)
+        try:
+            with PLAYER_LOCK:
+                bot_move = player.choose(after_human)
+            after_bot = play(after_human, bot_move)
+        except Exception as exc:                      # noqa: BLE001
+            traceback.print_exc()
+            return _json(self, 500, {"error": f"engine_failed: {exc}"})
+
         return _json(self, 200, dump_state(after_bot, human_move=list(human_move),
                                            bot_move=list(bot_move)))
 
