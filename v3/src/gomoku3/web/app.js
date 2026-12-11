@@ -2,24 +2,28 @@
 
 const SIZE = 15;
 const STARS = new Set(["3,3", "3,11", "7,7", "11,3", "11,11"]);
+const COLOR_NAME = { 1: "黑", 2: "白" };
+
 const state = {
   board: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)),
   turn: 1,
   status: "playing",
   lastMove: null,
   modelId: "linear-v3-default",
+  humanColor: 1,
   gameId: null,
   busy: false,
 };
+
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const modelEl = document.getElementById("model");
+const colorEl = document.getElementById("color");
 
 function newGameId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return Date.now().toString(16) + "-" + Math.random().toString(16).slice(2);
 }
-
-const boardEl = document.getElementById("board");
-const statusEl = document.getElementById("status");
-const modelEl = document.getElementById("model");
 
 function render() {
   boardEl.replaceChildren();
@@ -45,10 +49,18 @@ function render() {
 }
 
 function updateStatus() {
-  if (state.status === "black_win") statusEl.textContent = "你赢了！";
-  else if (state.status === "white_win") statusEl.textContent = "电脑赢了。";
-  else if (state.status === "draw") statusEl.textContent = "和棋。";
-  else statusEl.textContent = state.busy ? "电脑思考中..." : "轮到你下（黑）";
+  if (state.status === "black_win" || state.status === "white_win") {
+    const winner = state.status === "black_win" ? 1 : 2;
+    statusEl.textContent = winner === state.humanColor ? "你赢了！" : "电脑赢了。";
+  } else if (state.status === "draw") {
+    statusEl.textContent = "和棋。";
+  } else if (state.busy) {
+    statusEl.textContent = "电脑思考中...";
+  } else if (state.turn === state.humanColor) {
+    statusEl.textContent = "轮到你下（" + COLOR_NAME[state.humanColor] + "）";
+  } else {
+    statusEl.textContent = "等待电脑...";
+  }
 }
 
 async function post(path, body) {
@@ -69,15 +81,23 @@ async function post(path, body) {
   }
 }
 
+function applyState(data) {
+  state.board = data.board;
+  state.turn = data.turn;
+  state.status = data.status;
+  state.lastMove = data.bot_move || data.human_move || state.lastMove;
+  if (data.game_id) state.gameId = data.game_id;
+}
+
 async function onCell(row, col) {
-  if (state.busy || state.status !== "playing" || state.turn !== 1) return;
+  if (state.busy || state.status !== "playing") return;
+  if (state.turn !== state.humanColor) return;
   if (state.board[row][col] !== 0) return;
 
-  // 先把自己的子画上去，再发请求（否则等待期间看起来什么都没发生）
-  // 注意：请求里要发"落子前"的棋盘，否则服务端会认为这格已经被占
+  // 先画自己的子；请求里发"落子前"的棋盘
   const before = state.board.map((line) => line.slice());
-  state.board[row][col] = 1;
-  state.turn = 2;
+  state.board[row][col] = state.humanColor;
+  state.turn = 3 - state.humanColor;
   state.lastMove = [row, col];
   state.busy = true;
   render();
@@ -85,20 +105,17 @@ async function onCell(row, col) {
   try {
     const data = await post("/v1/games/step", {
       board: before,
-      turn: 1,
+      turn: state.humanColor,
       move: [row, col],
       model_id: state.modelId,
+      human_color: state.humanColor,
       game_id: state.gameId,
     });
-    state.board = data.board;
-    state.turn = data.turn;
-    state.status = data.status;
-    state.lastMove = data.bot_move || data.human_move || state.lastMove;
-    if (data.game_id) state.gameId = data.game_id;
+    applyState(data);
   } catch (error) {
     console.error(error);
-    state.board = before;           // 请求失败：撤回刚才画的子
-    state.turn = 1;
+    state.board = before;
+    state.turn = state.humanColor;
     statusEl.textContent = "出错：" + error.message + "（可刷新页面重试）";
   } finally {
     state.busy = false;
@@ -106,14 +123,30 @@ async function onCell(row, col) {
   }
 }
 
-function newGame() {
+async function newGame() {
   state.gameId = newGameId();
   state.board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   state.turn = 1;
   state.status = "playing";
   state.lastMove = null;
-  state.busy = false;
+  state.busy = true;
   render();
+
+  try {
+    const data = await post("/v1/games/open", {
+      model_id: state.modelId,
+      human_color: state.humanColor,
+      game_id: state.gameId,
+    });
+    applyState(data);
+    if (data.human_color) state.humanColor = data.human_color;
+  } catch (error) {
+    console.error(error);
+    statusEl.textContent = "开局失败：" + error.message;
+  } finally {
+    state.busy = false;
+    render();
+  }
 }
 
 async function loadModels() {
@@ -137,6 +170,12 @@ modelEl.addEventListener("change", () => {
   state.modelId = modelEl.value;
   newGame();
 });
+
+colorEl.addEventListener("change", () => {
+  state.humanColor = Number(colorEl.value);
+  newGame();
+});
+
 document.getElementById("new").addEventListener("click", newGame);
 
 window.addEventListener("error", (event) => {

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from gomoku3 import human_log, registry
 from gomoku3.api.schemas import dump_state, parse_move, parse_position
-from gomoku3.env.board import describe, play
+from gomoku3.env.board import new_game, play
 from gomoku3.env.candidates import candidates
 
 WEB_DIR = Path(__file__).resolve().parents[1] / "web"
@@ -26,6 +26,12 @@ def _json(handler, status: int, data) -> None:
     handler.send_header("Content-Length", str(len(body)))
     handler.end_headers()
     handler.wfile.write(body)
+
+
+def _expected_turn(board) -> int:
+    """由棋子数推断该谁走：黑先，偶数子轮到黑。"""
+    stones = sum(1 for row in board for cell in row if cell)
+    return 1 if stones % 2 == 0 else 2
 
 
 def _players() -> dict:
@@ -69,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if len(parts) == 4 and parts[:2] == ["v1", "models"] and parts[3] == "move":
                 return self._model_move(parts[2], body)
+            if len(parts) == 3 and parts[:2] == ["v1", "games"] and parts[2] == "open":
+                return self._game_open(body)
             if len(parts) == 3 and parts[:2] == ["v1", "games"] and parts[2] == "step":
                 return self._game_step(body)
         except Exception as exc:                      # noqa: BLE001
@@ -107,9 +115,45 @@ class Handler(BaseHTTPRequestHandler):
         return _json(self, 200, {"model": model_id, "move": list(move),
                                  "depth": getattr(player, "last_depth", None)})
 
+    def _game_open(self, body: dict):
+        """开一局：人执黑则空盘；人执白则电脑先下一手。"""
+        model_id = body.get("model_id", "linear-v3-default")
+        game_id = body.get("game_id") or human_log.new_game_id()
+        human_color = body.get("human_color", 1)
+        if human_color not in (1, 2):
+            return _json(self, 400, {"error": "human_color 必须是 1 或 2",
+                                     "game_id": game_id})
+
+        position = new_game()
+        if human_color == 2:
+            player = self.players.get(model_id)
+            if player is None:
+                player = registry.build_player(model_id)
+                if player is None:
+                    return _json(self, 400, {"error": "bad_model", "game_id": game_id})
+                self.players[model_id] = player
+            try:
+                with PLAYER_LOCK:
+                    bot_move = player.choose(position)
+                position = play(position, bot_move)
+            except Exception as exc:                  # noqa: BLE001
+                traceback.print_exc()
+                human_log.log_error(game_id, f"open_failed: {exc}", body)
+                return _json(self, 500, {"error": f"engine_failed: {exc}",
+                                         "game_id": game_id})
+            state = dump_state(position, human_color=human_color, game_id=game_id,
+                               bot_move=list(bot_move))
+            human_log.log_step(game_id, model_id, None, bot_move,
+                               state["board"], state["turn"], state["status"])
+            return _json(self, 200, state)
+
+        return _json(self, 200, dump_state(position, human_color=human_color,
+                                           game_id=game_id))
+
     def _game_step(self, body: dict):
         model_id = body.get("model_id", "linear-v3-default")
         game_id = body.get("game_id") or human_log.new_game_id()
+        human_color = body.get("human_color", 1)
         try:
             position = parse_position(body)
             human_move = parse_move(body)
@@ -117,13 +161,24 @@ class Handler(BaseHTTPRequestHandler):
             human_log.log_error(game_id, str(exc), body)
             return _json(self, 400, {"error": str(exc), "game_id": game_id})
 
+        if human_color not in (1, 2):
+            return _json(self, 400, {"error": "human_color 必须是 1 或 2",
+                                     "game_id": game_id})
+        if position.turn != _expected_turn(position.board):
+            human_log.log_error(game_id, "turn mismatch", body)
+            return _json(self, 400, {"error": "棋盘与轮次不一致",
+                                     "game_id": game_id})
+        if position.turn != human_color:
+            return _json(self, 400, {"error": "还没轮到你", "game_id": game_id})
+
         try:
             after_human = play(position, human_move)
         except ValueError as exc:
             human_log.log_error(game_id, str(exc), body)
             return _json(self, 400, {"error": str(exc), "game_id": game_id})
 
-        state = dump_state(after_human, human_move=list(human_move), game_id=game_id)
+        state = dump_state(after_human, human_move=list(human_move),
+                           human_color=human_color, game_id=game_id)
         if state["status"] != "playing":
             human_log.log_step(game_id, model_id, human_move, None,
                                state["board"], state["turn"], state["status"])
@@ -146,7 +201,8 @@ class Handler(BaseHTTPRequestHandler):
             return _json(self, 500, {"error": f"engine_failed: {exc}", "game_id": game_id})
 
         state = dump_state(after_bot, human_move=list(human_move),
-                           bot_move=list(bot_move), game_id=game_id)
+                           bot_move=list(bot_move), human_color=human_color,
+                           game_id=game_id)
         human_log.log_step(game_id, model_id, human_move, bot_move,
                            state["board"], state["turn"], state["status"])
         return _json(self, 200, state)

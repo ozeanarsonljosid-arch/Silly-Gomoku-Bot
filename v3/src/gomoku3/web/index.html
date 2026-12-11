@@ -59,11 +59,15 @@
   <h1>五子棋 v3 · 人机对弈</h1>
   <div class="bar">
     <label>对手：<select id="model"></select></label>
+    <label>执子：<select id="color">
+      <option value="1">黑（先手）</option>
+      <option value="2">白（后手）</option>
+    </select></label>
     <button id="new">新对局</button>
   </div>
   <div id="board"></div>
   <div id="status">加载中...</div>
-  <div class="hint">你执黑先行；点交叉点落子，电脑用 v3 模型回一手。</div>
+  <div class="hint">选执黑或执白；点交叉点落子，电脑用 v3 模型回一手。</div>
 
   <script src="/app.js?v=3"></script>
 </body>
