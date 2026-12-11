@@ -1,4 +1,4 @@
-"""kernel.py —— 给 Python 用的"C++ 打分内核"包装层。
+"""linear_kernel.py —— 给 Python 用的"C++ 打分内核"包装层（中立叶子，产品与实验室共用）。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
  一句话原理
@@ -41,9 +41,9 @@ from gomoku_v2.features import PATTERNS, SIZE, move_features_fast, window_featur
 _DLL_NAME = "gomoku_kernel.dll"
 
 # 默认位置：v2/native/gomoku_kernel.dll
-#   __file__ = v2/src/gomoku_v2/rl/linear/kernel.py
-#   parents[0]=linear  [1]=rl  [2]=gomoku_v2  [3]=src  [4]=v2
-_DEFAULT_PATH = Path(__file__).resolve().parents[4] / "native" / _DLL_NAME
+#   __file__ = v2/src/gomoku_v2/linear_kernel.py
+#   parents[0]=gomoku_v2  [1]=src  [2]=v2
+_DEFAULT_PATH = Path(__file__).resolve().parents[2] / "native" / _DLL_NAME
 
 # 与 C++ 侧 NORMALIZER = 572 保持一致
 _NORMALIZER = 572.0

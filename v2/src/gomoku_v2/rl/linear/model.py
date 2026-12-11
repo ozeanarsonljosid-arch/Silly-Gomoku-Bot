@@ -59,7 +59,7 @@ class LinearModel:
 
     def scores(self, board, player, moves) -> list[float]:
         """一次算完一批候选的 Q 值（有 C++ 内核就用它，否则纯 Python）。"""
-        from gomoku_v2.rl.linear.kernel import score_candidates
+        from gomoku_v2.linear_kernel import score_candidates
 
         return score_candidates(board, player, moves, self._weights)
 

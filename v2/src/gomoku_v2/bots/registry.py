@@ -54,7 +54,7 @@ V1_MAX_DEPTH = 5
 
 # v2 线性搜索棋手：2 秒预算、迭代加深到 5 层
 LINEAR_TIME_MS = 2000
-LINEAR_MAX_DEPTH = 5
+LINEAR_MAX_DEPTH = 6
 
 # "greedy"  = 永远下搜索最好的那一步（可复现）
 # "softmax" = 在搜索分值接近的几步里按 δ/T 退火抽样（开局有变化）

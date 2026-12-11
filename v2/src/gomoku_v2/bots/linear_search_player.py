@@ -32,8 +32,8 @@ from gomoku_v2.bots.player import Player
 from gomoku_v2.core.candidates import candidates
 from gomoku_v2.core.result import board_full, is_over, makes_five, winner
 from gomoku_v2.core.rules import play
-from gomoku_v2.features import (BLACK, FEATURE_SIZE, WHITE, move_features_fast,
-                                window_features)
+from gomoku_v2.features import BLACK, FEATURE_SIZE, WHITE, window_features
+from gomoku_v2.linear_kernel import score_candidates as kernel_score
 
 WIN_SCORE = 1_000_000.0
 
@@ -221,13 +221,12 @@ class LinearSearchPlayer(Player):
     # ------------------------------------------------------------------
 
     def score_moves(self, board, player, moves) -> list[float]:
-        """一次算完一批候选的 Q 值（64 维双视角，与 rl 的 LinearModel.scores 同公式）。"""
-        base = window_features(board, player)
-        result = []
-        for move in moves:
-            features = move_features_fast(board, move, player, base)
-            result.append(sum(w * f for w, f in zip(self.weights, features)) / NORMALIZER)
-        return result
+        """一次算完一批候选的 Q 值（64 维双视角）。
+
+        走中立的 C++ 内核（没有 dll 时自动退回纯 Python），
+        所以网页搜索和实验室训练用的是同一份加速实现。
+        """
+        return kernel_score(board, player, moves, self.weights)
 
     def static_value(self, position) -> float:
         """静态局面分：一次 64 维特征 + 点积（不枚举候选）。"""

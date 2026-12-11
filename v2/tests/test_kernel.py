@@ -6,7 +6,7 @@ import pytest
 
 from gomoku_v2.core.candidates import candidates
 from gomoku_v2.core.rules import new_game, play
-from gomoku_v2.rl.linear import kernel
+from gomoku_v2 import linear_kernel as kernel
 from gomoku_v2.rl.linear.model import LinearModel
 
 

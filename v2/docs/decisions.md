@@ -360,7 +360,8 @@
 - **决定**：
   - 只实现一个 C 函数 `gomoku_score_candidates(board, player, moves, count, weights, out)`
   - 源码 `v2/native/score.cpp`，编译脚本 `v2/native/build.ps1`（g++，`-static` 免运行库依赖）
-  - Python 侧 `rl/linear/kernel.py` 用 ctypes 加载 `native/gomoku_kernel.dll`
+  - Python 侧 `gomoku_v2/linear_kernel.py` 用 ctypes 加载 `native/gomoku_kernel.dll`
+  （2026-12-11 从中立叶子模块化后移出 `rl/linear/`，产品棋手也能用）
   - **DLL 可选**：不存在时自动退回纯 Python（测试用 `GOMOKU_KERNEL_DLL` 验证）
   - 其余一切（规则、候选生成、训练、评估、服务）仍在 Python
 - **实测**（166 个候选）：1801 微秒 → 52.8 微秒（约 34 倍）；
@@ -372,6 +373,10 @@
 - **追加（2026-12-11）**：v2 的 64 维双视角已补进 C++（`gomoku_score_candidates_dual`），
   Python 侧按权重长度自动选择；实测 166 个候选从纯 Python 的约 2866 微秒降到约 95 微秒（约 30 倍）。
   旧 32 维入口保留，老 dll 没有 dual 符号时自动退回 Python。
+
+- **追加（2026-12-11，接入产品）**：内核包装移到中立模块 `gomoku_v2/linear_kernel.py`，
+  `LinearSearchPlayer.score_moves` 改走内核（没有 dll 自动退回 Python）。
+  实测产品侧打分 70 微秒 vs 纯 Python 2855 微秒；2 秒预算下搜索从约 4 层提升到 6 层。
 
 ## D26 · 评估裁判：冻结的起点模型；并记录"训练变弱"这一负结果
 
