@@ -213,7 +213,7 @@ model.to(device)</pre>
     <td>用假网络也能跑；必胜/必堵局面能选对</td>
   </tr>
   <tr>
-    <td><b>P3</b> 自博弈</td>
+    <td><b>P3 ✅</b> 自博弈</td>
     <td>MCTS 玩家、一局对局、记录 (s, π, z)</td>
     <td><code>players.py</code>、<code>selfplay.py</code></td>
     <td>能自博弈一局；数据形状正确；无非法落子</td>
@@ -348,8 +348,8 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0/P1/P2 已完成：</b>规则 9、网络 16、MCTS 22 测试。
-  下一步 P3（自博弈：MCTS 玩家 + (s,π,z)）。
+  <b>P0–P3 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28 测试。
+  下一步 P4（训练：Buffer + 两个损失 + checkpoint）。
 </div>
 
 <footer>
