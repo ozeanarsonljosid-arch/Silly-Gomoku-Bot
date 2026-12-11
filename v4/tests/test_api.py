@@ -1,13 +1,17 @@
 """P6 API 测试：模型列表、开局、落子、非法请求、静态网页。"""
 
 import json
+import shutil
 import threading
 import urllib.error
 import urllib.request
+import uuid
+from pathlib import Path
 
 import pytest
 
 from ozean_v4.api.server import make_server
+from ozean_v4.net.model import OzeanNet
 
 
 @pytest.fixture()
@@ -138,3 +142,34 @@ def test_mcts_model_can_open_a_game(server):
     assert status == 201
     assert count_stones(data["state"]["board"]) == 1
     assert data["engine_move"] is not None
+
+def test_server_loads_a_weights_file():
+    run_dir = Path(__file__).resolve().parents[1] / "runs" / "_test" / uuid.uuid4().hex
+    srv = None
+    thread = None
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        weights = run_dir / "weights.pt"
+        OzeanNet().save(weights)
+
+        srv = make_server(port=0, simulations=1, weights_path=weights)
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+
+        status, payload = request_json(srv, "GET", "/v1/models")
+        assert status == 200
+        model = next(item for item in payload["models"] if item["id"] == "ozean-v4")
+        assert model["trained"] is True
+        assert model["weights"].endswith("weights.pt")
+    finally:
+        if srv is not None:
+            srv.shutdown()
+            srv.server_close()
+        if thread is not None:
+            thread.join(timeout=2)
+        shutil.rmtree(run_dir, ignore_errors=True)
+        try:
+            (run_dir.parent).rmdir()
+        except OSError:
+            pass
+

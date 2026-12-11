@@ -5,8 +5,8 @@
   · 接口是 JSON，网页不需要知道 MCTS/网络细节；
   · 每次请求都返回完整局面，前端只负责渲染。
 
-P6 先支持两个“模型”：
-  · ozean-v4：MCTS + 当前 OzeanNet（未训练权重，可后续加载 checkpoint）；
+P6/P7 支持两个“模型”：
+  · ozean-v4：MCTS + OzeanNet（默认随机权重；可用 OZEAN_WEIGHTS 加载训练权重）；
   · random  ：随机玩家，用于对照/测试。
 
 接口：
@@ -23,6 +23,8 @@ import json
 import os
 import random
 import uuid
+
+import torch
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -72,11 +74,20 @@ class Game:
 class GameHTTPServer(ThreadingHTTPServer):
     """带对局表和模型评估器的 HTTP 服务器。"""
 
-    def __init__(self, address, handler, *, simulations: int = 30) -> None:
+    def __init__(self, address, handler, *, simulations: int = 30, weights_path=None) -> None:
         super().__init__(address, handler)
         self.simulations = simulations
+
+        # 建网络；如果给了权重文件，就加载训练权重。
+        model = OzeanNet()
+        self.weights_path = Path(weights_path) if weights_path else None
+        self.trained = False
+        if self.weights_path is not None:
+            _load_model_weights(model, self.weights_path)
+            self.trained = True
+
         # 所有对局共用一个 NetEvaluator（模型只读，可共享）。
-        self.evaluator = NetEvaluator(OzeanNet())
+        self.evaluator = NetEvaluator(model)
         # game_id -> Game
         self.games: dict[str, Game] = {}
 
@@ -125,7 +136,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v1/models":
             self._send_json({
                 "models": [
-                    {"id": MODEL_OZEAN, "simulations": self.server.simulations},
+                    {
+                        "id": MODEL_OZEAN,
+                        "simulations": self.server.simulations,
+                        "trained": self.server.trained,
+                        "weights": str(self.server.weights_path) if self.server.weights_path else None,
+                    },
                     {"id": MODEL_RANDOM},
                 ]
             })
@@ -285,9 +301,50 @@ def _content_type(path: Path) -> str:
     return "application/octet-stream"
 
 
-def make_server(host: str = "127.0.0.1", port: int = 8000, *, simulations: int = 30) -> GameHTTPServer:
+def _load_model_weights(model: OzeanNet, path) -> None:
+    """加载权重文件。
+
+    兼容两种格式：
+      · weights.pt  ：纯 state_dict（model.save 保存）；
+      · checkpoint.pt：{"model": state_dict, "optimizer": ...}（P4/P7 保存）。
+    """
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"权重文件不存在: {path}")
+
+    state = torch.load(path, map_location="cpu")
+    if isinstance(state, dict) and "model" in state:
+        state = state["model"]
+    model.load_state_dict(state)
+
+
+def _latest_weights() -> Path | None:
+    """在 runs/experiments/*/weights.pt 里找最新的一份。
+
+    launch.cmd 不指定 OZEAN_WEIGHTS 时自动用它；
+    找不到就返回 None（随机权重）。
+    """
+    root = Path(__file__).resolve().parents[3] / "runs" / "experiments"
+    candidates = list(root.glob("*/weights.pt"))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda path: path.stat().st_mtime)
+
+
+def make_server(
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    *,
+    simulations: int = 30,
+    weights_path=None,
+) -> GameHTTPServer:
     """创建服务器（不启动 serve_forever）。测试用 port=0 拿随机端口。"""
-    return GameHTTPServer((host, port), Handler, simulations=simulations)
+    return GameHTTPServer(
+        (host, port),
+        Handler,
+        simulations=simulations,
+        weights_path=weights_path,
+    )
 
 
 def main() -> None:
@@ -296,9 +353,20 @@ def main() -> None:
     端口默认 8000；launch.cmd 会通过环境变量 OZEAN_PORT 传入。
     """
     port = int(os.environ.get("OZEAN_PORT", "8000"))
-    server = make_server(port=port, simulations=30)
+
+    # 优先用环境变量指定的权重；否则自动找最新实验的 weights.pt。
+    weights = os.environ.get("OZEAN_WEIGHTS")
+    if not weights:
+        latest = _latest_weights()
+        weights = str(latest) if latest else None
+
+    server = make_server(port=port, simulations=30, weights_path=weights)
     host, port = server.server_address
     print(f"Ozean-v4 网页：http://{host}:{port}/")
+    if server.trained:
+        print(f"已加载权重：{server.weights_path}")
+    else:
+        print("未加载训练权重（随机初始化）")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -5,6 +5,7 @@ const statusEl = document.getElementById("status");
 const modelEl = document.getElementById("model");
 const colorEl = document.getElementById("color");
 const newGameEl = document.getElementById("new-game");
+const engineInfoEl = document.getElementById("engine-info");
 
 const state = {
   gameId: null,
@@ -139,6 +140,24 @@ async function playMove(row, col) {
   }
 }
 
+async function loadEngineInfo() {
+  try {
+    const response = await fetch("/v1/models");
+    const data = await response.json();
+    const model = data.models.find((item) => item.id === "ozean-v4");
+    if (!model) return;
+    if (model.trained) {
+      const name = model.weights ? model.weights.split(/[\\/]/).pop() : "weights";
+      engineInfoEl.textContent = `小 CNN + MCTS · 已加载训练权重（${name}）`;
+    } else {
+      engineInfoEl.textContent = "小 CNN + MCTS · 随机权重（未训练）";
+    }
+  } catch (_) {
+    // 服务器不可用时保持默认文案。
+  }
+}
+
 newGameEl.addEventListener("click", newGame);
+loadEngineInfo();
 render();
 newGame();

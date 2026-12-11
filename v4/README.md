@@ -15,7 +15,7 @@ P3：自博弈（28 passed；OzeanNet → evaluator，一局 (s,π,z)）
 P4：训练循环（36 passed；Buffer + 两个损失 + checkpoint）
 P5：评估（42 passed；随机基线 + 固定开局 + 交替黑白）
 P6：API / 网页（49 passed；HTTP + 静态页面）
-P7：完整实验（50 passed；首次 4-0 → 2-2，流程通但不显著）
+P7：完整实验（51 passed；首次 4-0 → 2-2，流程通但不显著）
 下一步：扩大评估样本 / 接训练权重 / 收尾
 ```
 
@@ -38,7 +38,9 @@ http://127.0.0.1:8000/
 ```
 · 目前 ozean-v4 是未训练权重 + MCTS，棋力弱；
 · 想快速测试接口，网页里可选 random；
-· launch.cmd 会优先使用系统 Python（已有 torch），没有再用 uv。
+· launch.cmd 会优先使用系统 Python（已有 torch），没有再用 uv；
+· 服务器会自动加载 runs/experiments/*/weights.pt 里最新的一份；
+· 也可用 OZEAN_WEIGHTS 指定权重文件。
 ```
 
 ## 已定框架
