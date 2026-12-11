@@ -3,6 +3,7 @@
 from ozean_v4.train.buffer import ReplayBuffer
 from ozean_v4.train.experiment import ExperimentConfig, run_experiment
 from ozean_v4.train.iterative import IterativeConfig, run_iterative_experiment
+from ozean_v4.train.katago_pretrain import KatagoPretrainConfig, run_katago_pretrain
 from ozean_v4.train.loop import (
     TrainingBatch,
     load_checkpoint,
@@ -21,6 +22,8 @@ __all__ = [
     "run_experiment",
     "IterativeConfig",
     "run_iterative_experiment",
+    "KatagoPretrainConfig",
+    "run_katago_pretrain",
     "TrainingBatch",
     "load_checkpoint",
     "make_batch",

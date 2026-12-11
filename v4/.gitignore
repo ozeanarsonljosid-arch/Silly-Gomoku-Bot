@@ -7,3 +7,4 @@ pytest-cache-files-*/
 .uv-cache/
 runs/
 uv.lock
+dataset/
