@@ -3,6 +3,137 @@
 唯一职责：解析请求 -> 调 registry/players/play -> 返回 JSON。
 """
 
-# TODO: GET  /v1/models
-# TODO: POST /v1/models/{id}/scores
-# TODO: POST /v1/models/{id}/move
+import json
+import os
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from gomoku3 import registry
+from gomoku3.api.schemas import dump_state, parse_move, parse_position
+from gomoku3.env.board import describe, play
+from gomoku3.env.candidates import candidates
+
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
+PLAYER_LOCK = threading.Lock()
+
+
+def _json(handler, status: int, data) -> None:
+    body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def _players() -> dict:
+    """按 id 缓存 Player（网页反复调用，避免每次读权重）。"""
+    cache = {}
+    for entry in registry.list_models():
+        cache[entry["id"]] = None
+    return cache
+
+
+class Handler(BaseHTTPRequestHandler):
+    players = _players()
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/v1/models":
+            return _json(self, 200, {"models": registry.list_models()})
+        if path in ("/", "/index.html"):
+            return self._static("index.html")
+        if path == "/app.js":
+            return self._static("app.js")
+        return _json(self, 404, {"error": "not_found"})
+
+    def do_POST(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, json.JSONDecodeError):
+            return _json(self, 400, {"error": "bad_json"})
+
+        path = self.path.split("?", 1)[0]
+        parts = [part for part in path.split("/") if part]
+
+        if len(parts) == 4 and parts[:2] == ["v1", "models"] and parts[3] == "move":
+            return self._model_move(parts[2], body)
+        if len(parts) == 3 and parts[:2] == ["v1", "games"] and parts[2] == "step":
+            return self._game_step(body)
+        return _json(self, 404, {"error": "not_found"})
+
+    def _static(self, name: str):
+        target = WEB_DIR / name
+        if not target.is_file():
+            return _json(self, 404, {"error": "not_found"})
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8" if name.endswith(".html")
+                         else "text/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _model_move(self, model_id: str, body: dict):
+        try:
+            position = parse_position(body)
+        except ValueError as exc:
+            return _json(self, 400, {"error": str(exc)})
+
+        player = self.players.get(model_id)
+        if player is None:
+            player = registry.build_player(model_id)
+            if player is None:
+                return _json(self, 400, {"error": "bad_model"})
+            self.players[model_id] = player
+
+        with PLAYER_LOCK:
+            move = player.choose(position)
+        return _json(self, 200, {"model": model_id, "move": list(move),
+                                 "depth": getattr(player, "last_depth", None)})
+
+    def _game_step(self, body: dict):
+        model_id = body.get("model_id", "linear-v3-default")
+        try:
+            position = parse_position(body)
+            human_move = parse_move(body)
+        except ValueError as exc:
+            return _json(self, 400, {"error": str(exc)})
+
+        try:
+            after_human = play(position, human_move)
+        except ValueError as exc:
+            return _json(self, 400, {"error": str(exc)})
+
+        state = dump_state(after_human, human_move=list(human_move))
+        if state["status"] != "playing":
+            return _json(self, 200, state)
+
+        player = self.players.get(model_id)
+        if player is None:
+            player = registry.build_player(model_id)
+            if player is None:
+                return _json(self, 400, {"error": "bad_model"})
+            self.players[model_id] = player
+
+        with PLAYER_LOCK:
+            bot_move = player.choose(after_human)
+        after_bot = play(after_human, bot_move)
+        return _json(self, 200, dump_state(after_bot, human_move=list(human_move),
+                                           bot_move=list(bot_move)))
+
+
+def main(port: int | None = None) -> None:
+    port = port or int(os.environ.get("GOMOKU_PORT", "8000"))
+    server = HTTPServer(("127.0.0.1", port), Handler)
+    print(f"v3 web: http://127.0.0.1:{port}/")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

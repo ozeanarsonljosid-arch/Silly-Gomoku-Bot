@@ -53,6 +53,15 @@ $env:PYTHONPATH = "src"
 uv run pytest -q
 ```
 
+打开网页（人机对弈）：
+
+```powershell
+cd v3
+$env:PYTHONPATH = "src"
+uv run python -m gomoku3.api.server
+# 浏览器打开 http://127.0.0.1:8000/
+```
+
 重新编译模型 PDF（自动清理中间文件）：
 
 ```powershell
@@ -71,6 +80,6 @@ powershell -ExecutionPolicy Bypass -File docs\build.ps1
 - [x] engine（guard / search / decode）
 - [x] players（Agent / Random；Human 待写）
 - [x] play.py；registry.py 待写
-- [ ] api + web
+- [x] api + web（人机对弈可玩）
 - [ ] train/linear.py
 - [x] kernel（可选，C++ dual 已编译）

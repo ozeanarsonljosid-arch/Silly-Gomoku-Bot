@@ -1,1 +1,115 @@
-// TODO: 画棋盘、发落子请求、渲染回应
+"use strict";
+
+const SIZE = 15;
+const state = {
+  board: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)),
+  turn: 1,
+  status: "playing",
+  lastMove: null,
+  modelId: "linear-v3-default",
+  busy: false,
+};
+
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const modelEl = document.getElementById("model");
+
+function render() {
+  boardEl.replaceChildren();
+  for (let row = 0; row < SIZE; row++) {
+    for (let col = 0; col < SIZE; col++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      const value = state.board[row][col];
+      if (value) {
+        const stone = document.createElement("div");
+        stone.className = "stone " + (value === 1 ? "black" : "white");
+        if (state.lastMove && state.lastMove[0] === row && state.lastMove[1] === col) {
+          stone.classList.add("last");
+        }
+        cell.appendChild(stone);
+      }
+      cell.addEventListener("click", () => onCell(row, col));
+      boardEl.appendChild(cell);
+    }
+  }
+  updateStatus();
+}
+
+function updateStatus() {
+  if (state.status === "black_win") statusEl.textContent = "你赢了！";
+  else if (state.status === "white_win") statusEl.textContent = "电脑赢了。";
+  else if (state.status === "draw") statusEl.textContent = "和棋。";
+  else statusEl.textContent = state.busy ? "电脑思考中..." : "轮到你下（黑）";
+}
+
+async function post(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "请求失败");
+  return data;
+}
+
+async function onCell(row, col) {
+  if (state.busy || state.status !== "playing" || state.turn !== 1) return;
+  if (state.board[row][col] !== 0) return;
+
+  state.busy = true;
+  updateStatus();
+  try {
+    const data = await post("/v1/games/step", {
+      board: state.board,
+      turn: state.turn,
+      move: [row, col],
+      model_id: state.modelId,
+    });
+    state.board = data.board;
+    state.turn = data.turn;
+    state.status = data.status;
+    state.lastMove = data.bot_move || data.human_move || state.lastMove;
+  } catch (error) {
+    statusEl.textContent = "出错：" + error.message;
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+function newGame() {
+  state.board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+  state.turn = 1;
+  state.status = "playing";
+  state.lastMove = null;
+  state.busy = false;
+  render();
+}
+
+async function loadModels() {
+  try {
+    const response = await fetch("/v1/models");
+    const data = await response.json();
+    modelEl.replaceChildren();
+    for (const model of data.models) {
+      const option = document.createElement("option");
+      option.value = model.id;
+      option.textContent = model.id + " (" + model.kind + ")";
+      if (model.id === state.modelId) option.selected = true;
+      modelEl.appendChild(option);
+    }
+  } catch (error) {
+    statusEl.textContent = "无法获取模型列表";
+  }
+}
+
+modelEl.addEventListener("change", () => {
+  state.modelId = modelEl.value;
+  newGame();
+});
+document.getElementById("new").addEventListener("click", newGame);
+
+loadModels();
+render();
