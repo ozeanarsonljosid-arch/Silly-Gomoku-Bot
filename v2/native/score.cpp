@@ -3,138 +3,114 @@
 // ============================================================================
 //
 //  ┌──────────────────────────────────────────────────────────────────────┐
-//  │  伪代码（先看这个，再看真实代码）                                      │
-//  ├──────────────────────────────────────────────────────────────────────┤
+//  │  这个文件现在有两个入口，对应两代特征：                                 │
 //  │                                                                      │
-//  │  score_candidates(board, player, moves, weights):                    │
-//  │      opponent ← 另一个颜色                                            │
+//  │  gomoku_score_candidates        （v1：单视角 32 维，保留兼容）         │
+//  │  gomoku_score_candidates_dual   （v2：双视角 64 维，当前主路径）       │
 //  │                                                                      │
-//  │      // 第一步：数"落子前"的 32 类窗口                                │
-//  │      base[0..31] ← 0                                                 │
-//  │      for 每个窗口 w in 572 个窗口:                                    │
-//  │          mask ← 把 w 的五格编码成 5 位（我方子为 1，对方子则作废）      │
-//  │          if w 里没有对方子:                                           │
-//  │              base[mask] ← base[mask] + 1                             │
-//  │                                                                      │
-//  │      // 第二步：逐个候选，增量更新再算分                              │
-//  │      for 每个候选落点 a in moves:                                     │
-//  │          counts ← base 的副本                                        │
-//  │          for 每个经过 a 的窗口 w（至多 20 个）:                        │
-//  │              old ← w 的旧掩码（有我方子、无对方子）                    │
-//  │              new ← old 把 a 对应的那一位打开                          │
-//  │              counts[old] ← counts[old] - 1                           │
-//  │              counts[new] ← counts[new] + 1                           │
-//  │          Q[a] ← (Σ_k weights[k] × counts[k]) / 572                   │
-//  │                                                                      │
-//  │      return Q                                                        │
-//  │                                                                      │
+//  │  Python 侧 kernel.py 按 weights 长度自动选择：                        │
+//  │    len == 64 → dual                                                  │
+//  │    len == 32 → 旧入口                                                 │
 //  └──────────────────────────────────────────────────────────────────────┘
 //
-//  【版本说明】本内核实现的是 **v1 单视角（32 维）** 的打分。
-//  v2 的特征是双视角 64 维（自己 32 + 对方 32），目前由 Python 实现；
-//  Python 侧 kernel.py 会检测特征维度，维度不是 32 时自动走纯 Python。
-//  因此本文件保留、可用，但不是 v2 的加速路径。
+//  伪代码（dual 版本）：
 //
-//  这个文件只做上面这一件事。为什么只做这一件：
-//      Python 每次走子要评估约 100 个候选，每个候选要数 32 类窗口。
-//      这段循环是整条训练链路里最热的代码（约 1.8 毫秒/手），
-//      其余部分（规则、训练循环、评估、HTTP 服务）都是"调度"，
-//      留在 Python 里更易读、易改、易写报告。
+//  score_candidates_dual(board, player, moves, weights):
+//      opponent ← 另一个颜色
+//
+//      // 第一步：数"落子前"的两半窗口
+//      base_own[0..31], base_opp[0..31] ← 0
+//      for 每个窗口 w in 572 个窗口:
+//          my  ← 把 w 编码成 5 位（我方子为 1；有对方子则作废）
+//          th  ← 把 w 编码成 5 位（对方子为 1；有我方子则作废）
+//          if my >= 0: base_own[my] += 1
+//          if th >= 0: base_opp[th] += 1
+//
+//      // 第二步：逐个候选，增量更新再算分
+//      for 每个候选落点 a in moves:
+//          own ← base_own 的副本
+//          opp ← base_opp 的副本
+//          for 每个经过 a 的窗口 w（至多 20 个）:
+//              old_own ← w 的旧我方掩码
+//              if old_own >= 0:
+//                  own[old_own] -= 1
+//                  own[old_own | (1<<slot)] += 1
+//              old_opp ← w 的旧对方掩码
+//              if old_opp >= 0:
+//                  opp[old_opp] -= 1          // 我方落子把这窗对对方堵死
+//          Q[a] ← (Σ_k w_own[k]·own[k] + Σ_k w_opp[k]·opp[k]) / 572
+//
+//      return Q
+//
+//  【v2 与 v1 的区别】
+//      v1 只数"我方"的 32 类窗口；v2 同时数"对方"的 32 类。
+//      对方那半的权重是负数，所以"对方三连/四连"会直接扣分——
+//      这是 v2 能学会防守的关键（见 docs/decisions.md D30）。
+//
+//  为什么这段值得用 C++ 写：
+//      Python 每次走子要评估约 100 个候选，每个候选要重算 32/64 类计数；
+//      旧版实测 1.8 毫秒/手。C++ 里这些循环就是纯数组运算，快 30 倍以上。
 //
 //  怎么被 Python 调用：
-//      编译成动态库（Windows 上是 .dll），Python 用标准库 ctypes 加载。
-//      ctypes 只认 C 的函数签名（ABI），所以：
-//        · 函数必须用 extern "C" 声明，避免 C++ 的"名字修饰"（name mangling）
-//        · 参数只能用 C 的基本类型和裸指针（不能用 std::vector / std::string）
-//        · 内存全部由 Python 侧持有，C 函数只在调用期间借用，绝不保存指针
+//      编译成 gomoku_kernel.dll，ctypes 加载。
+//      · 函数必须 extern "C"（否则 C++ 名字修饰，ctypes 找不到）
+//      · 参数只能是 C 基本类型和裸指针
+//      · 内存由 Python 持有，C 函数只在调用期间借用，绝不保存指针
 //
-//  数据约定（和 Python 侧 kernel.py 严格对应）：
-//      board    225 字节，按行优先排列：row * 15 + col
-//               0 = 空，1 = 黑，2 = 白
-//      player   1 或 2：这一手是谁在下（决定"我方 / 对方"）
-//      moves    长度 2*count 的 int 数组，依次是 (row, col)
-//      weights  32 个 float，对应 32 种窗口模式的权重
-//      out      长度 count 的 float 数组，函数把每个候选的 Q 写进去
+//  数据约定（与 kernel.py 严格对应）：
+//      board     225 字节，行优先：row * 15 + col；0 空、1 黑、2 白
+//      player    1 或 2
+//      moves     长度 2*count 的 int 数组：(row, col) 依次排列
+//      weights   dual 入口 64 个 float（own 32 + opp 32）；
+//                旧入口 32 个 float
+//      out       长度 count 的 float 数组
 //
-//  返回：
-//      0   成功
-//     -1   参数不合法（空指针、玩家不是 1/2、坐标越界等）
+//  返回：0 成功；-1 参数不合法。
 //
 //  为什么用 float 而不是 double：
-//      权重和分数都在 ±1 量级，float32 的精度（约 1e-7）远够用；
-//      而 float 数组的内存只是一个 double 的一半，Python 侧转换也更快。
-//      测试里断言"与纯 Python 实现差 < 1e-6"，覆盖了这点精度损失。
+//      权重和分数都在 ±1 量级，float32 精度（约 1e-7）足够；
+//      内存减半、转换更快。测试断言"与纯 Python 差 < 1e-6"。
 //
-//  为什么编译时要加 -static：
-//      MinGW 默认让 DLL 动态依赖 libstdc++ / libwinpthread。
-//      那些 DLL 不在 Python 进程的搜索路径里，加载就会报
-//      "Could not find module ... (or one of its dependencies)"。
-//      加 -static 把运行库打进产物，DLL 才真正"拎包入住"。
+//  为什么编译要加 -static：
+//      MinGW 默认让 DLL 动态依赖 libstdc++ / libwinpthread，
+//      Python 进程找不到会加载失败；-static 把运行库打进去。
 // ============================================================================
 
-#include <cstdint>   // uint8_t
-#include <vector>    // 只在初始化时用；接口上不出现
+#include <cstdint>
+#include <vector>
 
 namespace {
 
-// ---------------------------------------------------------------------------
-//  基本常量（与 Python 版 features.py 保持一致）
-// ---------------------------------------------------------------------------
 constexpr int SIZE = 15;            // 棋盘边长
-constexpr int WINDOW = 5;           // 窗口长度（五子连珠）
-constexpr int PATTERNS = 32;        // 5 位掩码 → 32 种模式
-constexpr int CELLS = SIZE * SIZE;  // 225 个格子
+constexpr int WINDOW = 5;           // 窗口长度
+constexpr int PATTERNS = 32;        // 单视角模式数（5 位掩码）
+constexpr int CELLS = SIZE * SIZE;  // 225
 
-// 归一化常数：Python 侧 g = f / 572，这里打分也除以 572，保持同一口径
 constexpr float NORMALIZER = 572.0f;
 
-// ---------------------------------------------------------------------------
-//  窗口表：整个程序只建一次，之后只读
-// ---------------------------------------------------------------------------
-//
-//  伪代码：
-//      build_tables():
-//          for 方向 in (右, 下, 右下, 右上):
-//              for 起点 (row, col):
-//                  如果从起点沿方向走 4 步会越界: 跳过
-//                  记录一个新窗口（5 个格子的下标）
-//                  让窗口里每一格都记住"我在这个窗口的第几位"
-//
-//  一个"窗口"是 5 个连续格子，可能是横、竖、两条斜线。
-//  棋盘上共有 572 个这样的窗口。
-//
-//  Window.cells[i] 存的是第 i 格在 board 数组里的下标（0..224）。
 struct Window {
     int cells[WINDOW];
 };
 
-//  "某个格子"被哪些窗口覆盖、在该窗口里是第几格。
-//  落一子只会改变经过它的至多 20 个窗口，
-//  所以打分时不需要重扫 572 个窗口，只改这 20 个（这就是增量更新）。
 struct CellWindow {
-    int window;  // 窗口编号（0..571）
-    int slot;    // 该格在这个窗口里的位置（0..4）
+    int window;
+    int slot;
 };
 
-// 全局只读表：572 个窗口 + 每格对应的窗口列表
 std::vector<Window> g_windows;
 std::vector<CellWindow> g_cell_windows[CELLS];
 
-// 建立上面两张表。四个方向各扫一遍，凡"起点 + 4 步"不越界的就记一个窗口。
-// 之所以能做成全局表：棋盘大小固定 15×15，规则不变，
-// 它和"当前局面"无关，建一次就够。
+// 建表：572 个窗口 + 每格覆盖的 (窗口, 槽位)。与 Python features.py 一致。
 void build_tables() {
     if (!g_windows.empty()) {
-        return;  // 已经建过（多线程下第一次调用会各自看到空表，见文件末尾说明）
+        return;
     }
 
-    // 四个方向：右、下、右下、右上
     const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
 
     for (const auto& dir : dirs) {
         for (int row = 0; row < SIZE; ++row) {
             for (int col = 0; col < SIZE; ++col) {
-                // 从 (row, col) 沿 dir 走 4 步，越界就说明这个起点不成窗口
                 const int end_row = row + dir[0] * (WINDOW - 1);
                 const int end_col = col + dir[1] * (WINDOW - 1);
                 if (end_row < 0 || end_row >= SIZE || end_col < 0 || end_col >= SIZE) {
@@ -149,7 +125,6 @@ void build_tables() {
                 const int index = static_cast<int>(g_windows.size());
                 g_windows.push_back(window);
 
-                // 反向索引：每个格子记住"我落在哪些窗口的第几格"
                 for (int i = 0; i < WINDOW; ++i) {
                     g_cell_windows[window.cells[i]].push_back({index, i});
                 }
@@ -158,71 +133,66 @@ void build_tables() {
     }
 }
 
-// ---------------------------------------------------------------------------
-//  算一个窗口的"掩码"
-// ---------------------------------------------------------------------------
-//
-//  伪代码：
-//      alive_mask(board, w, player, opponent):
-//          mask ← 0
-//          for i in 0..4:
-//              v ← board[w.cells[i]]
-//              if v == opponent: return -1     // 被对方堵死
-//              if v == player:   mask |= (1 << i)
-//          return mask
-//
-//  返回值：
-//      >= 0   窗口里没有对方棋子。第 i 位为 1 表示第 i 格是我方棋子。
-//      -1     窗口里有对方棋子 → 这个窗口永远成不了五 → 整窗作废。
+// 返回窗口对 player 的掩码；含 opponent 子则返回 -1（整窗作废）。
 inline int alive_mask(const uint8_t* board, const Window& window, int player, int opponent) {
     int mask = 0;
     for (int i = 0; i < WINDOW; ++i) {
         const int value = board[window.cells[i]];
         if (value == opponent) {
-            return -1;  // 有对方子，整窗作废
+            return -1;
         }
         if (value == player) {
-            mask |= 1 << i;  // 第 i 格是我方子，置位
+            mask |= 1 << i;
         }
     }
     return mask;
 }
 
+inline bool valid_args(const uint8_t* board, int player, const int* moves, int count,
+                       const float* weights, const float* out) {
+    if (board == nullptr || moves == nullptr || weights == nullptr || out == nullptr) {
+        return false;
+    }
+    if (player != 1 && player != 2) {
+        return false;
+    }
+    if (count <= 0) {
+        return false;
+    }
+    return true;
+}
+
+// 候选坐标校验；全部合法返回 true。
+bool valid_moves(const int* moves, int count) {
+    for (int i = 0; i < count; ++i) {
+        const int row = moves[2 * i];
+        const int col = moves[2 * i + 1];
+        if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 // ============================================================================
-//  对外接口：唯一被 Python 调用的函数
-// ============================================================================
-//
-//  伪代码见文件头。这里再按"步骤"标一遍节奏：
-//      ① 校验参数
-//      ② 数基础窗口
-//      ③ 对每个候选做增量更新 + 点积
-//
-//  extern "C" 的作用：
-//      C++ 编译器会给函数名加修饰（比如 _Z26gomoku_score_candidates...），
-//      而 ctypes 按 C 的裸名字查找。加 extern "C" 就禁止修饰。
+//  入口 1：v1 单视角 32 维（旧版本保留，兼容老实验）
 // ============================================================================
 extern "C" int gomoku_score_candidates(const uint8_t* board, int player,
                                        const int* moves, int count,
                                        const float* weights, float* out) {
-    // ---- ① 参数校验：宁可返回错误，也不要越界读内存 ----
-    if (board == nullptr || moves == nullptr || weights == nullptr || out == nullptr) {
+    if (!valid_args(board, player, moves, count, weights, out)) {
         return -1;
     }
-    if (player != 1 && player != 2) {
-        return -1;
-    }
-    if (count <= 0) {
+    if (!valid_moves(moves, count)) {
         return -1;
     }
 
-    build_tables();  // 第一次调用时建表，之后是空转
+    build_tables();
 
     const int opponent = (player == 1) ? 2 : 1;
 
-    // ---- ② 数一遍"落子前"的窗口，得到 32 个基础计数 ----
-    //  base[m] = 掩码恰为 m 的窗口有多少个（不含对方的窗口）
     int base[PATTERNS] = {0};
     for (const auto& window : g_windows) {
         const int mask = alive_mask(board, window, player, opponent);
@@ -231,35 +201,24 @@ extern "C" int gomoku_score_candidates(const uint8_t* board, int player,
         }
     }
 
-    // ---- ③ 逐个候选：增量更新 + 点积 ----
     for (int i = 0; i < count; ++i) {
-        const int row = moves[2 * i];
-        const int col = moves[2 * i + 1];
-        if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
-            return -1;
-        }
-        const int cell = row * SIZE + col;
+        const int cell = moves[2 * i] * SIZE + moves[2 * i + 1];
 
-        // 复制一份基础计数：每个候选都要一份独立的局部计数
-        // （32 个 int 很小，复制比重新扫 572 个窗口便宜得多）
         int counts[PATTERNS];
         for (int k = 0; k < PATTERNS; ++k) {
             counts[k] = base[k];
         }
 
-        // 只有经过 cell 的窗口会变：
-        //   旧掩码 old_mask 的计数 -1，新掩码 old_mask | (1<<slot) 的计数 +1
         for (const auto& entry : g_cell_windows[cell]) {
             const int old_mask = alive_mask(board, g_windows[entry.window], player, opponent);
             if (old_mask < 0) {
-                continue;  // 该窗口已被对方堵死，落子也救不回来
+                continue;
             }
             const int new_mask = old_mask | (1 << entry.slot);
             --counts[old_mask];
             ++counts[new_mask];
         }
 
-        // Q = (w · f) / 572，与 Python 的归一化口径一致
         float score = 0.0f;
         for (int k = 0; k < PATTERNS; ++k) {
             score += weights[k] * static_cast<float>(counts[k]);
@@ -271,10 +230,81 @@ extern "C" int gomoku_score_candidates(const uint8_t* board, int player,
 }
 
 // ============================================================================
-//  线程安全说明（给以后想并行的人）
+//  入口 2：v2 双视角 64 维（当前主路径）
 // ============================================================================
-//  build_tables() 的懒初始化不是线程安全的：两个线程同时第一次调用，
-//  可能各自建一份表、同时写全局 vector，导致未定义行为。
-//  当前用法是"单进程、单线程调用"，没有问题。
-//  若将来要并行，用 std::once_flag 包一层初始化即可，
-//  g_windows 建成后只读，多线程同时读是安全的。
+//
+//  weights 布局：weights[0..31] = 我方 32 类；weights[32..63] = 对方 32 类。
+//  对方那半通常是负数。
+// ============================================================================
+extern "C" int gomoku_score_candidates_dual(const uint8_t* board, int player,
+                                            const int* moves, int count,
+                                            const float* weights, float* out) {
+    if (!valid_args(board, player, moves, count, weights, out)) {
+        return -1;
+    }
+    if (!valid_moves(moves, count)) {
+        return -1;
+    }
+
+    build_tables();
+
+    const int opponent = (player == 1) ? 2 : 1;
+
+    // ① 两半基础计数
+    int base_own[PATTERNS] = {0};
+    int base_opp[PATTERNS] = {0};
+    for (const auto& window : g_windows) {
+        const int my_mask = alive_mask(board, window, player, opponent);
+        if (my_mask >= 0) {
+            ++base_own[my_mask];
+        }
+        const int their_mask = alive_mask(board, window, opponent, player);
+        if (their_mask >= 0) {
+            ++base_opp[their_mask];
+        }
+    }
+
+    // ② 逐个候选：增量更新 + 64 维点积
+    for (int i = 0; i < count; ++i) {
+        const int cell = moves[2 * i] * SIZE + moves[2 * i + 1];
+
+        int own[PATTERNS];
+        int opp[PATTERNS];
+        for (int k = 0; k < PATTERNS; ++k) {
+            own[k] = base_own[k];
+            opp[k] = base_opp[k];
+        }
+
+        for (const auto& entry : g_cell_windows[cell]) {
+            const auto& window = g_windows[entry.window];
+
+            const int old_own = alive_mask(board, window, player, opponent);
+            if (old_own >= 0) {
+                const int new_own = old_own | (1 << entry.slot);
+                --own[old_own];
+                ++own[new_own];
+            }
+
+            const int old_opp = alive_mask(board, window, opponent, player);
+            if (old_opp >= 0) {
+                --opp[old_opp];   // 我方落子 → 该窗对对方作废
+            }
+        }
+
+        float score = 0.0f;
+        for (int k = 0; k < PATTERNS; ++k) {
+            score += weights[k] * static_cast<float>(own[k]);
+            score += weights[PATTERNS + k] * static_cast<float>(opp[k]);
+        }
+        out[i] = score / NORMALIZER;
+    }
+
+    return 0;
+}
+
+// ============================================================================
+//  线程安全说明
+// ============================================================================
+//  build_tables() 的懒初始化不是线程安全的；当前用法是单线程调用。
+//  若将来并行，用 std::once_flag 包一层即可（表建成后只读）。
+// ============================================================================

@@ -17,10 +17,11 @@
 
       board_array   ← 把 15×15 棋盘压成 225 字节
       moves_array   ← 把 [(r,c), ...] 压成 [r1,c1,r2,c2,...]
-      weights_array ← 32 个 float（原生内核只支持 v1 单视角；v2 走 Python）
+      weights_array ← 64 个 float（v2 双视角）或 32 个（v1 旧入口）
       out_array     ← 先占好位置，装 n 个 float
 
-      状态 ← 库.算分(board_array, player, moves_array, n, weights_array, out_array)
+      长度 64 → 调 dual 入口；长度 32 → 调旧入口
+      状态 ← 库.算分(...)
       如果 状态 != 0: 报错
       返回 out_array 里的 n 个数
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -34,7 +35,7 @@ import ctypes          # Python 标准库：调 C 动态库
 import os              # 读环境变量（测试重定向 dll 路径用）
 from pathlib import Path
 
-from gomoku_v2.features import FEATURE_SIZE, PATTERNS, SIZE, move_features_fast, window_features
+from gomoku_v2.features import PATTERNS, SIZE, move_features_fast, window_features
 
 # 编译产物文件名（由 native/build.ps1 生成）
 _DLL_NAME = "gomoku_kernel.dll"
@@ -84,10 +85,22 @@ def _load():
             ctypes.c_int,                     # player：1 或 2
             ctypes.POINTER(ctypes.c_int),     # moves：2n 个 int
             ctypes.c_int,                     # count：候选个数
-            ctypes.POINTER(ctypes.c_float),   # weights：32 个 float（仅 v1 内核）
+            ctypes.POINTER(ctypes.c_float),   # weights：32 个 float（v1 旧入口）
             ctypes.POINTER(ctypes.c_float),   # out：n 个 float（由 C 写入）
         ]
         lib.gomoku_score_candidates.restype = ctypes.c_int
+
+        # v2 双视角入口（64 个权重）；老的 dll 可能没有这个符号
+        if hasattr(lib, "gomoku_score_candidates_dual"):
+            lib.gomoku_score_candidates_dual.argtypes = [
+                ctypes.POINTER(ctypes.c_uint8),
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_float),   # weights：64 个 float
+                ctypes.POINTER(ctypes.c_float),
+            ]
+            lib.gomoku_score_candidates_dual.restype = ctypes.c_int
         _lib = lib
     except OSError:
         _lib = None          # dll 存在但缺依赖等情况，同样退回兜底
@@ -157,7 +170,8 @@ def score_candidates(board, player: int, moves, weights) -> list[float]:
         board    15×15 的 tuple/list（0 空、1 黑、2 白）
         player   1 或 2：这一手谁在下
         moves    候选落点 [(row, col), ...]
-        weights  32 个权重（原生内核是 v1 单视角；v2 的 64 维走 score_python）
+        weights  64 个权重（v2 双视角，走 dual 入口）
+                 或 32 个（v1 旧格式，走旧入口）
 
     返回：
         与 moves 等长的 float 列表（Q 值）
@@ -165,13 +179,14 @@ def score_candidates(board, player: int, moves, weights) -> list[float]:
     if not moves:
         return []
 
-    # 原生内核目前只实现单视角 32 维（v1），v2 特征一律走 Python
-    if FEATURE_SIZE != PATTERNS:
-        return score_python(board, player, moves, weights)
-
     lib = _load()
     if lib is None:
         return score_python(board, player, moves, weights)   # 兜底
+
+    dual = len(weights) == 2 * PATTERNS
+    function = getattr(lib, "gomoku_score_candidates_dual", None) if dual else lib.gomoku_score_candidates
+    if function is None:
+        return score_python(board, player, moves, weights)   # 老 dll 没有 dual 符号
 
     # ---- 编组：Python 容器 → C 数组 ----
     # from_buffer_copy：把 bytes 复制成一块 ctypes 管理的 225 字节内存
@@ -184,7 +199,8 @@ def score_candidates(board, player: int, moves, weights) -> list[float]:
         flat_moves[2 * i + 1] = col
 
     # 权重转成 c_float 数组（C++ 侧接口就是 float）
-    flat_weights = (ctypes.c_float * PATTERNS)()
+    weight_count = 2 * PATTERNS if dual else PATTERNS
+    flat_weights = (ctypes.c_float * weight_count)()
     for i, value in enumerate(weights):
         flat_weights[i] = float(value)
 
@@ -192,8 +208,7 @@ def score_candidates(board, player: int, moves, weights) -> list[float]:
     out = (ctypes.c_float * len(moves))()
 
     # ---- 调用：注意传的是"数组对象"，ctypes 会自动转成指针 ----
-    status = lib.gomoku_score_candidates(cells, player, flat_moves, len(moves),
-                                         flat_weights, out)
+    status = function(cells, player, flat_moves, len(moves), flat_weights, out)
     if status != 0:
         raise RuntimeError(f"kernel failed with status {status}")
 

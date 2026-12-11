@@ -71,3 +71,23 @@ def test_fallback_works_when_dll_is_missing(monkeypatch):
             assert left == pytest.approx(right, abs=1e-9)
     finally:
         kernel.reset_cache()
+
+def test_product_scoring_matches_the_model_formula():
+    """产品侧（bots）与实验室侧（rl）的两份打分实现必须一致。
+
+    LinearSearchPlayer 不能继承 LinearModel（产品不许 import 实验室），
+    所以公式是两份实现；这个测试防止它们悄悄漂移。
+    """
+    from gomoku_v2.bots.linear_search_player import LinearSearchPlayer
+
+    position = a_position(plies=20, seed=9)
+    model = LinearModel()
+    bot = LinearSearchPlayer(list(model.weights))
+    moves = candidates(position.board, radius=3)[:12]
+
+    product = bot.score_moves(position.board, position.turn, moves)
+    lab = model.scores(position.board, position.turn, moves)
+
+    assert len(product) == len(lab)
+    for left, right in zip(product, lab):
+        assert left == pytest.approx(right, abs=1e-9)
