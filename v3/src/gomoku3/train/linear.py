@@ -50,8 +50,12 @@ def _best_move(model, position, moves):
     return greedy(moves, model.evaluate(position.board, position.turn, moves))
 
 
-def _play(model, policy_color: int, epsilon: float, rng, max_plies: int = 225):
-    """自博弈一局：只记录 policy_color 那一方的样本。"""
+def _play(model, policy_color: int, epsilon: float, rng, max_plies: int = 225,
+          opponent=None):
+    """自博弈一局：只记录 policy_color 那一方的样本。
+
+    opponent 为 None 时双方都用当前模型；否则非 policy 方走 opponent.choose()。
+    """
     position = new_game()
     samples = []
     plies = 0
@@ -68,6 +72,8 @@ def _play(model, policy_color: int, epsilon: float, rng, max_plies: int = 225):
                 move = tuple(moves[rng.randrange(len(moves))])
             else:
                 move = _best_move(model, position, moves)
+        elif opponent is not None:
+            move = tuple(opponent.choose(position))
         else:
             move = _best_move(model, position, moves)
 
@@ -121,11 +127,22 @@ def evaluate(model, opponent, games: int, rng) -> dict:
 def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
           snapshot_every: int = 100, eval_games: int = 100,
           accept_games: int = 300, early_stop: bool = True,
-          out_dir=None, log=print) -> dict:
+          opponent: str = "self", teacher_budget_ms: int = 2000,
+          teacher_max_depth: int = 6, out_dir=None, log=print) -> dict:
     """训练并返回摘要；产物写到 runs/train/<时间戳>/。"""
     rng = random.Random(seed)
     model = model if model is not None else LinearModel()
     frozen_start = LinearModel(model.weights)
+
+    teacher = None
+    if opponent == "teacher":
+        from gomoku3.players.agent import Agent
+        teacher_path = ROOT / "data" / "models" / "linear-v3-default" / "weights.json"
+        teacher = Agent(LinearModel.load(teacher_path), "search",
+                        budget_ms=teacher_budget_ms, max_depth=teacher_max_depth,
+                        sample_search=False, rng=random.Random(seed + 1))
+    elif opponent != "self":
+        raise ValueError(f"未知 opponent: {opponent}")
 
     run_dir = Path(out_dir) if out_dir is not None else (
         ROOT / "runs" / "train" / time.strftime("%Y-%m-%d-%H%M%S"))
@@ -141,7 +158,7 @@ def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
     for episode in range(1, games + 1):
         epsilon = epsilon_at(episode)
         policy_color = 1 if episode % 2 == 1 else 2
-        samples, target = _play(model, policy_color, epsilon, rng)
+        samples, target = _play(model, policy_color, epsilon, rng, opponent=teacher)
 
         errors = [update(model, board, move, player, target, alpha)
                   for board, move, player in samples]
@@ -198,6 +215,9 @@ def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
         "alpha": alpha,
         "seed": seed,
         "early_stop": early_stop,
+        "opponent": opponent,
+        "teacher_budget_ms": teacher_budget_ms,
+        "teacher_max_depth": teacher_max_depth,
         "best_win_rate": round(best_rate, 4),
         "final_check": final_check,
         "accepted": accepted,

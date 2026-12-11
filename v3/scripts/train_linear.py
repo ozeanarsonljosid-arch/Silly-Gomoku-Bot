@@ -23,6 +23,9 @@ def main() -> int:
     parser.add_argument("--eval-games", type=int, default=100)
     parser.add_argument("--accept-games", type=int, default=300)
     parser.add_argument("--no-early-stop", action="store_true")
+    parser.add_argument("--opponent", choices=("self", "teacher"), default="self")
+    parser.add_argument("--teacher-budget-ms", type=int, default=2000)
+    parser.add_argument("--teacher-max-depth", type=int, default=6)
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -34,6 +37,9 @@ def main() -> int:
         eval_games=args.eval_games,
         accept_games=args.accept_games,
         early_stop=not args.no_early_stop,
+        opponent=args.opponent,
+        teacher_budget_ms=args.teacher_budget_ms,
+        teacher_max_depth=args.teacher_max_depth,
         out_dir=args.out,
     )
     print()
