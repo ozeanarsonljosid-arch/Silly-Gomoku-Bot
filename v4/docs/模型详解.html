@@ -308,16 +308,20 @@ MCTS（PUCT）：用 policy 当先验、value 当评估，模拟 100 次
       </ul>
     </div>
     <div class="card">
-      <h3>参数量（约 6 万）</h3>
+      <h3>参数量（约 6 万，精确 60,610）</h3>
       <table>
         <tr><th>层</th><th>参数量</th></tr>
         <tr><td>Conv 3→32</td><td>896</td></tr>
         <tr><td>Conv 32→64</td><td>18,496</td></tr>
         <tr><td>Conv 64→64</td><td>36,928</td></tr>
         <tr><td>Policy 1×1</td><td>65</td></tr>
-        <tr><td>Value 头</td><td>~4,200</td></tr>
-        <tr><td><b>合计</b></td><td><b>~60,585</b></td></tr>
+        <tr><td>Value 头</td><td>4,225</td></tr>
+        <tr><td><b>合计</b></td><td><b>60,610</b></td></tr>
       </table>
+      <p style="font-size:12px;color:#94a3b8;margin-bottom:0">
+        想看“每个参数在哪一层”，打开
+        <a href="参数分布.html" style="color:#22d3ee">参数分布图</a>。
+      </p>
     </div>
   </div>
 
