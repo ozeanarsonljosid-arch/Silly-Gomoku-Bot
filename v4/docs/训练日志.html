@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ozean-v4 训练日志</title>
+<style>
+  :root {
+    --bg: #020617; --panel: #0f172a; --border: #1e293b;
+    --text: #e2e8f0; --muted: #94a3b8; --dim: #64748b;
+    --cyan: #22d3ee; --green: #34d399; --amber: #fbbf24; --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", monospace;
+    line-height: 1.9; padding: 32px 18px 80px;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 26px; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  h2 { font-size: 20px; margin: 34px 0 8px; color: var(--cyan); }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 24px; }
+  li { margin: 5px 0; }
+  code { background: #111c31; border: 1px solid var(--border); border-radius: 4px;
+         padding: 1px 5px; color: var(--green); font-size: .92em; }
+  pre { background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 12px 0; }
+  .note { border-left: 3px solid var(--amber); background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .note.cyan { border-left-color: var(--cyan); background: rgba(34,211,238,.06); }
+  .note.green { border-left-color: var(--green); background: rgba(52,211,153,.06); }
+  .note.rose { border-left-color: var(--rose); background: rgba(251,113,133,.06); }
+  .timeline { border-left: 2px solid var(--border); margin: 10px 0 10px 8px; padding-left: 22px; }
+  .entry { position: relative; margin: 24px 0; }
+  .entry::before {
+    content: ""; position: absolute; left: -29px; top: 7px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--cyan); box-shadow: 0 0 0 4px rgba(34,211,238,.12);
+  }
+  .entry .when { color: var(--cyan); font-size: 12px; letter-spacing: .04em; }
+  .big { font-size: 16px; color: var(--cyan); }
+  .good { color: var(--green); }
+  .bad { color: var(--rose); }
+  a { color: var(--cyan); }
+  footer { margin-top: 42px; color: var(--dim); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Ozean-v4 训练日志</h1>
+  <p class="sub">从随机权重、只会乱下，到“至少能玩”，再到 scaling 撞墙。记下过程，不只记结果。</p>
+</header>
+
+<div class="note cyan">
+  <b>这份日志是什么：</b>不是论文结论，是项目过程记录。
+  数字来自 <code>v4/runs/</code> 下的实验产物；
+  结论会变，但踩过的坑应该留下来。
+</div>
+
+<h2>一、起点：为什么做 v4</h2>
+<p>
+  v3 是“64 维手工窗口特征 + 线性权重 + αβ 搜索”。
+  它的瓶颈很清楚：表示是人设计的，学不动。
+  v4 换成“原始棋盘 + 小 CNN + MCTS”，想验证三件事：
+</p>
+<ol>
+  <li>网络能不能从原始棋盘学出基本棋感；</li>
+  <li>MCTS 能不能把网络用起来；</li>
+  <li>自博弈 + 训练，能不能真的变强。</li>
+</ol>
+
+<p>最终网络很小：</p>
+<pre>3 层 3×3 卷积，通道 3 → 32 → 64 → 64
+policy 头：Conv 1×1 → 225 logits
+value 头：GAP → FC 64 → 1 → tanh
+参数量：60,610</pre>
+
+<div class="timeline">
+
+  <div class="entry">
+    <div class="when">阶段 1 · 骨架与规则</div>
+    <h3>先把“不会错”的东西锁死</h3>
+    <p>
+      env 只保留棋盘规则：落子、五连、判负。
+      删掉了 v3 的“半径 3 候选裁剪”——
+      网络已经会给 225 个格子打分，不需要再用搜索启发式砍分支。
+    </p>
+    <p>测试：9 个规则测试。结论：规则层可以独立于 torch。</p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 2 · 编码与网络</div>
+    <h3>让网络“看见”棋盘</h3>
+    <p>
+      输入 3 个平面：黑子、白子、轮次。
+      一开始我以为要“我方/对方”相对编码；
+      最后用绝对颜色 + 轮次，网络自己推“谁是我方”。
+    </p>
+    <p>
+      参数表对上了：896 + 18,496 + 36,928 + 65 + 4,225 = 60,610。
+      前向约 0.31 ms（CPU，batch=1）。
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 3 · MCTS</div>
+    <h3>第一次发现“搜索也会看不见”</h3>
+    <p>
+      MCTS 用 PUCT，回传每层取负，π 来自访问次数。
+      我们写了“马上成五”“必须堵五”的测试。
+    </p>
+    <div class="note rose">
+      <b>第一个教训：</b>225 个合法点分几十次模拟，
+      很多分支一次都没访问。
+      不是“搜索算法不对”，是“覆盖不够”。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 4 · 第一次完整实验</div>
+    <h3>4-0 → 2-2，不能证明变强</h3>
+    <p>
+      5 局自博弈、388 条样本、8 epoch。
+      训练前对随机玩家 4-0，训练后 2-2。
+    </p>
+    <p>
+      loss 降了：policy 5.206 → 5.101，value 0.952 → 0.801；
+      但评估只有 4 局，随机玩家又太弱，测不出真实差异。
+    </p>
+    <div class="note">
+      <b>第二个教训：</b>训练 loss 下降 ≠ 棋力提升；
+      评估局数太少、基线太弱，会制造假信号。
+    </div>
+    <p>
+      报告：<a href="实验记录/2026-12-11-P7-第一次实验.html">P7 第一次完整实验</a>
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 5 · 网页与“蠢”</div>
+    <h3>它能下，但会漏掉一步胜负</h3>
+    <p>
+      网页接上后，最直观的问题不是“棋力弱”，
+      而是“对面四连不堵”“自己有五不赢”。
+      这不是网络参数问题，是搜索预算覆盖不到。
+    </p>
+    <p>
+      于是加了一级护栏：<b>立刻成五 / 必须堵五</b>。
+      这一步让 bot 从“明显犯蠢”变成“至少不犯低级错误”。
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 6 · 搜索预算 scaling</div>
+    <h3>10 → 2000 模拟，防守类几乎不动</h3>
+    <p>
+      固定权重，只改每步模拟数，跑 8 道战术题：
+    </p>
+    <table>
+      <tr><th>模拟数</th><th>战术通过</th><th>每步耗时</th></tr>
+      <tr><td>10</td><td>2 / 8</td><td>17 ms</td></tr>
+      <tr><td>100</td><td>2 / 8</td><td>165 ms</td></tr>
+      <tr><td>300</td><td>3 / 8</td><td>469 ms</td></tr>
+      <tr><td>1000</td><td>3 / 8</td><td>1506 ms</td></tr>
+      <tr><td>2000</td><td>4 / 8</td><td>3168 ms</td></tr>
+    </table>
+    <p>
+      “自己成五”修好了；“必须堵五”“防活三”始终 0/2。
+      原因：根节点 225 个分支，每个分支还要 225 个回应，
+      粗略要 5 万次模拟才覆盖一轮。
+    </p>
+    <div class="note">
+      <b>第三个教训：</b>搜索预算存在阈值；
+      在阈值以下，加模拟数只是线性变慢，不会线性变强。
+    </div>
+    <p>
+      报告：<a href="实验记录/2026-12-11-搜索scaling.html">搜索 scaling</a>
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 7 · 二级护栏</div>
+    <h3>用 28 毫秒，换掉 2000 次模拟</h3>
+    <p>
+      一级护栏只处理“一步成五/一步堵五”。
+      二级再加：
+    </p>
+    <ul>
+      <li>对手下一步能形成活四 → 提前占掉制造点；</li>
+      <li>自己下一步能形成活四 → 做活四。</li>
+    </ul>
+    <table>
+      <tr><th>配置</th><th>战术通过</th><th>每步耗时</th></tr>
+      <tr><td>裸 MCTS 2000</td><td>4 / 8</td><td>3168 ms</td></tr>
+      <tr><td>二级护栏 10</td><td class="good">8 / 8</td><td>约 28 ms</td></tr>
+    </table>
+    <div class="note green">
+      <b>第四个教训：</b>有些“算法问题”其实是“规则层没兜底”。
+      护栏不提升网络，但它把明显会输的点补上了。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 8 · 从 v3 蒸馏</div>
+    <h3>老师给了好起点，自博弈又把它冲掉</h3>
+    <p>
+      用 v3 的 64 维线性模型 + 搜索当老师：
+      根节点候选分值 softmax 成 teacher π，
+      终局 z 当 value 标签。
+    </p>
+    <p>
+      90 条样本，5 epoch：
+      policy loss 5.18 → 3.37；
+      裸战术 0/8 → 2/8。
+      这是整个项目里第一次看到“监督预训练”真的带来变化。
+    </p>
+    <p>
+      然后从蒸馏权重开始 4 轮自博弈：
+      验证 policy 2.74 → 3.15，value 0.52 → 1.99。
+      <b>变差了。</b>
+    </p>
+    <div class="note rose">
+      <b>第五个教训：</b>低模拟自博弈的 π 标签太弱，
+      会把学生从老师分布拉回弱搜索分布。
+      蒸馏之后不能直接“野蛮 scaling”，需要 teacher KL 锚定。
+    </div>
+    <p>
+      报告：<a href="实验记录/2026-12-11-蒸馏与scaling.html">蒸馏与 scaling</a>
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 9 · 现在</div>
+    <h3>能玩，但还不是“强”</h3>
+    <p>
+      当前网页默认加载最新实验权重，
+      MCTS 30 次模拟，二级护栏开启。
+      它不会再漏一步胜负，也能防活三；
+      但复杂双威胁、中盘大局观仍然弱。
+    </p>
+    <p>
+      测试：80 passed。
+      它不是 AlphaZero，只是一个“流程完整、可解释、可复现”的小系统。
+    </p>
+  </div>
+
+</div>
+
+<h2>二、失败清单（比成功更有用）</h2>
+<table>
+  <tr><th>失败</th><th>原因</th><th>后来怎么处理</th></tr>
+  <tr>
+    <td>训练后 4-0 → 2-2</td>
+    <td>评估只有 4 局，随机基线太弱</td>
+    <td>战术题 + 旧 checkpoint</td>
+  </tr>
+  <tr>
+    <td>2000 模拟仍不堵五</td>
+    <td>225 × 225 的分支覆盖成本</td>
+    <td>二级护栏</td>
+  </tr>
+  <tr>
+    <td>蒸馏后 scaling 变差</td>
+    <td>自博弈 π 只有 10 模拟，标签弱</td>
+    <td>计划 teacher KL / 更高质量标签</td>
+  </tr>
+  <tr>
+    <td>网页棋子透明</td>
+    <td><code>button:disabled { opacity:.5 }</code> 继承了棋子按钮</td>
+    <td><code>.point:disabled { opacity:1 }</code></td>
+  </tr>
+  <tr>
+    <td>棋盘像表格</td>
+    <td>棋子落在格子里，不是交叉点</td>
+    <td>SVG 网格 + 交叉点按钮</td>
+  </tr>
+  <tr>
+    <td>参数变化小就以为收敛</td>
+    <td>学习率/Adam 也会让变化小</td>
+    <td>参数变化只当诊断，早停看评估</td>
+  </tr>
+</table>
+
+<h2>三、如果重来，我会先做这五件事</h2>
+<ol>
+  <li><b>先建战术测试集，再训练。</b>否则你不知道“变强”是什么。</li>
+  <li><b>先做护栏，再做 scaling。</b>一步胜负不该用 2000 次模拟去学。</li>
+  <li><b>评估至少 20~50 局，并固定开局。</b>4 局的结论基本不可信。</li>
+  <li><b>自博弈 π 的模拟数不能太低。</b>标签质量比 epoch 数量重要。</li>
+  <li><b>蒸馏之后加 teacher KL。</b>否则自博弈会把老师冲掉。</li>
+</ol>
+
+<h2>四、留给未来自己的话</h2>
+<div class="card">
+  <p class="big">
+    “模型变强”不是一条曲线，是一串很具体的决定：
+    评估怎么测、标签从哪来、哪些错误交给规则、哪些交给搜索、哪些才交给网络。
+  </p>
+  <p>
+    这次项目最大的收获，不是把 loss 调低，
+    而是学会了区分：
+  </p>
+  <ul>
+    <li>“训练在动”与“棋力在涨”；</li>
+    <li>“搜索更久”与“搜索更聪明”；</li>
+    <li>“网络学到”与“护栏兜底”；</li>
+    <li>“参数稳定”与“策略收敛”。</li>
+  </ul>
+  <p>
+    这些区分，比 60,610 个参数更值钱。
+  </p>
+</div>
+
+<h2>五、相关记录</h2>
+<ul>
+  <li><a href="实验记录/2026-12-11-P7-第一次实验.html">P7 第一次完整实验</a></li>
+  <li><a href="实验记录/2026-12-11-B-迭代训练.html">B 迭代训练与收敛诊断</a></li>
+  <li><a href="实验记录/2026-12-11-搜索scaling.html">搜索预算 scaling</a></li>
+  <li><a href="实验记录/2026-12-11-蒸馏与scaling.html">v3 蒸馏与 scaling</a></li>
+</ul>
+
+<footer>
+  Ozean-v4 训练日志 · 2026-12-11 ·
+  <a href="plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>
