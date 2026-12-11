@@ -284,6 +284,12 @@ model.to(device)</pre>
     <td><code>train/iterative.py</code></td>
     <td>验证变差：policy 2.74→3.15，value 0.52→2.00</td>
   </tr>
+  <tr>
+    <td><b>P15 ✅</b> 300 模拟 + 50 局评估</td>
+    <td>自博弈 300 模拟，评估 50 局</td>
+    <td><code>scripts/run_iterative.py</code></td>
+    <td>19.9 分钟；验证仍恶化，评估 50-0 饱和</td>
+  </tr>
 </table>
 
 <h2><span class="n">5</span>每一部分要理解什么</h2>
@@ -397,6 +403,7 @@ model.to(device)</pre>
   搜索 scaling：10→2000 模拟，win 从 2/3→3/3，但 block_five/block_three 始终 0/2。
   二级护栏：10 模拟下战术 8/8，每步约 28 ms，省掉了大量搜索预算。
   蒸馏预训练：验证 policy 5.27→2.74；但低模拟自博弈 scaling 后变差（2.74→3.15）。
+  300 模拟 + 50 局评估：19.9 分钟；验证 policy 3.56→4.50，评估仍 50-0 饱和。
 </div>
 
 <footer>

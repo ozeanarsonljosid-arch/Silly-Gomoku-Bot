@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>300 模拟自博弈 + 50 局评估</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>300 模拟自博弈 + 50 局评估</h1>
+<div class="sub">2026-12-12 · 起始权重：v3-teacher 蒸馏预训练 · 实际用时 1192 秒（19.9 分钟）</div>
+
+<div class="note">
+  <b>结论：</b>300 模拟没有解决“自博弈把蒸馏老师冲掉”的问题。
+  验证 policy 从 3.56 升到 4.50，value 从 1.21 升到 2.88；
+  对随机评估 50-0 / 50-0，仍然饱和；
+  裸战术略有提升，但带护栏仍是 8/8。
+</div>
+
+<h2>配置</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>轮数</td><td>4</td></tr>
+  <tr><td>每轮自博弈</td><td>5 局</td></tr>
+  <tr><td>每步自博弈模拟</td><td><b>300</b></td></tr>
+  <tr><td>每轮训练</td><td>3 epoch，batch 8，lr 1e-3</td></tr>
+  <tr><td>固定验证</td><td>1 局 × 10 模拟</td></tr>
+  <tr><td>评估</td><td>每 2 轮，<b>50 局</b>，10 模拟</td></tr>
+  <tr><td>早停</td><td>连续 2 次评估不升</td></tr>
+  <tr><td>起始权重</td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td></tr>
+</table>
+
+<h2>逐轮结果</h2>
+<table>
+  <tr><th>轮</th><th>Δw</th><th>验证 policy</th><th>验证 value</th><th>KL</th></tr>
+  <tr><td>1</td><td>0.300</td><td>3.558</td><td>1.213</td><td>0.405</td></tr>
+  <tr><td>2</td><td>0.273</td><td>3.749</td><td>1.750</td><td>0.162</td></tr>
+  <tr><td>3</td><td>0.277</td><td>3.975</td><td>2.757</td><td>0.121</td></tr>
+  <tr><td>4</td><td>0.261</td><td class="bad">4.499</td><td class="bad">2.876</td><td>0.173</td></tr>
+</table>
+
+<p>验证 loss 没有下降，反而持续上升；早停没有触发，因为评估一直是 100%。</p>
+
+<h2>评估</h2>
+<table>
+  <tr><th>轮</th><th>结果</th><th>score_rate</th></tr>
+  <tr><td>2</td><td>50 胜 / 0 负 / 0 和</td><td>1.000</td></tr>
+  <tr><td>4</td><td>50 胜 / 0 负 / 0 和</td><td>1.000</td></tr>
+</table>
+
+<p>评估局数从 4 提到 50，仍然全胜；说明随机对手太弱，不是“模型变强了 50 倍”。</p>
+
+<h2>战术题</h2>
+<table>
+  <tr><th>权重</th><th>裸 MCTS 10</th><th>裸 MCTS 100</th><th>带护栏 10</th><th>带护栏 100</th></tr>
+  <tr><td>v3-teacher 预训练</td><td>2 / 8</td><td>2 / 8</td><td>8 / 8</td><td>8 / 8</td></tr>
+  <tr><td>300 模拟训练后</td><td class="good">3 / 8</td><td class="good">4 / 8</td><td>8 / 8</td><td>8 / 8</td></tr>
+</table>
+
+<p>裸搜索略有进步（尤其是 win 类）；但 block_five / block_three 仍然 0/2，靠护栏补齐。</p>
+
+<h2>怎么解释</h2>
+<ul>
+  <li><b>300 模拟没有自动变强：</b>验证 policy/value 都在恶化；</li>
+  <li><b>自博弈仍在用自己的弱 π 训练自己：</b>搜索预算变大，但没有改变“目标分布来自当前网络”这件事；</li>
+  <li><b>评估仍然饱和：</b>50 局全胜随机，不能区分真实强弱；</li>
+  <li><b>唯一稳定的提升：</b>裸战术 win 类 2→3/4；带护栏一直是 8/8。</li>
+</ul>
+
+<h2>下一步</h2>
+<ol>
+  <li>不要继续无脑加模拟数；</li>
+  <li>加 teacher KL，防止蒸馏知识被冲掉；</li>
+  <li>换更难评估：对旧 checkpoint / 让子 / 战术集；</li>
+  <li>如果还要 scaling，先做 batched MCTS。</li>
+</ol>
+
+<h2>产物</h2>
+<pre>v4/runs/iterative/scale300-eval50/
+├── checkpoint.pt
+├── weights.pt
+├── config.json
+├── history.json
+└── summary.json</pre>
+
+<footer>
+  300 模拟实验 · Ozean-v4 · 2026-12-12 ·
+  <a href="../plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>
