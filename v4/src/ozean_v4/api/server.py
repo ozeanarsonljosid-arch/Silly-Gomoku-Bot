@@ -72,6 +72,7 @@ class Game:
     model_id: str
     player: object
     engine_move: tuple | None = None
+    engine_moves: int = 0
 
 
 class GameHTTPServer(ThreadingHTTPServer):
@@ -263,15 +264,17 @@ class Handler(BaseHTTPRequestHandler):
         """电脑选一步；只有前 N 手加根噪声。"""
         use_noise = (
             self.server.noise
-            and _ply(game.position) < self.server.noise_plies
+            and game.engine_moves < self.server.noise_plies
             and game.model_id == MODEL_OZEAN
         )
 
-        # 开局第一手：中心附近随机，避免每局完全相同。
+        move = None
+
+        # 电脑第一手：中心附近随机，避免每局完全相同。
         if (
             self.server.random_opening
             and game.model_id == MODEL_OZEAN
-            and _ply(game.position) <= 1
+            and game.engine_moves == 0
         ):
             candidates = _opening_candidates(
                 game.position,
@@ -279,15 +282,19 @@ class Handler(BaseHTTPRequestHandler):
             )
             if candidates:
                 rng = random.Random(f"{game.game_id}:opening")
-                return rng.choice(candidates)
+                move = rng.choice(candidates)
 
-        if game.model_id == MODEL_OZEAN:
-            move, _ = game.player.choose_with_pi(
-                game.position,
-                add_noise=use_noise,
-            )
-            return move
-        return game.player.choose(game.position)
+        if move is None:
+            if game.model_id == MODEL_OZEAN:
+                move, _ = game.player.choose_with_pi(
+                    game.position,
+                    add_noise=use_noise,
+                )
+            else:
+                move = game.player.choose(game.position)
+
+        game.engine_moves += 1
+        return move
 
     def _human_move(self, game_id: str) -> None:
         """处理人落子；落子后如果没结束，电脑应一手。"""
