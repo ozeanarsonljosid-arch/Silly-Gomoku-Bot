@@ -11,6 +11,14 @@ def test_list_models_contains_linear_and_random():
     assert "random" in ids
 
 
+def test_linear_entry_exposes_its_search_config():
+    entry = next(item for item in registry.list_models()
+                 if item["id"] == "linear-v3-default")
+    assert entry["strategy"] == "search"
+    assert entry["sample_search"] is True
+    assert entry["budget_ms"] > 0
+
+
 def test_linear_model_builds_an_agent_with_64_weights():
     player = registry.build_player("linear-v3-default", strategy="greedy")
     assert isinstance(player, Agent)

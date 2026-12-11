@@ -40,12 +40,21 @@ def list_models() -> list[dict]:
         manifest = _manifest(entry.name)
         if manifest is None:
             continue
-        result.append({
+        entry = {
             "id": manifest["id"],
             "kind": manifest.get("kind", "linear"),
             "feature": manifest.get("feature"),
             "eval": manifest.get("eval"),
-        })
+        }
+        if entry["kind"] == "linear":
+            defaults = DEFAULTS["linear"]
+            entry.update({
+                "strategy": manifest.get("strategy", defaults["strategy"]),
+                "budget_ms": manifest.get("budget_ms", defaults["budget_ms"]),
+                "max_depth": manifest.get("max_depth", defaults["max_depth"]),
+                "sample_search": manifest.get("sample_search", False),
+            })
+        result.append(entry)
     # 随机玩家不是"模型"，但 API 层把它当成可调用的玩家
     result.append({"id": "random", "kind": "random", "feature": None, "eval": None})
     return result
