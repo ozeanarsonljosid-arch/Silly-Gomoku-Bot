@@ -1,6 +1,7 @@
-# v4 · 网络 + MCTS
+# Ozean-v4 · 网络 + MCTS
 
 > 部分七：从"手工特征 + 线性"转向"原始棋盘 + 小 CNN + MCTS"。
+> 项目名 **Ozean-v4**；Python 包名 **ozean_v4**。
 
 ## 状态
 

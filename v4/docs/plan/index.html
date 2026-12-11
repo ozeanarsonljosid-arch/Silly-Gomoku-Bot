@@ -65,7 +65,7 @@
 <div class="wrap">
 
 <header>
-  <h1>v4 实施计划：小 CNN + MCTS</h1>
+  <h1>Ozean-v4 实施计划：小 CNN + MCTS</h1>
   <p class="sub">一部分一部分生成，每部分先测试，再给你核心代码、逻辑和“要读懂的地方”。</p>
 </header>
 
@@ -73,6 +73,12 @@
   <b>阅读方式：</b>这份是“施工图”，不是教材。教学仍然走
   <a href="../classroom/index.html" style="color:var(--cyan)">Classroom</a>；
   这里只回答“先做什么、怎么验收、每部分要理解什么”。
+</div>
+
+<div class="note">
+  <b>命名约定：</b>项目名 <b>Ozean-v4</b>；
+  Python 包名 <code>ozean_v4</code>（Python 标识符不能带连字符 <code>-</code>）；
+  代码目录仍是 <code>v4/</code>，源码放在 <code>src/ozean_v4/</code>。
 </div>
 
 <h2><span class="n">0</span>目标与非目标</h2>
@@ -191,7 +197,7 @@ model.to(device)</pre>
   <tr>
     <td><b>P0</b> 骨架</td>
     <td>pyproject、包结构、env 从 v3 复制、基础规则测试</td>
-    <td><code>gomoku4/env/</code> + 测试</td>
+    <td><code>ozean_v4/env/</code> + 测试</td>
     <td>棋盘/落子/五连测试全过</td>
   </tr>
   <tr>
