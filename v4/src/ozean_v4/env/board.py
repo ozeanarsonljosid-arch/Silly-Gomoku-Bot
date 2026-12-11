@@ -1,7 +1,7 @@
-"""env/board.py —— 棋盘、规则、判胜、JSON 视图。
+"""棋盘、规则、判胜、JSON 视图。
 
+Ozean-v4 的纯规则层：不依赖 torch，也不依赖搜索。
 唯一职责：局面快照、落子、判断结束。
-不 import 本包任何其他模块。
 """
 
 from dataclasses import dataclass
@@ -22,17 +22,17 @@ class Position:
 
 
 def empty_board() -> tuple:
-    """15×15 全空棋盘（元组套元组）。"""
+    """15×15 全空棋盘（元组套元组，便于哈希和复用）。"""
     return tuple(tuple(EMPTY for _ in range(SIZE)) for _ in range(SIZE))
 
 
 def new_game() -> Position:
-    """摆一盘空棋：黑先，没有上一手。"""
+    """空盘开局：黑先，没有上一手。"""
     return Position(board=empty_board(), turn=BLACK, last_move=None)
 
 
 def play(position: Position, move: tuple) -> Position:
-    """在 position 上落一子，返回新局面（旧对象不变）。"""
+    """落一子，返回新局面；旧局面保持不变。"""
     row, col = move
     if not (0 <= row < SIZE and 0 <= col < SIZE):
         raise ValueError(f"落点越界: ({row}, {col})")
@@ -49,7 +49,7 @@ def play(position: Position, move: tuple) -> Position:
 
 
 def legal_moves(position: Position) -> list[tuple]:
-    """所有还能落子的点。"""
+    """所有还能落子的点（MCTS 用它做 policy mask）。"""
     return [
         (row, col)
         for row in range(SIZE)
@@ -59,7 +59,7 @@ def legal_moves(position: Position) -> list[tuple]:
 
 
 def _makes_five(board, row: int, col: int, player: int) -> bool:
-    """以 (row, col) 为中心，四个方向数连子，有没有达到 5。"""
+    """以 (row, col) 为中心，四个方向数连子，是否达到 5。"""
     for drow, dcol in DIRECTIONS:
         count = 1
         for sign in (1, -1):
@@ -73,14 +73,14 @@ def _makes_five(board, row: int, col: int, player: int) -> bool:
     return False
 
 
-def makes_five(board, move, player) -> bool:
-    """把 move 填成 player 后，是否立刻成五（给护栏用）。"""
+def makes_five(board, move: tuple, player: int) -> bool:
+    """假设 player 落在 move，是否立刻成五（护栏/测试用）。"""
     row, col = move
     return _makes_five(board, row, col, player)
 
 
-def winner(position) -> int | None:
-    """谁赢了：1 / 2 / None。"""
+def winner(position: Position) -> int | None:
+    """谁赢了：BLACK / WHITE / None。"""
     if position.last_move is None:
         return None
     row, col = position.last_move
@@ -88,18 +88,18 @@ def winner(position) -> int | None:
     return player if _makes_five(position.board, row, col, player) else None
 
 
-def board_full(position) -> bool:
-    """棋盘满了没有。"""
+def board_full(position: Position) -> bool:
+    """棋盘是否已满。"""
     return all(cell != EMPTY for row in position.board for cell in row)
 
 
-def is_over(position) -> bool:
-    """这一局结束了吗（有人赢，或棋盘满）。"""
+def is_over(position: Position) -> bool:
+    """一局是否结束：有人五连，或棋盘已满。"""
     return winner(position) is not None or board_full(position)
 
 
-def describe(position) -> dict:
-    """给前端的 JSON 字典。"""
+def describe(position: Position) -> dict:
+    """给前端/日志的 JSON 字典。"""
     champion = winner(position)
     if champion == BLACK:
         status = "black_win"

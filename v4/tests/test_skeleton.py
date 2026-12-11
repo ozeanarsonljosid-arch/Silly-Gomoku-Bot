@@ -1,4 +1,4 @@
-"""P0 冒烟：包能导入，版本号存在，env 的公开名字可用。"""
+"""P0 冒烟：包能导入，版本号存在，规则层公开名字可用。"""
 
 import ozean_v4
 from ozean_v4.env import BLACK, EMPTY, SIZE, empty_board, new_game
