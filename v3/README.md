@@ -83,4 +83,5 @@ powershell -ExecutionPolicy Bypass -File docs\build.ps1
 - [x] play.py；registry.py 待写
 - [x] api + web（人机对弈可玩）
 - [ ] train/linear.py
+- [x] 与 v2 的对局验证（12 局 8 胜，见 docs/实验记录/）
 - [x] kernel（可选，C++ dual 已编译）
