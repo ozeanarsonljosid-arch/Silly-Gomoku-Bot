@@ -100,3 +100,45 @@ def test_guard_pi_is_one_hot():
     assert len(pi) == 225
     assert pi[7 * 15 + 7] == 1.0
     assert sum(pi) == 1.0
+
+def test_second_level_guard_blocks_an_open_three():
+    # 白活三 (7,5)(7,6)(7,7)，轮到黑；二级护栏应占一个制造点。
+    position = position_with(
+        [(7, col, WHITE) for col in range(5, 8)],
+        last_move=(7, 7),
+        turn=BLACK,
+    )
+    player = MCTSPlayer(raising_evaluator, simulations=1, use_guard=True)
+
+    move, pi = player.choose_with_pi(position)
+
+    assert move in {(7, 4), (7, 8)}
+    assert sum(pi) == pytest.approx(1.0)
+
+
+def test_second_level_guard_makes_an_open_four():
+    # 黑活三 (7,5)(7,6)(7,7)，轮到黑；应做活四。
+    position = position_with(
+        [(7, col, BLACK) for col in range(5, 8)],
+        last_move=(7, 7),
+        turn=BLACK,
+    )
+    player = MCTSPlayer(raising_evaluator, simulations=1, use_guard=True)
+
+    move, _ = player.choose_with_pi(position)
+
+    assert move in {(7, 4), (7, 8)}
+
+
+def test_immediate_win_has_priority_over_blocking_a_three():
+    # 黑有四连可赢；白也有活三。应先赢，不是先防。
+    position = position_with(
+        [(7, col, BLACK) for col in range(3, 7)]
+        + [(9, col, WHITE) for col in range(5, 8)],
+        last_move=(9, 7),
+        turn=BLACK,
+    )
+    move = tactical_move(position)
+
+    assert move in {(7, 2), (7, 7)}
+
