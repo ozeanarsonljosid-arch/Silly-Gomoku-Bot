@@ -219,7 +219,7 @@ model.to(device)</pre>
     <td>能自博弈一局；数据形状正确；无非法落子</td>
   </tr>
   <tr>
-    <td><b>P4</b> 训练循环</td>
+    <td><b>P4 ✅</b> 训练循环</td>
     <td>Replay Buffer、策略 CE + 价值 MSE、优化器、checkpoint</td>
     <td><code>train/loop.py</code></td>
     <td>小样本能过拟合；损失下降；能保存/恢复</td>
@@ -348,8 +348,8 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0–P3 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28 测试。
-  下一步 P4（训练：Buffer + 两个损失 + checkpoint）。
+  <b>P0–P4 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36 测试。
+  下一步 P5（评估：对随机 / 对基线）。
 </div>
 
 <footer>

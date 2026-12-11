@@ -12,7 +12,8 @@ P0：干净骨架 + env/board + 规则测试（9 passed）
 P1：编码 + 网络（16 passed；batch=1 前向约 0.31 ms）
 P2：MCTS（22 passed；PUCT/扩展/回传/π）
 P3：自博弈（28 passed；OzeanNet → evaluator，一局 (s,π,z)）
-下一步：P4 训练循环
+P4：训练循环（36 passed；Buffer + 两个损失 + checkpoint）
+下一步：P5 评估
 ```
 
 ## 已定框架
