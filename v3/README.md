@@ -68,9 +68,9 @@ powershell -ExecutionPolicy Bypass -File docs\build.ps1
 - [x] 模型说明书（docs/02-模型.md + PDF）
 - [x] env/board.py + candidates.py
 - [x] models/linear（features + model + kernel）
-- [ ] engine（guard / search / decode）
-- [ ] players（Agent / Random / Human）
-- [ ] play.py + registry.py
+- [x] engine（guard / search / decode）
+- [x] players（Agent / Random；Human 待写）
+- [x] play.py；registry.py 待写
 - [ ] api + web
 - [ ] train/linear.py
 - [x] kernel（可选，C++ dual 已编译）

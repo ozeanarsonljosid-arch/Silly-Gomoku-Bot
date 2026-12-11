@@ -4,5 +4,18 @@
 没有模型——这是 Player 协议的第二个实现。
 """
 
-# TODO: class RandomPlayer:
-#   choose(position) -> random.choice(candidates)
+import random
+
+from gomoku3.env.candidates import candidates
+from gomoku3.engine.decode import uniform
+
+
+class RandomPlayer:
+    name = "random"
+
+    def __init__(self, rng=None) -> None:
+        self._rng = rng if rng is not None else random.Random()
+
+    def choose(self, position):
+        moves = candidates(position.board, 3)
+        return uniform(moves, self._rng)
