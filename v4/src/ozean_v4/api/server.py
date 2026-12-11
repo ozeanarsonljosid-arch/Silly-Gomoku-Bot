@@ -20,6 +20,7 @@ P6 先支持两个“模型”：
 from __future__ import annotations
 
 import json
+import os
 import random
 import uuid
 from dataclasses import dataclass
@@ -289,8 +290,12 @@ def make_server(host: str = "127.0.0.1", port: int = 8000, *, simulations: int =
 
 
 def main() -> None:
-    """启动服务器。"""
-    server = make_server(port=8000, simulations=30)
+    """启动服务器。
+
+    端口默认 8000；launch.cmd 会通过环境变量 OZEAN_PORT 传入。
+    """
+    port = int(os.environ.get("OZEAN_PORT", "8000"))
+    server = make_server(port=port, simulations=30)
     host, port = server.server_address
     print(f"Ozean-v4 网页：http://{host}:{port}/")
     try:
