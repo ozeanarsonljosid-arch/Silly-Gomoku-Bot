@@ -165,4 +165,5 @@ th { color: var(--muted); font-weight: 600; }
   overflow-x: auto;
   text-align: center;
 }
+.math math { font-size: 1.1em; }
 .math mjx-container { margin: 0 !important; }

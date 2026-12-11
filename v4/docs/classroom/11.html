@@ -39,23 +39,36 @@
   <tr><td>C</td><td>0.1</td><td>0.3</td></tr>
 </table>
 
-<div class="math">\[
-  \mathrm{KL}(P \,\|\, Q)
-  = \sum_i P(i)\log\frac{P(i)}{Q(i)}
-\]</div>
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mtext>KL</mtext><mo>(</mo><mi>P</mi><mo>∥</mo><mi>Q</mi><mo>)</mo>
+  <mo>=</mo>
+  <munder><mo>∑</mo><mi>i</mi></munder>
+  <mi>P</mi><mo>(</mo><mi>i</mi><mo>)</mo>
+  <mi>log</mi>
+  <mfrac><mrow><mi>P</mi><mo>(</mo><mi>i</mi><mo>)</mo></mrow><mrow><mi>Q</mi><mo>(</mo><mi>i</mi><mo>)</mo></mrow></mfrac>
+</math>
+</div>
 
 <p>这三项算出来大约是：</p>
-<div class="math">\[
-\begin{aligned}
-0.7\log\frac{0.7}{0.4} &\approx +0.392\\
-0.2\log\frac{0.2}{0.3} &\approx -0.081\\
-0.1\log\frac{0.1}{0.3} &\approx -0.110\\
-\text{合计} &\approx 0.20
-\end{aligned}
-\]</div>
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mtable columnalign="right left" rowspacing="0.3em">
+    <mtr><mtd><mn>0.7</mn><mi>log</mi><mfrac><mrow><mn>0.7</mn></mrow><mrow><mn>0.4</mn></mrow></mfrac></mtd><mtd><mo>≈</mo><mn>+0.392</mn></mtd></mtr>
+    <mtr><mtd><mn>0.2</mn><mi>log</mi><mfrac><mrow><mn>0.2</mn></mrow><mrow><mn>0.3</mn></mrow></mfrac></mtd><mtd><mo>≈</mo><mn>-0.081</mn></mtd></mtr>
+    <mtr><mtd><mn>0.1</mn><mi>log</mi><mfrac><mrow><mn>0.1</mn></mrow><mrow><mn>0.3</mn></mrow></mfrac></mtd><mtd><mo>≈</mo><mn>-0.110</mn></mtd></mtr>
+    <mtr><mtd><mtext>合计</mtext></mtd><mtd><mo>≈</mo><mn>0.20</mn></mtd></mtr>
+  </mtable>
+</math>
+</div>
 
 <p>如果学生和老师完全一样：</p>
-<div class="math">\[ \mathrm{KL}(P\|P)=0 \]</div>
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mtext>KL</mtext><mo>(</mo><mi>P</mi><mo>∥</mo><mi>P</mi><mo>)</mo>
+  <mo>=</mo><mn>0</mn>
+</math>
+</div>
 
 <p>差得越多，KL 越大。</p>
 
@@ -66,19 +79,27 @@
 
 <h2><span class="n">3</span>KL 正则加在哪里</h2>
 <p>普通训练只有两个损失：</p>
-<div class="math">\[
-\mathcal{L}
-= \mathcal{L}_{\text{policy}}(\pi_{\text{selfplay}}, p)
-+ \mathcal{L}_{\text{value}}(z, v)
-\]</div>
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>L</mi><mo>=</mo>
+  <msub><mi>L</mi><mtext>policy</mtext></msub>
+  <mo>+</mo>
+  <msub><mi>L</mi><mtext>value</mtext></msub>
+</math>
+</div>
 
 <p>加 KL 正则后：</p>
-<div class="math">\[
-\mathcal{L}
-= \mathcal{L}_{\text{policy}}(\pi_{\text{selfplay}}, p)
-+ \mathcal{L}_{\text{value}}(z, v)
-+ \lambda\,\mathrm{KL}(P_{\text{teacher}}\,\|\,p)
-\]</div>
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>L</mi><mo>=</mo>
+  <msub><mi>L</mi><mtext>policy</mtext></msub>
+  <mo>+</mo>
+  <msub><mi>L</mi><mtext>value</mtext></msub>
+  <mo>+</mo>
+  <mi>λ</mi><mtext>KL</mtext>
+  <mo>(</mo><msub><mi>P</mi><mtext>teacher</mtext></msub><mo>∥</mo><mi>p</mi><mo>)</mo>
+</math>
+</div>
 
 <table>
   <tr><th>符号</th><th>意思</th></tr>
@@ -202,6 +223,5 @@ optimizer.step()</pre>
 <footer>v4 Classroom · 第 11 课（加餐）</footer>
 </div>
 <script src="quiz.js"></script>
-<script src="mathjax.js"></script>
 </body>
 </html>
