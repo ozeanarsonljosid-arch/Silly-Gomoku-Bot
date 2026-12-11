@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 09 课 · 自博弈训练</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 09 课</span>
+  <h1 style="font-size:20px;margin:0">自博弈训练：网络怎么从 π 和 z 学</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>网络不是人教的，而是自己和自己下，把“搜索后的判断”当老师。
+</div>
+
+<h2><span class="n">1</span>训练循环</h2>
+<pre>① 用当前网络 + MCTS 自博弈 K 局
+② 每一步记录 (棋盘 s, 访问分布 π, 最终结果 z)
+③ 把样本放进 Replay Buffer
+④ 从 Buffer 采样 mini-batch
+⑤ 用 (s, π, z) 训练网络
+⑥ 得到新网络 → 回到 ①</pre>
+
+<h2><span class="n">2</span>一条样本长什么样</h2>
+<div class="card">
+<pre>s : 3 × 15 × 15    当时的棋盘
+π : 225 个数        MCTS 的访问分布
+z : +1 / −1 / 0     这局最终结果（s 的行棋方视角）</pre>
+</div>
+
+<p>注意：π 和 z 都是“从 s 的行棋方视角”看的。</p>
+
+<h2><span class="n">3</span>两个损失</h2>
+
+<h3>策略损失：让网络学 π</h3>
+<pre>L_policy = − Σ π_a · log p_a</pre>
+<p>π 是 MCTS 的分布，p 是网络 policy 头 softmax 后的分布。两者越接近，损失越小。</p>
+
+<h3>价值损失：让网络学 z</h3>
+<pre>L_value = (z − v)²</pre>
+<p>v 是网络 value 头输出，z 是终局结果。</p>
+
+<h3>总损失</h3>
+<pre>L = L_policy + L_value</pre>
+
+<h2><span class="n">4</span>为什么策略标签用 π，不用“最后下的一步”</h2>
+<table>
+  <tr><th>标签</th><th>信息量</th><th>问题</th></tr>
+  <tr><td>“最后下的一步”（one-hot）</td><td>只有一个 1</td><td>把第二、第三选择都当 0，太粗</td></tr>
+  <tr><td>π（访问分布）</td><td>每个候选的把握</td><td>更接近“搜索后的完整判断”</td></tr>
+</table>
+<p>用 π 训练，网络学到的不只是“选哪步”，还有“每步各有多少把握”。</p>
+
+<h2><span class="n">5</span>为什么价值标签用 z，不用网络自己的预测</h2>
+<p>如果价值目标也用网络自己的输出，就会“自己教自己”，容易自我强化错误。</p>
+<p>z 是真实下完一局的结果，是外部信号，能纠正网络的错误判断。</p>
+
+<h2><span class="n">6</span>和 v3 的 MC 训练有什么区别</h2>
+<table>
+  <tr><th></th><th>v3</th><th>v4</th></tr>
+  <tr><td>策略标签</td><td>无（只学 Q）</td><td>MCTS 访问分布 π</td></tr>
+  <tr><td>价值标签</td><td>终局 ±1</td><td>终局 z</td></tr>
+  <tr><td>更新对象</td><td>64 个线性权重</td><td>约 6 万个网络参数</td></tr>
+  <tr><td>信号密度</td><td>整局一个 ±1</td><td>每步一个 225 维 π + 一个 z</td></tr>
+</table>
+
+<div class="note green">
+  v3 的失败原因之一就是“整条轨迹一个 ±1”；v4 每步都有 π，信号密得多。
+</div>
+
+<h2><span class="n">7</span>Replay Buffer 是什么</h2>
+<p>一个存最近样本的队列：</p>
+<pre>保留最近 N 局的所有 (s, π, z)
+训练时随机抽一小批
+用完就丢最旧的</pre>
+<p>作用：让训练数据不完全相关，避免网络只记住最近一局。</p>
+
+<h2><span class="n">8</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="策略标签是 MCTS 的访问分布 π，比 one-hot 的“最后一步”信息更丰富。">
+  <div class="q">1. 训练策略头时，标签是什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 人下的一步</button>
+    <button data-choice="B">B. MCTS 的访问分布 π</button>
+    <button data-choice="C">C. 网络的原始 policy</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="z 是终局真实结果，外部信号，能纠正网络自己的错误判断。">
+  <div class="q">2. 价值标签 z 是什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 这局最终结果（当前行棋方视角）</button>
+    <button data-choice="B">B. 网络自己的 value 输出</button>
+    <button data-choice="C">C. 对手的胜率</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="自博弈不需要人类棋谱，靠 MCTS 搜索 + 终局结果生成训练信号。">
+  <div class="q">3. v4 的训练数据从哪来？</div>
+  <div class="options">
+    <button data-choice="A">A. 人类棋谱</button>
+    <button data-choice="B">B. 随机走子</button>
+    <button data-choice="C">C. 网络 + MCTS 自博弈</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="08.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="10.html">下一课：全部串起来 →</a>
+</div>
+
+<footer>v4 Classroom · 第 09 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

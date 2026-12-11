@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 07 课 · PUCT 的直觉</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 07 课</span>
+  <h1 style="font-size:20px;margin:0">MCTS 的选择：PUCT 的直觉</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>不用背公式，先理解“为什么搜索会同时看‘下得好’和‘还没试过’”。
+</div>
+
+<h2><span class="n">1</span>一个问题：下一步该模拟哪个分支</h2>
+<p>假设根节点已经有三个候选，每个候选都有一点统计：</p>
+
+<table>
+  <tr><th>候选</th><th>Q（平均价值）</th><th>P（网络先验）</th><th>N（访问次数）</th></tr>
+  <tr><td>A</td><td>0.70</td><td>0.60</td><td>10</td></tr>
+  <tr><td>B</td><td>0.50</td><td>0.30</td><td>2</td></tr>
+  <tr><td>C</td><td>0.20</td><td>0.10</td><td>1</td></tr>
+</table>
+
+<p>你会选哪个继续模拟？</p>
+<ul>
+  <li>只看 Q：选 A；</li>
+  <li>只看 P：也选 A；</li>
+  <li>但 B 只试了 2 次，也许它其实很好——是不是该再给它一点机会？</li>
+</ul>
+
+<h2><span class="n">2</span>PUCT 的三个部分</h2>
+<div class="card">
+  <p style="font-size:16px;text-align:center;color:var(--cyan)">
+    PUCT = Q + c · P · √N<sub>父</sub> / (1 + N<sub>子</sub>)
+  </p>
+</div>
+
+<table>
+  <tr><th>部分</th><th>含义</th><th>作用</th></tr>
+  <tr><td><b>Q</b></td><td>这个分支过去的平均价值</td><td>利用：好的多试</td></tr>
+  <tr><td><b>P</b></td><td>网络给这个分支的先验概率</td><td>直觉：网络看好的先试</td></tr>
+  <tr><td><b>√N<sub>父</sub> / (1+N<sub>子</sub>)</b></td><td>访问越少，这个值越大</td><td>探索：没试过的给机会</td></tr>
+  <tr><td><b>c</b></td><td>探索系数（常用 1.5 左右）</td><td>平衡利用与探索</td></tr>
+</table>
+
+<div class="note green">
+  <b>直觉：</b>Q 高的分支优先；但一个分支如果访问次数很少，它的“探索项”会变大，把它往上抬。
+</div>
+
+<h2><span class="n">3</span>手算一个示意</h2>
+<p>设父节点 N = 30，c = 1.5：</p>
+
+<h3>候选 A</h3>
+<pre>Q = 0.70，P = 0.60，N = 10
+探索项 = 0.60 × √30 / (1+10)
+       = 0.60 × 5.48 / 11
+       ≈ 0.30
+PUCT ≈ 0.70 + 1.5 × 0.30 = 1.15</pre>
+
+<h3>候选 B</h3>
+<pre>Q = 0.50，P = 0.30，N = 2
+探索项 = 0.30 × √30 / (1+2)
+       = 0.30 × 5.48 / 3
+       ≈ 0.55
+PUCT ≈ 0.50 + 1.5 × 0.55 = 1.32</pre>
+
+<p>虽然 A 的 Q 更高，但 B 访问少、探索项大，<b>PUCT 反而选了 B</b>。</p>
+
+<div class="note">
+  这不是“乱选”：B 只试了 2 次，统计不可靠；再试几次，如果 B 真的差，Q 会降下来，自然回到 A。
+</div>
+
+<h2><span class="n">4</span>c 调大调小会怎样</h2>
+<table>
+  <tr><th>c 很小</th><th>c 很大</th></tr>
+  <tr><td>几乎只看 Q：谁现在好就一直试谁</td><td>更爱探索没试过的分支</td></tr>
+  <tr><td>容易错过“暂时看起来差、其实很好”的分支</td><td>模拟次数分散，收敛慢</td></tr>
+</table>
+<p>v4 用 c = 1.5 起步；这不是“真理”，是常用的经验值。</p>
+
+<h2><span class="n">5</span>为什么用“平均价值”Q，而不是总和</h2>
+<p>如果用总和，访问次数多的分支会天然占优，搜索会越来越集中在一条路上。</p>
+<p>用平均 Q，不同访问次数的分支才能公平比较。</p>
+
+<h2><span class="n">6</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="Q 是这个分支过去被模拟出来的平均价值，越高说明目前看起来越好。">
+  <div class="q">1. 公式里的 Q 表示什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 网络先验概率</button>
+    <button data-choice="B">B. 这个分支过去的平均价值</button>
+    <button data-choice="C">C. 访问次数</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="分母 1+N_child 在访问次数少时更小，整个探索项更大，所以没试过的分支会被抬上来。">
+  <div class="q">2. 一个分支访问次数很少，会怎样？</div>
+  <div class="options">
+    <button data-choice="A">A. 探索项变大，更容易被选中</button>
+    <button data-choice="B">B. Q 自动变大</button>
+    <button data-choice="C">C. 先验 P 自动变大</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="c 控制探索强度：c 小更利用，c 大更探索。">
+  <div class="q">3. 系数 c 的作用是？</div>
+  <div class="options">
+    <button data-choice="A">A. 控制棋盘大小</button>
+    <button data-choice="B">B. 控制网络学习率</button>
+    <button data-choice="C">C. 平衡“利用”和“探索”</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="06.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="08.html">下一课：完整循环与 π →</a>
+</div>
+
+<footer>v4 Classroom · 第 07 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

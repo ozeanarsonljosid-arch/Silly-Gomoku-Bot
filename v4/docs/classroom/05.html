@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 05 课 · 一次前向传播</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 05 课</span>
+  <h1 style="font-size:20px;margin:0">一次前向传播：从棋盘到 225 + 1</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>把第 03、04 课的零件串成一条流水线，看一次“网络看一眼”到底发生了什么。
+</div>
+
+<h2><span class="n">1</span>输入：3 × 15 × 15</h2>
+<p>当前局面编码成三张图：我方、对方、行棋方。</p>
+<pre>输入张量：shape = (3, 15, 15)
+每个数都是 0 或 1。</pre>
+
+<h2><span class="n">2</span>逐层形状</h2>
+<table>
+  <tr><th>步骤</th><th>操作</th><th>输出形状</th></tr>
+  <tr><td>1</td><td>Conv 3×3，3→32，padding=1</td><td>32 × 15 × 15</td></tr>
+  <tr><td>2</td><td>ReLU</td><td>32 × 15 × 15</td></tr>
+  <tr><td>3</td><td>Conv 3×3，32→64，padding=1</td><td>64 × 15 × 15</td></tr>
+  <tr><td>4</td><td>ReLU</td><td>64 × 15 × 15</td></tr>
+  <tr><td>5</td><td>Conv 3×3，64→64，padding=1</td><td>64 × 15 × 15</td></tr>
+  <tr><td>6</td><td>ReLU</td><td>64 × 15 × 15</td></tr>
+  <tr><td>7a</td><td>policy：Conv 1×1，64→1</td><td>1 × 15 × 15 → 225</td></tr>
+  <tr><td>7b</td><td>value：全局平均 + FC + tanh</td><td>1</td></tr>
+</table>
+
+<h2><span class="n">3</span>用伪代码走一遍</h2>
+<pre>x = encode(board)              # (3, 15, 15)
+
+x = relu(conv1(x))             # (32, 15, 15)
+x = relu(conv2(x))             # (64, 15, 15)
+x = relu(conv3(x))             # (64, 15, 15)
+
+logits = policy_head(x)        # (225,)
+logits = mask_occupied(logits) # 已占格 = -inf
+probs = softmax(logits)        # (225,) 概率
+
+value = value_head(x)          # 1 个数，-1 ~ +1</pre>
+
+<p>这几行就是“一次前向传播”。</p>
+
+<h2><span class="n">4</span>输出长什么样</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>policy（mask + softmax 后）</h3>
+    <pre>(7,8) → 0.24
+(8,7) → 0.16
+(6,8) → 0.11
+...
+(7,7) → 0（已占）</pre>
+    <p class="muted" style="font-size:13px">225 个数，非负，总和 = 1。</p>
+  </div>
+  <div class="card">
+    <h3>value</h3>
+    <pre>v = 0.62</pre>
+    <p class="muted" style="font-size:13px">当前行棋方约 62% 胜率。</p>
+  </div>
+</div>
+
+<h2><span class="n">5</span>一次前向 ≠ 落子</h2>
+<div class="note rose">
+  网络只“看一眼”，给出偏好和胜率。<br>
+  它<b>不会</b>直接说“下这里”，也<b>不会</b>想“我下这里，对方会怎么应”。<br>
+  真正的落子要等下一课的 MCTS。
+</div>
+
+<h2><span class="n">6</span>为什么 MCTS 要反复前向</h2>
+<p>MCTS 每模拟一次，就可能走到一个没展开的叶子，需要网络评估一次：</p>
+<pre>100 次模拟 ≈ 最多 100 次前向
+→ 所以一次前向必须便宜（CPU 上约 1~2 ms）</pre>
+<p>这也是为什么网络不能太大：搜索会把它调用很多次。</p>
+
+<h2><span class="n">7</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="Conv 1 把 3 个输入通道变成 32 个输出通道，尺寸不变，所以是 32×15×15。">
+  <div class="q">1. 第一次 Conv（3→32，padding=1）之后，形状是？</div>
+  <div class="options">
+    <button data-choice="A">A. 3×15×15</button>
+    <button data-choice="B">B. 32×15×15</button>
+    <button data-choice="C">C. 225×1</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="policy 头先给 logits，mask 已占格后做 softmax，才变成概率。">
+  <div class="q">2. policy 头输出的 225 个数，直接就是概率吗？</div>
+  <div class="options">
+    <button data-choice="A">A. 是，已经是概率</button>
+    <button data-choice="B">B. 是，已经是胜率</button>
+    <button data-choice="C">C. 不是，要先 mask 再 softmax</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="一次前向只给当前局面的偏好和胜率，不包含对手回应；搜索是 MCTS 的事。">
+  <div class="q">3. 一次前向传播能决定最终落子吗？</div>
+  <div class="options">
+    <button data-choice="A">A. 不能，还要 MCTS 搜索</button>
+    <button data-choice="B">B. 能，取 policy 最大的一步</button>
+    <button data-choice="C">C. 能，取 value 最大的一步</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="04.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="06.html">下一课：为什么需要 MCTS →</a>
+</div>
+
+<footer>v4 Classroom · 第 05 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

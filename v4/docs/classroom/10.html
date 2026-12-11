@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 10 课 · 全部串起来</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 10 课 · 结课</span>
+  <h1 style="font-size:20px;margin:0">全部串起来 + 和 v3 对比</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>把九课的内容连成一条线：从棋盘到落子，再到训练。
+</div>
+
+<h2><span class="n">1</span>一局棋的完整路径</h2>
+
+<pre>① 棋盘 15×15
+   ↓ 编码
+② 3 张平面（我方 / 对方 / 行棋方）
+   ↓ 小 CNN
+③ 64 × 15 × 15 特征图
+   ↓ 两个头
+④ policy：225 个空位偏好
+   value ：1 个胜率
+   ↓ MCTS
+⑤ 选择 → 扩展 → 回传（重复 100 次）
+   ↓ 访问次数归一化
+⑥ π：每个候选的概率
+   ↓ 温度
+⑦ 落子</pre>
+
+<p><b>训练时</b>，第 ⑥ 步的 π 和第 ⑦ 步之后的终局结果 z，会被存下来，回到第 ② 步训练网络。</p>
+
+<h2><span class="n">2</span>三个部件，各管什么</h2>
+<table>
+  <tr><th>部件</th><th>输入</th><th>输出</th><th>一句话</th></tr>
+  <tr><td>编码</td><td>棋盘</td><td>3×15×15</td><td>把位置变成图</td></tr>
+  <tr><td>网络</td><td>3×15×15</td><td>policy + value</td><td>给直觉</td></tr>
+  <tr><td>MCTS</td><td>网络 + 局面</td><td>π</td><td>把直觉变成搜索</td></tr>
+</table>
+
+<h2><span class="n">3</span>v3 vs v4</h2>
+<table>
+  <tr><th>项</th><th>v3</th><th>v4</th></tr>
+  <tr><td>输入</td><td>64 维手工计数</td><td><b>3×15×15 原始棋盘</b></td></tr>
+  <tr><td>模型</td><td>线性，64 参数</td><td>小 CNN，约 6 万参数</td></tr>
+  <tr><td>特征</td><td>人设计</td><td><b>网络自己学</b></td></tr>
+  <tr><td>搜索</td><td>negamax + αβ</td><td>MCTS（PUCT）</td></tr>
+  <tr><td>训练目标</td><td>终局 ±1</td><td><b>每步 π + 终局 z</b></td></tr>
+  <tr><td>先验</td><td>v1 手调权重</td><td>随机初始化</td></tr>
+  <tr><td>优点</td><td>快、可解释、已验证</td><td>能学空间模式、上限高</td></tr>
+  <tr><td>代价</td><td>表示受限于人</td><td>CPU 训练慢</td></tr>
+</table>
+
+<h2><span class="n">4</span>为什么 v4 值得做</h2>
+<ul>
+  <li>v3 的瓶颈是“人设计的特征 + 线性权重”表达不了战术关系；</li>
+  <li>v4 把原始棋盘交给网络，让特征自己学；</li>
+  <li>π 比“整局 ±1”信号密得多，理论上更适合学习；</li>
+  <li>即使 CPU 上只能小规模，也能验证“这条路线通不通”。</li>
+</ul>
+
+<h2><span class="n">5</span>现实预期</h2>
+<div class="note rose">
+  <b>不要期待：</b>CPU 小规模训练几小时就能超过 v3 的“线性 + 搜索”。<br>
+  <b>可以期待：</b>网络能跑通、能学到局部模式、能看出“π 训练”是否比 v3 的 MC 更稳。
+</div>
+
+<h2><span class="n">6</span>最后三题（结课检查）</h2>
+
+<div class="quiz" data-answer="C" data-why="最终落子由 MCTS 的访问分布 π 决定；网络只提供先验和叶子评估。">
+  <div class="q">1. 最终落子由谁决定？</div>
+  <div class="options">
+    <button data-choice="A">A. policy 头直接输出</button>
+    <button data-choice="B">B. value 头</button>
+    <button data-choice="C">C. MCTS 的访问分布 π</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="v4 不用 v3 的 64 维窗口计数；它用 3 张原始棋盘平面，让卷积网络自己学特征。">
+  <div class="q">2. v4 的输入特征是什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 3×15×15 原始棋盘平面</button>
+    <button data-choice="B">B. v3 的 64 维窗口计数</button>
+    <button data-choice="C">C. 225 个 one-hot 落子</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="B" data-why="策略学 π（搜索后的访问分布），价值学 z（终局结果）；两者共同训练网络。">
+  <div class="q">3. 训练时网络学哪两个目标？</div>
+  <div class="options">
+    <button data-choice="A">A. 学 v1 的权重和规则</button>
+    <button data-choice="B">B. 学 π（策略）和 z（价值）</button>
+    <button data-choice="C">C. 学棋盘大小和温度</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="note green" style="margin-top:20px">
+  <b>结课：</b>你已经走完“输入 → 卷积 → 两个头 → MCTS → π → 训练”的整条链。
+  下一步才是代码实现；先确认这些概念都能用自己的话说出来。
+</div>
+
+<div class="nav">
+  <a href="09.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="../模型详解.html">模型详解（速查）</a>
+</div>
+
+<footer>v4 Classroom · 第 10 课 · 完</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

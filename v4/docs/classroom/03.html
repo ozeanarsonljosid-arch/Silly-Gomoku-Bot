@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 03 课 · 把卷积层堆起来</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 03 课</span>
+  <h1 style="font-size:20px;margin:0">把卷积层堆起来：网络怎么“看”</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>上一课一个卷积核只认一种 3×3 模式；
+  这一课看“很多卷积核 + 很多层”怎么组合成更大的视野。
+</div>
+
+<h2><span class="n">1</span>一层不是只有一个卷积核</h2>
+<p>第 02 课只画了 <b>一个</b> 3×3 卷积核，它只检测一种模式。</p>
+<p>实际一层会用很多个卷积核，每个都扫一遍全图：</p>
+
+<pre>输入：1 张图
+  │
+  ├─ 卷积核 1 → 输出图 1（检测横三）
+  ├─ 卷积核 2 → 输出图 2（检测竖三）
+  ├─ 卷积核 3 → 输出图 3（检测斜三）
+  ├─ ...
+  └─ 卷积核 32 → 输出图 32</pre>
+
+<p>这 32 张输出图叠在一起，叫 <b>32 个通道</b>（channels）。</p>
+
+<div class="note green">
+  <b>一句话：</b>一个卷积核 = 一种检测器；32 个卷积核 = 32 种检测器 = 32 个通道。
+</div>
+
+<h2><span class="n">2</span>通道数怎么变</h2>
+<p>v4 的三层卷积：</p>
+
+<table>
+  <tr><th>层</th><th>输入通道</th><th>输出通道</th><th>输出形状</th></tr>
+  <tr><td>Conv 1</td><td>3</td><td>32</td><td>32 × 15 × 15</td></tr>
+  <tr><td>Conv 2</td><td>32</td><td>64</td><td>64 × 15 × 15</td></tr>
+  <tr><td>Conv 3</td><td>64</td><td>64</td><td>64 × 15 × 15</td></tr>
+</table>
+
+<p>第 1 层输入为什么是 3？因为输入是 3 张图（我方 / 对方 / 轮次）。</p>
+<p>第 2 层的每个卷积核不是只看一张图，而是<b>同时看 32 个通道</b>，把它们组合起来。</p>
+
+<h2><span class="n">3</span>为什么“越堆越复杂”</h2>
+<p>用“三连”做例子：</p>
+
+<pre>第 1 层：看到“三个子排成一行”        → 横向三连
+第 2 层：看到“两个横向三连交叉”        → 双三
+第 3 层：看到“三连 + 四连的组合”       → 双重威胁</pre>
+
+<p>第 2 层并不是人告诉它“双三”长什么样，而是它把第 1 层的多个通道组合起来，自己学到。</p>
+
+<div class="note">
+  <b>注意：</b>这里的“看到”是比喻。网络只是在学“哪些局部数值组合在一起时，输出会变大”。
+</div>
+
+<h2><span class="n">4</span>感受野：每层能看到多大</h2>
+<p>一个 3×3 卷积只看 3×3。但堆起来，每个点包含的信息范围会变大：</p>
+
+<table>
+  <tr><th>层数</th><th>感受野</th></tr>
+  <tr><td>1 层 3×3</td><td>3×3</td></tr>
+  <tr><td>2 层 3×3</td><td>5×5</td></tr>
+  <tr><td>3 层 3×3</td><td><b>7×7</b></td></tr>
+  <tr><td>4 层 3×3</td><td>9×9</td></tr>
+</table>
+
+<p>v4 用 3 层，感受野 7×7：</p>
+<ul>
+  <li>足够看三连、四连、跳三；</li>
+  <li>看不全 15×15 的整盘；</li>
+  <li>整盘级别的“往哪走”，交给后面的 MCTS。</li>
+</ul>
+
+<h2><span class="n">5</span>把形状串起来</h2>
+<pre>输入          3 × 15 × 15
+Conv 1       32 × 15 × 15
+Conv 2       64 × 15 × 15
+Conv 3       64 × 15 × 15
+  │
+  ├─ policy 头 → 225
+  └─ value 头  → 1</pre>
+
+<p>下一课就讲这两个头。</p>
+
+<h2><span class="n">6</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="一个卷积核输出一张图，32 个卷积核就输出 32 张图，也就是 32 个通道。">
+  <div class="q">1. 一层里用 32 个卷积核，输出有几个通道？</div>
+  <div class="options">
+    <button data-choice="A">A. 1 个</button>
+    <button data-choice="B">B. 32 个</button>
+    <button data-choice="C">C. 225 个</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="3 层 3×3 卷积的感受野是 3 + 2 + 2 = 7，所以是 7×7。">
+  <div class="q">2. 3 层 3×3 卷积的感受野是多大？</div>
+  <div class="options">
+    <button data-choice="A">A. 3×3</button>
+    <button data-choice="B">B. 5×5</button>
+    <button data-choice="C">C. 7×7</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="浅层看局部形状，深层把多个通道组合起来，能表达更复杂的关系。">
+  <div class="q">3. 越深的卷积层通常在学什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 更复杂的局部组合（如双三、双重威胁）</button>
+    <button data-choice="B">B. 整盘棋的最终胜负</button>
+    <button data-choice="C">C. 五子棋规则</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="02.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="04.html">下一课：两个头 →</a>
+</div>
+
+<footer>v4 Classroom · 第 03 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

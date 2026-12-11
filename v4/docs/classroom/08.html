@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 08 课 · MCTS 的完整循环与 π</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 08 课</span>
+  <h1 style="font-size:20px;margin:0">MCTS 的完整循环与 π</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>把“选择 → 扩展 → 回传”走完，并理解最后怎么从访问次数得到落子和训练标签。
+</div>
+
+<h2><span class="n">1</span>一次模拟的四步</h2>
+
+<div class="card">
+  <h3>① 选择 Selection</h3>
+  <p>从根开始，每次用 PUCT 选一个子节点，一直走到“还没展开”的节点（叶子）。</p>
+
+  <h3>② 扩展 Expansion</h3>
+  <p>到叶子后，调用网络：得到这个局面的 policy（先验 P）和 value（评估 v）。</p>
+
+  <h3>③ 回传 Backup</h3>
+  <p>把 v 沿刚才的路径往回传，每层更新 N、W、Q。注意：<b>价值要取负</b>，因为“对我好”就是“对对方坏”。</p>
+
+  <h3>④ 重复</h3>
+  <p>重复 100 次（或到时间上限）。</p>
+</div>
+
+<h2><span class="n">2</span>为什么回传要取负</h2>
+<p>假设叶子评估是“当前行棋方 +0.8”。</p>
+<p>但叶子的父节点是对手在走，所以对父节点来说，这个结果应该是 −0.8。</p>
+<pre>叶子（轮到黑）：v = +0.8
+父节点（轮到白）：−0.8
+祖父（轮到黑）：+0.8
+...</pre>
+<p>每往上一层，符号翻一次。</p>
+
+<h2><span class="n">3</span>模拟很多次后：访问次数</h2>
+<p>假设根节点有四个候选，模拟 100 次后：</p>
+<table>
+  <tr><th>候选</th><th>访问次数 N</th><th>N / 100</th></tr>
+  <tr><td>(7,8)</td><td>42</td><td>0.42</td></tr>
+  <tr><td>(8,7)</td><td>31</td><td>0.31</td></tr>
+  <tr><td>(6,8)</td><td>18</td><td>0.18</td></tr>
+  <tr><td>其他</td><td>9</td><td>0.09</td></tr>
+</table>
+
+<p>把这些比例归一化，就得到：</p>
+<div class="card" style="text-align:center;font-size:16px;color:var(--cyan)">
+  π = [0.42, 0.31, 0.18, 0.09, ...]
+</div>
+<p>π 就是“搜索之后，每个候选该被选中的概率”。</p>
+
+<h2><span class="n">4</span>落子：温度 T</h2>
+<p>有了 π 之后：</p>
+<ul>
+  <li>前几步用 <b>T = 1</b>：按 π 的概率随机选，保持多样性；</li>
+  <li>之后 <b>T → 0</b>：直接选访问次数最多的那一步。</li>
+</ul>
+<p>为什么前几步要随机？因为开局很多走法价值接近，随机能带来不同棋局，训练数据更丰富。</p>
+
+<h2><span class="n">5</span>自博弈时加 Dirichlet 噪声</h2>
+<p>自博弈时，根节点的先验 P 会加一点随机扰动：</p>
+<pre>P ← (1 − ε) · P + ε · Dirichlet(α)</pre>
+<p>作用：防止每局都走同一条路，鼓励尝试新分支。常用 ε = 0.25，α = 0.3。</p>
+
+<div class="note">
+  这只在自博弈时用；和人类下棋或评估时，一般不加噪声。
+</div>
+
+<h2><span class="n">6</span>π 为什么是训练标签</h2>
+<p>落子之后，MCTS 的访问分布 π 被存下来：</p>
+<pre>(棋盘 s, 访问分布 π, 最终结果 z)</pre>
+<p>π 比“只记最后下的一步”信息多得多：</p>
+<ul>
+  <li>“下的一步”只有一个 1，其他都是 0；</li>
+  <li>π 保留了“第二选择、第三选择各有多少把握”；</li>
+  <li>网络学 π，等于学“搜索后的完整判断”。</li>
+</ul>
+
+<h2><span class="n">7</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="π 是根节点各候选访问次数归一化后的分布，不是网络的原始 policy。">
+  <div class="q">1. π 是怎么来的？</div>
+  <div class="options">
+    <button data-choice="A">A. 网络 policy 头直接输出</button>
+    <button data-choice="B">B. 根节点访问次数归一化</button>
+    <button data-choice="C">C. value 头输出</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="每往上一层，行棋方换一次，所以价值符号翻一次。">
+  <div class="q">2. 回传时为什么价值要取负？</div>
+  <div class="options">
+    <button data-choice="A">A. 因为上一层是对手在走</button>
+    <button data-choice="B">B. 因为 value 一定是负数</button>
+    <button data-choice="C">C. 因为 π 要归一化</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="前几步温度高保持多样性，之后温度趋近 0，选访问最多的。">
+  <div class="q">3. 温度 T 在落子时的作用是？</div>
+  <div class="options">
+    <button data-choice="A">A. 控制网络学习率</button>
+    <button data-choice="B">B. 控制棋盘温度</button>
+    <button data-choice="C">C. 控制随机性：T 大更随机，T 小更确定</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="07.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="09.html">下一课：自博弈训练 →</a>
+</div>
+
+<footer>v4 Classroom · 第 08 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>

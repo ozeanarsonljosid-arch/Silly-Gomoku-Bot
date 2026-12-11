@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 04 课 · 两个头：policy 和 value</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 04 课</span>
+  <h1 style="font-size:20px;margin:0">两个头：policy 和 value</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>卷积层输出 64 个通道之后，网络一分为二：
+  一个头说“每个空位多想下”（policy），一个头说“现在谁占优”（value）。
+</div>
+
+<h2><span class="n">1</span>先看一张图</h2>
+<pre>64 × 15 × 15（卷积层的输出）
+  │
+  ├─ policy 头 ──► 225 个数（每个空位的偏好）
+  │
+  └─ value 头  ──► 1 个数（当前行棋方胜率）</pre>
+
+<p>两个头共享前面的卷积，只在最后分开。这叫“多任务学习”：同一双眼睛，同时看两件事。</p>
+
+<h2><span class="n">2</span>policy 头：225 个空位的偏好</h2>
+<p>做法很简单：</p>
+<pre>Conv 1×1（64 → 1 通道）
+→ 得到 1 × 15 × 15
+→ 拉平（flatten）成 225 个数</pre>
+
+<p>这 225 个数叫 <b>logits</b>，还不是概率。要变成概率：</p>
+<ol>
+  <li>把已占格、非法格的 logit 设为 −∞（<b>mask</b>）；</li>
+  <li>剩下的做 softmax。</li>
+</ol>
+
+<h3>为什么必须 mask</h3>
+<p>如果不 mask，网络可能给一个已经有子的格子很高的分数；softmax 之后，这个格子会分走概率，但根本不能下。</p>
+
+<div class="card">
+  <p><b>例子（示意）：</b></p>
+  <pre>(7,7) 有子   → mask 成 −∞ → 概率 0
+(7,8) 空     → logit 1.8  → 概率 0.24
+(8,7) 空     → logit 1.2  → 概率 0.16
+(0,0) 空     → logit −4.0 → 概率 0.00</pre>
+</div>
+
+<h2><span class="n">3</span>value 头：一个胜率</h2>
+<p>做法：</p>
+<pre>64 × 15 × 15
+→ 全局平均池化（每个通道取平均）→ 64 个数
+→ 全连接 64 → 64 → 1
+→ tanh</pre>
+
+<p>输出 1 个数，范围 −1 ~ +1：</p>
+<ul>
+  <li>+1：当前行棋方稳赢；</li>
+  <li>0：差不多；</li>
+  <li>−1：当前行棋方稳输。</li>
+</ul>
+
+<div class="note">
+  <b>注意：</b>value 是“当前行棋方”视角。换一方走，符号要反过来。
+</div>
+
+<h2><span class="n">4</span>两个头的区别</h2>
+<table>
+  <tr><th></th><th>policy 头</th><th>value 头</th></tr>
+  <tr><td>输出</td><td>225 个数</td><td>1 个数</td></tr>
+  <tr><td>回答</td><td>“每个空位有多想下”</td><td>“现在谁占优”</td></tr>
+  <tr><td>用途</td><td>MCTS 的先验 P</td><td>MCTS 叶子的评估 v</td></tr>
+  <tr><td>要不要 mask</td><td>要（已占格不能下）</td><td>不要</td></tr>
+</table>
+
+<h2><span class="n">5</span>为什么需要两个头</h2>
+<p>因为 MCTS 需要两样东西：</p>
+<ul>
+  <li><b>先验</b>：哪些分支值得先试（policy）；</li>
+  <li><b>评估</b>：走到叶子时，这个局面大概谁好（value）。</li>
+</ul>
+<p>只有 policy：搜索没有“局面好坏”的判断；只有 value：搜索不知道先试哪个分支，效率低。</p>
+
+<h2><span class="n">6</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="15×15 = 225，正好对应棋盘上每个格子（再 mask 掉已占格）。">
+  <div class="q">1. policy 头的 225 个数对应什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 225 个棋盘</button>
+    <button data-choice="B">B. 棋盘上的 225 个格子</button>
+    <button data-choice="C">C. 225 种棋子</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="value 用 tanh，范围是 −1 到 +1；0 表示差不多。">
+  <div class="q">2. value 头的输出范围是？</div>
+  <div class="options">
+    <button data-choice="A">A. 0 ~ 1</button>
+    <button data-choice="B">B. 0 ~ 225</button>
+    <button data-choice="C">C. −1 ~ +1</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="不 mask 的话，已占格也会分到概率，但它根本不能落子；mask 之后这些格子的概率为 0。">
+  <div class="q">3. 为什么 policy 输出后要 mask 已占格？</div>
+  <div class="options">
+    <button data-choice="A">A. 已占格不能下，必须把概率置 0</button>
+    <button data-choice="B">B. 为了让 value 更准</button>
+    <button data-choice="C">C. 因为 225 太大</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="03.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <a href="05.html">下一课：一次前向传播 →</a>
+</div>
+
+<footer>v4 Classroom · 第 04 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>
