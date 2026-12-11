@@ -55,12 +55,12 @@ uv run pytest -q
 
 打开网页（人机对弈）：
 
-```powershell
-cd v3
-$env:PYTHONPATH = "src"
-uv run python -m gomoku3.api.server
-# 浏览器打开 http://127.0.0.1:8000/
+```text
+双击 v3\launch.cmd
+（或命令行：v3\launch.cmd 8001 换端口）
 ```
+
+浏览器打开 `http://127.0.0.1:8000/`。
 
 重新编译模型 PDF（自动清理中间文件）：
 
