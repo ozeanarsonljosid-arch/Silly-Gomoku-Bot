@@ -1,0 +1,10 @@
+[project]
+name = "gomoku3"
+version = "0.1.0"
+description = "五子棋 v3：只做 linear 的最小版本"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
