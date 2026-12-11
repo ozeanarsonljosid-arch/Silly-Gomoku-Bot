@@ -26,6 +26,7 @@ def main() -> int:
     parser.add_argument("--opponent", choices=("self", "teacher"), default="self")
     parser.add_argument("--teacher-budget-ms", type=int, default=2000)
     parser.add_argument("--teacher-max-depth", type=int, default=6)
+    parser.add_argument("--teacher-epsilon", type=float, default=0.0)
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
 
@@ -40,6 +41,7 @@ def main() -> int:
         opponent=args.opponent,
         teacher_budget_ms=args.teacher_budget_ms,
         teacher_max_depth=args.teacher_max_depth,
+        teacher_epsilon=args.teacher_epsilon,
         out_dir=args.out,
     )
     print()

@@ -46,6 +46,24 @@ def update(model, board, move, player, target, alpha: float = ALPHA) -> float:
     return abs(delta)
 
 
+class _EpsilonTeacher:
+    """老师：护栏优先，按 ε 随机，否则用搜索 Agent。"""
+
+    def __init__(self, agent, epsilon: float, rng) -> None:
+        self.agent = agent
+        self.epsilon = epsilon
+        self.rng = rng
+
+    def choose(self, position):
+        moves = candidates(position.board, 3)
+        forced = guard.forced_move(position, moves)
+        if forced is not None:
+            return tuple(forced)
+        if self.epsilon > 0 and self.rng.random() < self.epsilon:
+            return tuple(moves[self.rng.randrange(len(moves))])
+        return tuple(self.agent.choose(position))
+
+
 def _best_move(model, position, moves):
     return greedy(moves, model.evaluate(position.board, position.turn, moves))
 
@@ -128,7 +146,8 @@ def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
           snapshot_every: int = 100, eval_games: int = 100,
           accept_games: int = 300, early_stop: bool = True,
           opponent: str = "self", teacher_budget_ms: int = 2000,
-          teacher_max_depth: int = 6, out_dir=None, log=print) -> dict:
+          teacher_max_depth: int = 6, teacher_epsilon: float = 0.0,
+          out_dir=None, log=print) -> dict:
     """训练并返回摘要；产物写到 runs/train/<时间戳>/。"""
     rng = random.Random(seed)
     model = model if model is not None else LinearModel()
@@ -141,6 +160,8 @@ def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
         teacher = Agent(LinearModel.load(teacher_path), "search",
                         budget_ms=teacher_budget_ms, max_depth=teacher_max_depth,
                         sample_search=False, rng=random.Random(seed + 1))
+        if teacher_epsilon > 0:
+            teacher = _EpsilonTeacher(teacher, teacher_epsilon, random.Random(seed + 2))
     elif opponent != "self":
         raise ValueError(f"未知 opponent: {opponent}")
 
@@ -220,6 +241,7 @@ def train(model=None, games: int = 1200, seed: int = 0, alpha: float = ALPHA,
         "opponent": opponent,
         "teacher_budget_ms": teacher_budget_ms,
         "teacher_max_depth": teacher_max_depth,
+        "teacher_epsilon": teacher_epsilon,
         "best_win_rate": round(best_rate, 4),
         "final_check": final_check,
         "accepted": accepted,
