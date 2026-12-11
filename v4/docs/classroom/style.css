@@ -154,3 +154,15 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0;
 th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
 th { color: var(--muted); font-weight: 600; }
 .big-text { font-size: 16px; color: var(--cyan); }
+
+/* 公式 */
+.math {
+  background: #0b1220;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+.math mjx-container { margin: 0 !important; }

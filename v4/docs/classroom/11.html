@@ -39,18 +39,23 @@
   <tr><td>C</td><td>0.1</td><td>0.3</td></tr>
 </table>
 
-<div class="formula" style="background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px 16px;margin:10px 0">
-  KL(老师 || 学生) = Σ 老师(i) · log( 老师(i) / 学生(i) )
-</div>
+<div class="math">\[
+  \mathrm{KL}(P \,\|\, Q)
+  = \sum_i P(i)\log\frac{P(i)}{Q(i)}
+\]</div>
 
 <p>这三项算出来大约是：</p>
-<pre>0.7 × log(0.7 / 0.4)  ≈ +0.392
-0.2 × log(0.2 / 0.3)  ≈ -0.081
-0.1 × log(0.1 / 0.3)  ≈ -0.110
-合计 ≈ 0.20</pre>
+<div class="math">\[
+\begin{aligned}
+0.7\log\frac{0.7}{0.4} &\approx +0.392\\
+0.2\log\frac{0.2}{0.3} &\approx -0.081\\
+0.1\log\frac{0.1}{0.3} &\approx -0.110\\
+\text{合计} &\approx 0.20
+\end{aligned}
+\]</div>
 
 <p>如果学生和老师完全一样：</p>
-<pre>KL = 0</pre>
+<div class="math">\[ \mathrm{KL}(P\|P)=0 \]</div>
 
 <p>差得越多，KL 越大。</p>
 
@@ -61,15 +66,19 @@
 
 <h2><span class="n">3</span>KL 正则加在哪里</h2>
 <p>普通训练只有两个损失：</p>
-<pre>L = 策略损失(自博弈 π, 学生 policy)
-  + 价值损失(z, 学生 value)</pre>
+<div class="math">\[
+\mathcal{L}
+= \mathcal{L}_{\text{policy}}(\pi_{\text{selfplay}}, p)
++ \mathcal{L}_{\text{value}}(z, v)
+\]</div>
 
 <p>加 KL 正则后：</p>
-<div class="formula" style="background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px 16px;margin:10px 0">
-  L = 策略损失(自博弈 π, 学生 policy)
-    + 价值损失(z, 学生 value)
-    + λ · KL(老师 || 学生)
-</div>
+<div class="math">\[
+\mathcal{L}
+= \mathcal{L}_{\text{policy}}(\pi_{\text{selfplay}}, p)
++ \mathcal{L}_{\text{value}}(z, v)
++ \lambda\,\mathrm{KL}(P_{\text{teacher}}\,\|\,p)
+\]</div>
 
 <table>
   <tr><th>符号</th><th>意思</th></tr>
@@ -193,5 +202,6 @@ optimizer.step()</pre>
 <footer>v4 Classroom · 第 11 课（加餐）</footer>
 </div>
 <script src="quiz.js"></script>
+<script src="mathjax.js"></script>
 </body>
 </html>

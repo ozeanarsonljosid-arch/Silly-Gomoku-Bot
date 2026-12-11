@@ -38,15 +38,15 @@ z : +1 / −1 / 0     这局最终结果（s 的行棋方视角）</pre>
 <h2><span class="n">3</span>两个损失</h2>
 
 <h3>策略损失：让网络学 π</h3>
-<pre>L_policy = − Σ π_a · log p_a</pre>
+<div class="math">\[ \mathcal{L}_{\text{policy}} = -\sum_a \pi_a \log p_a \]</div>
 <p>π 是 MCTS 的分布，p 是网络 policy 头 softmax 后的分布。两者越接近，损失越小。</p>
 
 <h3>价值损失：让网络学 z</h3>
-<pre>L_value = (z − v)²</pre>
+<div class="math">\[ \mathcal{L}_{\text{value}} = (z - v)^2 \]</div>
 <p>v 是网络 value 头输出，z 是终局结果。</p>
 
 <h3>总损失</h3>
-<pre>L = L_policy + L_value</pre>
+<div class="math">\[ \mathcal{L} = \mathcal{L}_{\text{policy}} + \mathcal{L}_{\text{value}} \]</div>
 
 <h2><span class="n">4</span>为什么策略标签用 π，不用“最后下的一步”</h2>
 <table>
@@ -121,5 +121,6 @@ z : +1 / −1 / 0     这局最终结果（s 的行棋方视角）</pre>
 <footer>v4 Classroom · 第 09 课</footer>
 </div>
 <script src="quiz.js"></script>
+<script src="mathjax.js"></script>
 </body>
 </html>
