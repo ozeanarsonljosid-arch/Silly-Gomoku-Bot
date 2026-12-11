@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "Ozean-v4：原始棋盘 + 小 CNN + MCTS"
 requires-python = ">=3.12"
 dependencies = []
-# torch 在 P1（网络）加入
+# P1 起 net/ 依赖 torch；本机已有 torch 2.10 CPU
+# 依赖固定/锁文件留到 P4（训练）再处理
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -9,7 +9,8 @@
 框架讨论：完成
 模型文档：docs/模型详解.html
 P0：干净骨架 + env/board + 规则测试（9 passed）
-下一步：P1 编码 + 网络
+P1：编码 + 网络（16 passed；batch=1 前向约 0.31 ms）
+下一步：P2 MCTS
 ```
 
 ## 已定框架

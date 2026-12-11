@@ -201,7 +201,7 @@ model.to(device)</pre>
     <td>棋盘/落子/五连测试全过</td>
   </tr>
   <tr>
-    <td><b>P1</b> 编码 + 网络</td>
+    <td><b>P1 ✅</b> 编码 + 网络</td>
     <td>3 平面编码、小 CNN、policy/value 头、保存/加载、参数量</td>
     <td><code>net/encoding.py</code>、<code>net/model.py</code></td>
     <td>前向形状正确；参数量 = 60,610；保存后能加载</td>
@@ -348,8 +348,8 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0 已完成：</b>包骨架、env 复制、规则测试（9 passed）。
-  下一步 P1（编码 + 网络）。
+  <b>P0/P1 已完成：</b>规则层 9 测试；编码 + 网络 16 测试，batch=1 前向约 0.31 ms。
+  下一步 P2（MCTS）。
 </div>
 
 <footer>
