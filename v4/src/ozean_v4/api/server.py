@@ -32,6 +32,8 @@ from urllib.parse import urlparse
 
 from ozean_v4.env.board import (
     BLACK,
+    EMPTY,
+    SIZE,
     WHITE,
     Position,
     describe,
@@ -83,10 +85,20 @@ class GameHTTPServer(ThreadingHTTPServer):
         simulations: int = 30,
         weights_path=None,
         use_guard: bool = True,
+        noise: bool = False,
+        noise_epsilon: float = 0.1,
+        noise_plies: int = 10,
+        random_opening: bool = False,
+        opening_radius: int = 2,
     ) -> None:
         super().__init__(address, handler)
         self.simulations = simulations
         self.use_guard = use_guard
+        self.noise = noise
+        self.noise_epsilon = noise_epsilon
+        self.noise_plies = noise_plies
+        self.random_opening = random_opening
+        self.opening_radius = opening_radius
 
         # 建网络；如果给了权重文件，就加载训练权重。
         model = OzeanNet()
@@ -223,6 +235,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.evaluator,
                 simulations=self.server.simulations,
                 use_guard=self.server.use_guard,
+                dirichlet_epsilon=self.server.noise_epsilon,
                 rng=random.Random(game_id),
             )
         else:
@@ -239,12 +252,42 @@ class Handler(BaseHTTPRequestHandler):
 
         # 人执白：电脑执黑，先下一手。
         if human_color == WHITE:
-            engine_move = player.choose(position)
+            engine_move = self._engine_choose(game)
             game.position = play(position, engine_move)
             game.engine_move = tuple(engine_move)
 
         self.server.games[game_id] = game
         self._send_json(self._state(game), status=201)
+
+    def _engine_choose(self, game: Game) -> tuple:
+        """电脑选一步；只有前 N 手加根噪声。"""
+        use_noise = (
+            self.server.noise
+            and _ply(game.position) < self.server.noise_plies
+            and game.model_id == MODEL_OZEAN
+        )
+
+        # 开局第一手：中心附近随机，避免每局完全相同。
+        if (
+            self.server.random_opening
+            and game.model_id == MODEL_OZEAN
+            and _ply(game.position) <= 1
+        ):
+            candidates = _opening_candidates(
+                game.position,
+                self.server.opening_radius,
+            )
+            if candidates:
+                rng = random.Random(f"{game.game_id}:opening")
+                return rng.choice(candidates)
+
+        if game.model_id == MODEL_OZEAN:
+            move, _ = game.player.choose_with_pi(
+                game.position,
+                add_noise=use_noise,
+            )
+            return move
+        return game.player.choose(game.position)
 
     def _human_move(self, game_id: str) -> None:
         """处理人落子；落子后如果没结束，电脑应一手。"""
@@ -279,7 +322,7 @@ class Handler(BaseHTTPRequestHandler):
 
         engine_move = None
         if not is_over(game.position):
-            engine_move = game.player.choose(game.position)
+            engine_move = self._engine_choose(game)
             game.position = play(game.position, engine_move)
             game.engine_move = tuple(engine_move)
 
@@ -299,6 +342,28 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args) -> None:
         """默认日志太吵；这里静默，避免测试输出刷屏。"""
         return
+
+
+def _opening_candidates(position: Position, radius: int) -> list[tuple]:
+    """天元附近、仍然空着的点，用于第一手随机开局。"""
+    center = SIZE // 2
+    candidates = []
+    for row in range(SIZE):
+        for col in range(SIZE):
+            if (
+                abs(row - center) <= radius
+                and abs(col - center) <= radius
+                and position.board[row][col] == EMPTY
+            ):
+                candidates.append((row, col))
+    return candidates
+
+
+def _ply(position: Position) -> int:
+    """当前棋盘上一共有多少颗子。"""
+    return sum(
+        1 for row in position.board for cell in row if cell != EMPTY
+    )
 
 
 def _content_type(path: Path) -> str:
@@ -337,6 +402,11 @@ def make_server(
     simulations: int = 30,
     weights_path=None,
     use_guard: bool = True,
+    noise: bool = False,
+    noise_epsilon: float = 0.1,
+    noise_plies: int = 10,
+    random_opening: bool = False,
+    opening_radius: int = 2,
 ) -> GameHTTPServer:
     """创建服务器（不启动 serve_forever）。测试用 port=0 拿随机端口。"""
     return GameHTTPServer(
@@ -345,6 +415,11 @@ def make_server(
         simulations=simulations,
         weights_path=weights_path,
         use_guard=use_guard,
+        noise=noise,
+        noise_epsilon=noise_epsilon,
+        noise_plies=noise_plies,
+        random_opening=random_opening,
+        opening_radius=opening_radius,
     )
 
 
@@ -365,6 +440,11 @@ def main() -> None:
         simulations=settings.SIMULATIONS,
         weights_path=weights,
         use_guard=settings.USE_GUARD,
+        noise=settings.WEB_NOISE,
+        noise_epsilon=settings.WEB_NOISE_EPSILON,
+        noise_plies=settings.WEB_NOISE_PLIES,
+        random_opening=settings.WEB_RANDOM_OPENING,
+        opening_radius=settings.WEB_OPENING_RADIUS,
     )
     host, port = server.server_address
     print(f"Ozean-v4 网页：http://{host}:{port}/")
@@ -372,7 +452,11 @@ def main() -> None:
         print(f"已加载权重：{server.weights_path}")
     else:
         print("未加载训练权重（随机初始化）")
-    print(f"模拟次数：{server.simulations}   护栏：{server.use_guard}")
+    print(
+        f"模拟次数：{server.simulations}   护栏：{server.use_guard}   "
+        f"开局噪声：{server.noise}（前 {server.noise_plies} 手，ε={server.noise_epsilon}）   "
+        f"随机开局：{server.random_opening}（半径 {server.opening_radius}）"
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:

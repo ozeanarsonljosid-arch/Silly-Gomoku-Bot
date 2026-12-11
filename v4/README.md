@@ -49,7 +49,8 @@ http://127.0.0.1:8000/
 · launch.cmd 会优先使用系统 Python（已有 torch），没有再用 uv；
 · 服务器会自动加载 runs/experiments/*/weights.pt 里最新的一份；
 · 也可用 OZEAN_WEIGHTS 指定权重文件；
-· 想改搜索次数/护栏/默认权重：改 `src/ozean_v4/settings.py`。
+· 想改搜索次数/护栏/默认权重/开局随机：改 `src/ozean_v4/settings.py`。
+· 网页默认：每步 100 模拟；前 10 手加根噪声；电脑第一手在天元附近随机。
 ```
 
 ## 已定框架

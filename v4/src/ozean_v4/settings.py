@@ -33,6 +33,18 @@ SIMULATIONS = 100
 # 是否启用“立刻成五 / 必须堵五”的护栏。
 USE_GUARD = True
 
+# ── 网页随机性 ────────────────────────────────────────────
+# 只在前几手给 MCTS 根节点加一点 Dirichlet 噪声，
+# 让每局开局不完全一样；中后盘不加，避免主动下坏棋。
+WEB_NOISE = True
+WEB_NOISE_EPSILON = 0.1     # 噪声混合比例；0.1 比较温和
+WEB_NOISE_PLIES = 10        # 前多少手加噪声（总手数）
+
+# 仅根噪声在 100 模拟下有时仍选同一点；
+# 再给“电脑的第一手”加一个中心附近的随机开局，保证每局开头不同。
+WEB_RANDOM_OPENING = True
+WEB_OPENING_RADIUS = 2      # 以天元为中心，半径 2 的 5×5 区域
+
 # ── 权重 ──────────────────────────────────────────────────
 # 手动指定：填绝对路径，例如：
 # WEIGHTS_PATH = r"D:\...\v4\runs\iterative\b-smoke\weights.pt"

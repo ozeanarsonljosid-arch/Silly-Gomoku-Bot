@@ -39,6 +39,8 @@ class MCTSPlayer:
         *,
         simulations: int = 100,
         c_puct: float = 1.5,
+        dirichlet_alpha: float = 0.3,
+        dirichlet_epsilon: float = 0.25,
         temperature: float = 0.0,
         add_noise: bool = False,
         use_guard: bool = True,
@@ -50,6 +52,8 @@ class MCTSPlayer:
           evaluator   : MCTS 用的评估函数；
           simulations : 每步搜索模拟次数；
           c_puct      : 探索系数；
+          dirichlet_alpha   : 根节点噪声的 Dirichlet 参数；
+          dirichlet_epsilon : 根节点噪声混合比例；
           temperature : 默认落子温度；
           add_noise   : 默认是否加根噪声（自博弈打开）；
           use_guard   : 是否先走战术护栏（立刻成五/必须堵五）；
@@ -63,6 +67,8 @@ class MCTSPlayer:
             evaluator,
             simulations=simulations,
             c_puct=c_puct,
+            dirichlet_alpha=dirichlet_alpha,
+            dirichlet_epsilon=dirichlet_epsilon,
             rng=rng,
         )
 
