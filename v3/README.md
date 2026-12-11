@@ -1,38 +1,48 @@
-# v3 · 只做 linear
+# v3 · 只做 linear，但做成"模型服务"
 
-> v2 能打，但读不动。v3 的目标不是功能更多，而是**一个人一晚上能读完**。
+> v2 能打，但读不动。v3 的目标是**一个人一晚上能读完**，
+> 同时留出"换模型"的接口：像大模型 API 那样，一个环境挂几个模型。
 
 ## 一句话目标
 
-用 64 维双视角线性评估 + 自写搜索，在网页上和人下五子棋；
-学习部分作为独立实验，能用一条命令复现。
+```
+env（棋盘规则）+ models（只打分）+ engine（搜索/抽样）
++ players（下棋的人）+ api（按 id 调用）
+```
+
+网页上和人下五子棋；换模型只改 id，不改游戏循环。
 
 ## 三条铁律
 
-1. **一条主链**：web → players → search → model → features → board，不许有第二条。
-2. **一个文件一件事**，单文件不超过 200 行；名字就是职责，不需要先看文档。
-3. **没有"产品 vs 实验室"的墙**：v3 只有一个包，训练和产品用同一个 model.py。
+1. **一条主链**：web/api → players → engine → models → env，不许有第二条。
+2. **一个文件一件事**，单文件 ≤200 行；名字就是职责。
+3. **模型/引擎/玩家分开**：模型只出分数，搜索/抽样只写一次，玩家最外层。
+
+## 已定决策
+
+- **D1**：`Player.choose(position)` 是最外层协议；游戏循环不认模型。
+- **D2**：`Model.evaluate(board, player, moves)` 只负责打分。
+- **D3**：`RandomPlayer` 没有模型；不做"全 0 分的假模型"。
 
 ## 目录
 
 ```
 v3/
-├── src/gomoku3/          源码（就这一个包）
-│   ├── board.py          棋盘 + 规则 + 判胜
-│   ├── features.py       64 维双视角特征
-│   ├── model.py          64 个权重：打分 / 存取
-│   ├── search.py         negamax + αβ + 置换表 + 迭代加深 + 根抽样
-│   ├── players.py        RandomPlayer / LinearPlayer
-│   ├── play.py           一局、多局、记录（原 arena 的全部）
-│   ├── train.py          自博弈 + 更新 + 评估
-│   ├── baseline.py       可选：对 v1 的适配器（不复制 v1）
-│   ├── kernel/           可选：C++ 打分内核
-│   └── web/              网页（server + 静态页）
+├── src/gomoku3/
+│   ├── env/              棋盘、规则、候选点
+│   ├── models/           Model 协议 + linear（+ 以后的 network）
+│   ├── engine/           护栏、搜索、抽样
+│   ├── players/          Player 协议 + Agent / Random / Human
+│   ├── play.py           一局、多局、记录
+│   ├── registry.py       id → Player 工厂
+│   ├── train/linear.py   只训练线性模型
+│   ├── api/              HTTP 入口 + 请求格式
+│   └── web/              静态前端
 ├── tests/                每个模块一个测试文件
-├── scripts/              训练 / 对局 / 基准 的入口
-├── data/weights/         入库的默认权重
+├── scripts/              训练 / 对局 / 基准入口
+├── data/models/          入库的模型（manifest + weights）
 ├── runs/                 产物（不入库）
-└── docs/                 架构、公式、实验记录
+└── docs/                 架构、模型、实验记录
 ```
 
 ## 快速开始
@@ -43,7 +53,7 @@ $env:PYTHONPATH = "src"
 uv run pytest -q
 ```
 
-重新编译模型 PDF（会自动清理中间文件）：
+重新编译模型 PDF（自动清理中间文件）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File docs\build.ps1
@@ -53,12 +63,14 @@ powershell -ExecutionPolicy Bypass -File docs\build.ps1
 
 ## 现在到哪了
 
-- [x] 目录骨架（只有说明，没有实现）
-- [x] 模型说明书（docs/02-模型.md）
-- [x] 模型文档 PDF（docs/02-model.pdf，8 页，xelatex 编译）
-- [ ] board.py
-- [ ] features.py / model.py
-- [ ] search.py / players.py / play.py
-- [ ] web
-- [ ] train.py
+- [x] 目录骨架（env / models / engine / players / api）
+- [x] 架构文档（docs/01-架构.md）
+- [x] 模型说明书（docs/02-模型.md + PDF）
+- [ ] env/board.py + candidates.py
+- [ ] models/linear（features + model）
+- [ ] engine（guard / search / decode）
+- [ ] players（Agent / Random / Human）
+- [ ] play.py + registry.py
+- [ ] api + web
+- [ ] train/linear.py
 - [ ] kernel（可选）
