@@ -1,23 +1,22 @@
-"""玩家层：把 MCTS 包装成“能选一步”的对象。
+"""玩家层：MCTS 玩家和随机玩家。
 
-Player 协议：
-  任何实现了 choose_with_pi(position, ...) 的对象都可以当玩家；
-  自博弈只需要这个接口，不关心它内部是 MCTS、随机还是脚本。
+两个玩家都遵循同一个最小接口：
+  choose(position) -> 落子
+  choose_with_pi(position, ...) -> (落子, π)
 
-MCTSPlayer：
-  内部持有 MCTS 搜索器；
-  choose() 只返回落子；
-  choose_with_pi() 同时返回 π，自博弈训练需要它。
+MCTSPlayer 用搜索；
+RandomPlayer 从合法点里随机挑，专门用于评估基线。
 """
 
+import random
 from typing import Protocol
 
-from ozean_v4.env.board import Position
+from ozean_v4.env.board import SIZE, Position, legal_moves
 from ozean_v4.mcts.search import MCTS, Evaluator
 
 
 class Player(Protocol):
-    """自博弈需要的最小玩家接口。"""
+    """自博弈/评估需要的最小玩家接口。"""
 
     def choose_with_pi(
         self,
@@ -86,3 +85,39 @@ class MCTSPlayer:
         """只要落子，不要 π（网页/评估用）。"""
         move, _ = self.choose_with_pi(position)
         return move
+
+
+class RandomPlayer:
+    """从合法点里随机选一步的玩家。
+
+    用途：
+      · P5 评估的基线；
+      · 测试里当“不思考的对手”。
+
+    它不调用网络，也没有 π 的真实含义；
+    choose_with_pi 返回一个 one-hot π，只是为了满足接口。
+    """
+
+    def __init__(self, rng=None) -> None:
+        """参数 rng 控制随机性；传入固定种子可复现。"""
+        self.rng = rng or random.Random()
+
+    def choose(self, position: Position) -> tuple:
+        """从当前所有合法点里随机选一个。"""
+        moves = legal_moves(position)
+        if not moves:
+            raise ValueError("没有合法落点")
+        return tuple(self.rng.choice(moves))
+
+    def choose_with_pi(
+        self,
+        position: Position,
+        *,
+        add_noise: bool = False,
+        temperature: float = 0.0,
+    ) -> tuple[tuple, list[float]]:
+        """返回随机落子 + 一个 one-hot π（只为接口兼容）。"""
+        move = self.choose(position)
+        pi = [0.0] * (SIZE * SIZE)
+        pi[move[0] * SIZE + move[1]] = 1.0
+        return move, pi

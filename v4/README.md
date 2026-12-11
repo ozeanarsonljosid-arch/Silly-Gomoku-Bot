@@ -13,7 +13,8 @@ P1：编码 + 网络（16 passed；batch=1 前向约 0.31 ms）
 P2：MCTS（22 passed；PUCT/扩展/回传/π）
 P3：自博弈（28 passed；OzeanNet → evaluator，一局 (s,π,z)）
 P4：训练循环（36 passed；Buffer + 两个损失 + checkpoint）
-下一步：P5 评估
+P5：评估（42 passed；随机基线 + 固定开局 + 交替黑白）
+下一步：P6 API / 网页
 ```
 
 ## 已定框架
