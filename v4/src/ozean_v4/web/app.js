@@ -1,7 +1,6 @@
 const SIZE = 15;
-const STARS = new Set(["3,3", "3,11", "7,7", "11,3", "11,11"]);
 
-const boardEl = document.getElementById("board");
+const pointsEl = document.getElementById("points");
 const statusEl = document.getElementById("status");
 const modelEl = document.getElementById("model");
 const colorEl = document.getElementById("color");
@@ -14,34 +13,12 @@ const state = {
   humanColor: 1,
   busy: false,
   status: "playing",
+  lastMove: null,
 };
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.classList.toggle("error", isError);
-}
-
-function render() {
-  boardEl.innerHTML = "";
-  const last = state.lastMove;
-  for (let row = 0; row < SIZE; row += 1) {
-    for (let col = 0; col < SIZE; col += 1) {
-      const cell = document.createElement("div");
-      cell.className = "cell";
-      const key = `${row},${col}`;
-      if (STARS.has(key)) cell.classList.add("star");
-
-      const value = state.board ? state.board[row][col] : 0;
-      if (value === 1) cell.classList.add("stone", "black");
-      if (value === 2) cell.classList.add("stone", "white");
-      if (last && last[0] === row && last[1] === col) cell.classList.add("last");
-
-      if (state.status === "playing" && state.turn === state.humanColor && !state.busy) {
-        cell.addEventListener("click", () => playMove(row, col));
-      }
-      boardEl.appendChild(cell);
-    }
-  }
 }
 
 function updateStatus() {
@@ -58,6 +35,38 @@ function updateStatus() {
     setStatus("白棋赢。点“新对局”再来一局。");
   } else {
     setStatus("和棋。点“新对局”再来一局。");
+  }
+}
+
+function render() {
+  pointsEl.innerHTML = "";
+
+  for (let row = 0; row < SIZE; row += 1) {
+    for (let col = 0; col < SIZE; col += 1) {
+      const point = document.createElement("button");
+      point.type = "button";
+      point.className = "point";
+      point.setAttribute("aria-label", `${row},${col}`);
+
+      const value = state.board ? state.board[row][col] : 0;
+      if (value === 1) point.classList.add("stone", "black");
+      if (value === 2) point.classList.add("stone", "white");
+      if (state.lastMove && state.lastMove[0] === row && state.lastMove[1] === col) {
+        point.classList.add("last");
+      }
+
+      const playable = state.status === "playing"
+        && state.turn === state.humanColor
+        && !state.busy
+        && value === 0;
+      if (playable) {
+        point.addEventListener("click", () => playMove(row, col));
+      } else {
+        point.disabled = true;
+      }
+
+      pointsEl.appendChild(point);
+    }
   }
 }
 
@@ -118,7 +127,6 @@ async function playMove(row, col) {
     if (!response.ok) throw new Error(data.error || "落子失败");
     applyResponse(data);
   } catch (error) {
-    // 回滚乐观落子：重新拉一次服务器局面。
     state.busy = false;
     setStatus(`落子失败：${error.message}`, true);
     try {

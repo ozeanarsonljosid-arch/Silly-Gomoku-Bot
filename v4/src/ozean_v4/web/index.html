@@ -31,9 +31,31 @@
 
   <div id="status" class="status">点“新对局”开始。</div>
 
-  <div id="board" class="board" aria-label="15 乘 15 棋盘"></div>
+  <div id="board" class="board" aria-label="15 乘 15 棋盘">
+    <div class="board-inner">
+      <svg class="grid" viewBox="0 0 15 15" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0.5 0.5 V14.5 M1.5 0.5 V14.5 M2.5 0.5 V14.5 M3.5 0.5 V14.5
+                 M4.5 0.5 V14.5 M5.5 0.5 V14.5 M6.5 0.5 V14.5 M7.5 0.5 V14.5
+                 M8.5 0.5 V14.5 M9.5 0.5 V14.5 M10.5 0.5 V14.5 M11.5 0.5 V14.5
+                 M12.5 0.5 V14.5 M13.5 0.5 V14.5 M14.5 0.5 V14.5
+                 M0.5 0.5 H14.5 M0.5 1.5 H14.5 M0.5 2.5 H14.5 M0.5 3.5 H14.5
+                 M0.5 4.5 H14.5 M0.5 5.5 H14.5 M0.5 6.5 H14.5 M0.5 7.5 H14.5
+                 M0.5 8.5 H14.5 M0.5 9.5 H14.5 M0.5 10.5 H14.5 M0.5 11.5 H14.5
+                 M0.5 12.5 H14.5 M0.5 13.5 H14.5 M0.5 14.5 H14.5"
+              fill="none" stroke="#4a2a12" stroke-width="0.04" stroke-linecap="round"/>
+        <g fill="#4a2a12">
+          <circle cx="3.5" cy="3.5" r="0.10"/>
+          <circle cx="3.5" cy="11.5" r="0.10"/>
+          <circle cx="7.5" cy="7.5" r="0.10"/>
+          <circle cx="11.5" cy="3.5" r="0.10"/>
+          <circle cx="11.5" cy="11.5" r="0.10"/>
+        </g>
+      </svg>
+      <div id="points" class="points"></div>
+    </div>
+  </div>
 
-  <p class="hint">点击空位落子；电脑会立刻应一手。</p>
+  <p class="hint">棋子落在交叉点上；点击交叉点落子，电脑会立刻应一手。</p>
 </div>
 <script src="/app.js"></script>
 </body>

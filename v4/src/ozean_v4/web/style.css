@@ -5,7 +5,9 @@
   --text: #e2e8f0;
   --muted: #94a3b8;
   --cyan: #22d3ee;
-  --amber: #d97706;
+  --wood-dark: #6b3f1d;
+  --wood-mid: #b97836;
+  --wood-light: #d9a05b;
 }
 
 * { box-sizing: border-box; }
@@ -19,7 +21,7 @@ body {
   justify-content: center;
   padding: 28px 14px;
 }
-.wrap { width: min(100%, 760px); }
+.wrap { width: min(100%, 780px); }
 header { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px; }
 h1 { margin: 0; font-size: 24px; color: var(--cyan); }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
@@ -55,45 +57,100 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 }
 .status.error { border-color: #fb7185; color: #fb7185; }
 
+/* ── 木制棋盘 ─────────────────────────────────────────────── */
 .board {
-  display: grid;
-  grid-template-columns: repeat(15, 1fr);
-  width: min(100%, 660px);
+  position: relative;
+  width: min(100%, 700px);
   aspect-ratio: 1;
   margin: 0 auto;
-  background: var(--amber);
-  border: 2px solid #92400e;
+  padding: 4.5%;
+  border: 2px solid var(--wood-dark);
   border-radius: 6px;
-  padding: 4px;
-  gap: 0;
+  background-color: var(--wood-mid);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(255, 230, 180, .35), transparent 35%),
+    radial-gradient(circle at 80% 85%, rgba(80, 35, 5, .20), transparent 45%),
+    repeating-linear-gradient(
+      92deg,
+      rgba(90, 45, 10, .07) 0px,
+      rgba(90, 45, 10, .07) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      3deg,
+      rgba(255, 230, 190, .05) 0px,
+      rgba(255, 230, 190, .05) 3px,
+      transparent 3px,
+      transparent 11px
+    ),
+    linear-gradient(135deg, var(--wood-light), var(--wood-mid));
+  box-shadow:
+    inset 0 0 22px rgba(50, 20, 0, .35),
+    0 10px 30px rgba(0, 0, 0, .45);
 }
-.cell {
+.board-inner {
   position: relative;
-  border: 1px solid rgba(0, 0, 0, .25);
-  cursor: pointer;
+  width: 100%;
+  height: 100%;
 }
-.cell.stone::after {
+.grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* 15×15 交叉点按钮叠在网格上 */
+.points {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+}
+.point {
+  position: relative;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.point::after {
   content: "";
   position: absolute;
   inset: 12%;
   border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
+  opacity: 0;
 }
-.cell.black::after { background: #020617; }
-.cell.white::after { background: #f8fafc; }
-.cell.star::before {
-  content: "";
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 5px; height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  border-radius: 50%;
-  background: #78350f;
+.point.stone::after {
+  opacity: 1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .35);
 }
-.cell.last { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.point.black::after {
+  background: radial-gradient(circle at 32% 28%, #4b5563, #020617 70%);
+}
+.point.white::after {
+  background: radial-gradient(circle at 32% 28%, #ffffff, #cbd5e1 75%);
+}
+.point:not(.stone):hover::after {
+  opacity: 1;
+  background: rgba(0, 0, 0, .12);
+}
+.point.last::after {
+  box-shadow:
+    0 0 0 2px var(--cyan),
+    0 2px 4px rgba(0, 0, 0, .35);
+}
+
 .hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 12px; }
 
 @media (max-width: 560px) {
   body { padding: 16px 8px; }
   h1 { font-size: 20px; }
+  .board { padding: 4%; }
 }
