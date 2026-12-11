@@ -33,6 +33,10 @@ SIMULATIONS = 600
 # 是否启用“立刻成五 / 必须堵五”的护栏。
 USE_GUARD = True
 
+# 人机对局：内存里保留 moves，结束后写一份 JSON 到 runs/human_games。
+SAVE_HUMAN_GAMES = True
+HUMAN_GAMES_DIR = V4_ROOT / "runs" / "human_games"
+
 # ── 网页随机性 ────────────────────────────────────────────
 # 只在前几手给 MCTS 根节点加一点 Dirichlet 噪声，
 # 让每局开局不完全一样；中后盘不加，避免主动下坏棋。

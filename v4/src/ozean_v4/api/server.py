@@ -22,10 +22,11 @@ from __future__ import annotations
 import json
 import os
 import random
+import time
 import uuid
 
 import torch
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -40,6 +41,7 @@ from ozean_v4.env.board import (
     is_over,
     new_game,
     play,
+    winner,
 )
 from ozean_v4.net.evaluator import NetEvaluator
 from ozean_v4.net.model import OzeanNet, load_model
@@ -73,6 +75,7 @@ class Game:
     player: object
     engine_move: tuple | None = None
     engine_moves: int = 0
+    moves: list[tuple] = field(default_factory=list)
 
 
 class GameHTTPServer(ThreadingHTTPServer):
@@ -91,6 +94,8 @@ class GameHTTPServer(ThreadingHTTPServer):
         noise_plies: int = 10,
         random_opening: bool = False,
         opening_radius: int = 2,
+        save_human_games: bool = False,
+        human_games_dir=None,
     ) -> None:
         super().__init__(address, handler)
         self.simulations = simulations
@@ -100,6 +105,8 @@ class GameHTTPServer(ThreadingHTTPServer):
         self.noise_plies = noise_plies
         self.random_opening = random_opening
         self.opening_radius = opening_radius
+        self.save_human_games = save_human_games
+        self.human_games_dir = Path(human_games_dir) if human_games_dir else None
 
         # 建网络；如果给了权重文件，就按 state_dict 形状选择架构。
         self.weights_path = Path(weights_path) if weights_path else None
@@ -257,6 +264,7 @@ class Handler(BaseHTTPRequestHandler):
             engine_move = self._engine_choose(game)
             game.position = play(position, engine_move)
             game.engine_move = tuple(engine_move)
+            game.moves.append(tuple(engine_move))
 
         self.server.games[game_id] = game
         self._send_json(self._state(game), status=201)
@@ -324,6 +332,7 @@ class Handler(BaseHTTPRequestHandler):
 
         try:
             game.position = play(game.position, tuple(move))
+            game.moves.append(tuple(move))
         except ValueError as exc:
             self._error(str(exc))
             return
@@ -333,6 +342,15 @@ class Handler(BaseHTTPRequestHandler):
             engine_move = self._engine_choose(game)
             game.position = play(game.position, engine_move)
             game.engine_move = tuple(engine_move)
+            game.moves.append(tuple(engine_move))
+
+        if is_over(game.position):
+            _save_human_game(
+                game,
+                self.server.human_games_dir,
+                weights_path=self.server.weights_path,
+                enabled=self.server.save_human_games,
+            )
 
         self._send_json(self._state(game))
 
@@ -344,12 +362,41 @@ class Handler(BaseHTTPRequestHandler):
             "model_id": game.model_id,
             "human_color": game.human_color,
             "engine_move": list(game.engine_move) if game.engine_move else None,
+            "moves": [list(move) for move in game.moves],
             "state": describe(game.position),
         }
 
     def log_message(self, format, *args) -> None:
         """默认日志太吵；这里静默，避免测试输出刷屏。"""
         return
+
+
+def _save_human_game(game: Game, directory, *, weights_path=None, enabled=True) -> None:
+    """把结束的人机对局写一份 JSON；目录不存在就创建。"""
+    if not enabled or directory is None:
+        return
+
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = directory / f"{stamp}-{game.game_id[:8]}.json"
+
+    payload = {
+        "game_id": game.game_id,
+        "model_id": game.model_id,
+        "weights": str(weights_path) if weights_path else None,
+        "human_color": game.human_color,
+        "moves": [list(move) for move in game.moves],
+        "plies": len(game.moves),
+        "winner": winner(game.position),
+        "finished": is_over(game.position),
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
 
 
 def _opening_candidates(position: Position, radius: int) -> list[tuple]:
@@ -415,6 +462,8 @@ def make_server(
     noise_plies: int = 10,
     random_opening: bool = False,
     opening_radius: int = 2,
+    save_human_games: bool = False,
+    human_games_dir=None,
 ) -> GameHTTPServer:
     """创建服务器（不启动 serve_forever）。测试用 port=0 拿随机端口。"""
     return GameHTTPServer(
@@ -428,6 +477,8 @@ def make_server(
         noise_plies=noise_plies,
         random_opening=random_opening,
         opening_radius=opening_radius,
+        save_human_games=save_human_games,
+        human_games_dir=human_games_dir,
     )
 
 
@@ -453,6 +504,8 @@ def main() -> None:
         noise_plies=settings.WEB_NOISE_PLIES,
         random_opening=settings.WEB_RANDOM_OPENING,
         opening_radius=settings.WEB_OPENING_RADIUS,
+        save_human_games=settings.SAVE_HUMAN_GAMES,
+        human_games_dir=settings.HUMAN_GAMES_DIR,
     )
     host, port = server.server_address
     print(f"Ozean-v4 网页：http://{host}:{port}/")

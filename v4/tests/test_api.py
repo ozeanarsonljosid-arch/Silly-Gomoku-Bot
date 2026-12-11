@@ -175,3 +175,67 @@ def test_server_loads_a_weights_file():
         except OSError:
             pass
 
+def test_state_includes_move_history(server):
+    _, data = request_json(
+        server,
+        "POST",
+        "/v1/games",
+        {"model_id": "random", "human_color": 1},
+    )
+    game_id = data["game_id"]
+    assert data["moves"] == []
+
+    _, data = request_json(
+        server,
+        "POST",
+        f"/v1/games/{game_id}/move",
+        {"move": [7, 7]},
+    )
+    assert data["moves"][0] == [7, 7]
+    assert len(data["moves"]) == 2
+
+
+def test_finished_human_game_is_written():
+    import uuid
+    from ozean_v4.api.server import Game, _save_human_game
+    from ozean_v4.env.board import BLACK, WHITE, Position, empty_board
+
+    root = Path(__file__).resolve().parents[1] / "runs" / "_test"
+    run_dir = root / uuid.uuid4().hex
+    try:
+        board = [list(row) for row in empty_board()]
+        for col in range(3, 8):
+            board[7][col] = BLACK
+        position = Position(
+            board=tuple(tuple(row) for row in board),
+            turn=WHITE,
+            last_move=(7, 7),
+        )
+        game = Game(
+            game_id="abcdef123456",
+            position=position,
+            human_color=BLACK,
+            model_id="ozean-v4",
+            player=None,
+            moves=[(7, col) for col in range(3, 8)],
+        )
+        _save_human_game(
+            game,
+            run_dir,
+            weights_path=Path("weights.pt"),
+            enabled=True,
+        )
+
+        files = list(run_dir.glob("*.json"))
+        assert len(files) == 1
+        payload = json.loads(files[0].read_text(encoding="utf-8"))
+        assert payload["moves"][0] == [7, 3]
+        assert payload["winner"] == BLACK
+        assert payload["finished"] is True
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        try:
+            root.rmdir()
+        except OSError:
+            pass
+

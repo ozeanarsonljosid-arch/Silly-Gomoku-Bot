@@ -314,6 +314,12 @@ model.to(device)</pre>
     <td><code>train/katago_rl.py</code></td>
     <td>v3 1/6（首胜）；v1 6/6；战术 8/8</td>
   </tr>
+  <tr>
+    <td><b>P20 ✅</b> 600 实战 + 棋谱</td>
+    <td>600 模拟对 v3；人机局内存/JSON</td>
+    <td><code>server.py</code>、<code>settings.py</code></td>
+    <td>v3 2/6；结束后写 <code>runs/human_games</code></td>
+  </tr>
 </table>
 
 <h2><span class="n">5</span>每一部分要理解什么</h2>
@@ -420,7 +426,7 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、测试累计 87（含大模型加载）。
+  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、测试累计 89（含人机棋谱）。
   首次完整实验：5 局自博弈 → 388 样本 → 8 epoch；训练前 4-0、训练后 2-2（样本太小，不显著）。
   护栏已让网页不再漏掉“立刻成五/必须堵五”。
   迭代训练首次：Δw 0.39→0.56（未收敛），对随机评估 4-0/4-0 饱和；本地 4 轮约 91 秒。
