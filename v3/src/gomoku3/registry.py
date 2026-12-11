@@ -72,5 +72,6 @@ def build_player(model_id: str, *, rng=None, strategy: str | None = None):
         strategy=strategy or manifest.get("strategy", defaults["strategy"]),
         budget_ms=manifest.get("budget_ms", defaults["budget_ms"]),
         max_depth=manifest.get("max_depth", defaults["max_depth"]),
+        sample_search=manifest.get("sample_search", False),
         rng=rng,
     )

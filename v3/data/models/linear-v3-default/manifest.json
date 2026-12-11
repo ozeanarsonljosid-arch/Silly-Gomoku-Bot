@@ -8,5 +8,6 @@
   "eval": null,
   "strategy": "search",
   "budget_ms": 2000,
-  "max_depth": 6
+  "max_depth": 6,
+  "sample_search": true
 }

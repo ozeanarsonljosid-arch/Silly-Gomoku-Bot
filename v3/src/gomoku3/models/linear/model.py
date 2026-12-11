@@ -46,6 +46,11 @@ class LinearModel:
         """返回每个候选的 Q 值（有 C++ 内核就用它，否则纯 Python）。"""
         return score_candidates(board, player, moves, self._weights)
 
+    def board_value(self, board, player: int) -> float:
+        """整盘静态分：一次 64 维特征 + 点积（叶子快速路径）。"""
+        feats = features.window_features(board, player)
+        return sum(w * f for w, f in zip(self._weights, feats)) / NORMALIZER
+
     def score(self, board, move, player) -> float:
         """单步打分：g = f/572，再算 w · g。"""
         feats = features.move_features(board, move, player)

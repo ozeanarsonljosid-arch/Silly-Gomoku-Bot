@@ -368,7 +368,7 @@ V(s,d)=\begin{cases}
 \displaystyle\max_{a}\bigl[-V(s',d-1)\bigr], & \text{否则},
 \end{cases}
 \end{equation}
-其中 $s'$ 是 $s$ 下完 $a$ 后的局面。叶子有两种口径，v3 默认 A：
+其中 $s'$ 是 $s$ 下完 $a$ 后的局面。叶子有两种口径，v3 默认 B（模型提供 `board_value` 时）：
 
 \begin{center}
 \begin{tabular}{lll}
@@ -376,7 +376,7 @@ V(s,d)=\begin{cases}
 方案 & 定义 & 特点 \\
 \midrule
 A：最好一步 & $\max_a Q(s,a)$（枚举候选） & 与训练目标一致，慢一点 \\
-B：静态局面 & 直接算 $Q$ 的特征点积（不枚举） & 快一个数量级，口径不同 \\
+\textbf{B：静态局面（默认）} & 整盘特征点积 & 快；无该方法时退回 A \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -493,8 +493,8 @@ T(\mathrm{ply})&=\max(0.02,\ 0.10\times0.90^{\mathrm{ply}})
 \section{待定问题}
 
 \begin{enumerate}
-\item 叶子估值用 A（最好一步）还是 B（静态分）？建议 A。
-\item 网页深度 5 还是 6？预算 2 秒还是 3 秒？建议 6 / 2 秒。
+\item 叶子估值用 A（最好一步）还是 B（静态分）？已定 B（\texttt{board\_value()}）。
+\item 网页深度 5 还是 6？预算 2 秒还是 3 秒？已定 6 层 / 2 秒。
 \item C++ 内核第一版就上，还是先纯 Python？建议先纯 Python。
 \item 训练初值直接用 v2 的 64 维？建议是。
 \item 训练器第一版带早停？建议是。

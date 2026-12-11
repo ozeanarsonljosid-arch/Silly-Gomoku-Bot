@@ -142,13 +142,20 @@ class _Searcher:
 
         threats = [move for move in moves if makes_five(board, move, opponent)]
         if not threats:
-            return max(self.model.evaluate(board, player, moves))
+            return self._static(position, moves)
         if len(threats) >= 2:
             return -WIN_SCORE
         if extension >= MAX_EXTENSION:
-            return max(self.model.evaluate(board, player, moves))
+            return self._static(position, moves)
         child = play(position, threats[0])
         return -self._leaf(child, extension + 1)
+
+    def _static(self, position, moves):
+        """模型若提供 board_value 就用它（快），否则退回枚举候选。"""
+        board_value = getattr(self.model, "board_value", None)
+        if board_value is not None:
+            return board_value(position.board, position.turn)
+        return max(self.model.evaluate(position.board, position.turn, moves))
 
     def _order(self, position, moves):
         board = position.board

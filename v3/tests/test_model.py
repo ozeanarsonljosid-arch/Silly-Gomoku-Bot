@@ -95,3 +95,13 @@ def test_load_rejects_wrong_format_or_feature(work_dir):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError):
         LinearModel.load(path)
+
+def test_board_value_is_the_normalised_board_dot_product():
+    from gomoku3.models.linear.features import window_features
+
+    board = empty_board()
+    board[7][7] = BLACK
+    model = LinearModel([float(i) for i in range(FEATURE_SIZE)])
+
+    raw = sum(w * f for w, f in zip(model.weights, window_features(board, BLACK)))
+    assert model.board_value(board, BLACK) == raw / NORMALIZER
