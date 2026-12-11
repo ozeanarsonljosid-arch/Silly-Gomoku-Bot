@@ -196,8 +196,8 @@ model.to(device)</pre>
   <tr><th>部分</th><th>内容</th><th>核心产物</th><th>验收</th></tr>
   <tr>
     <td><b>P0 ✅</b> 骨架</td>
-    <td>pyproject、包结构、env 从 v3 复制、基础规则测试</td>
-    <td><code>ozean_v4/env/</code> + 测试</td>
+    <td>pyproject、包结构、env 只复制棋盘规则、基础规则测试</td>
+    <td><code>ozean_v4/env/</code>（只留 board） + 测试</td>
     <td>棋盘/落子/五连测试全过</td>
   </tr>
   <tr>
@@ -208,7 +208,7 @@ model.to(device)</pre>
   </tr>
   <tr>
     <td><b>P2</b> MCTS</td>
-    <td>节点、PUCT、扩展、回传、访问分布 π</td>
+    <td>节点、PUCT、扩展、回传、访问分布 π（全部合法点，不做候选裁剪）</td>
     <td><code>mcts/search.py</code></td>
     <td>用假网络也能跑；必胜/必堵局面能选对</td>
   </tr>
