@@ -12,7 +12,9 @@ const state = {
   modelId: "linear-v3-default",
   humanColor: 1,
   gameId: null,
+  session: 0,
   busy: false,
+  lastError: "",
 };
 
 const boardEl = document.getElementById("board");
@@ -49,6 +51,10 @@ function render() {
 }
 
 function updateStatus() {
+  if (state.lastError) {
+    statusEl.textContent = state.lastError;
+    return;
+  }
   if (state.status === "black_win" || state.status === "white_win") {
     const winner = state.status === "black_win" ? 1 : 2;
     statusEl.textContent = winner === state.humanColor ? "你赢了！" : "电脑赢了。";
@@ -82,6 +88,7 @@ async function post(path, body) {
 }
 
 function applyState(data) {
+  state.lastError = "";
   state.board = data.board;
   state.turn = data.turn;
   state.status = data.status;
@@ -93,6 +100,8 @@ async function onCell(row, col) {
   if (state.busy || state.status !== "playing") return;
   if (state.turn !== state.humanColor) return;
   if (state.board[row][col] !== 0) return;
+
+  const session = state.session;
 
   // 先画自己的子；请求里发"落子前"的棋盘
   const before = state.board.map((line) => line.slice());
@@ -111,41 +120,58 @@ async function onCell(row, col) {
       human_color: state.humanColor,
       game_id: state.gameId,
     });
+    if (session !== state.session) return;     // 期间开了新局，丢弃旧响应
     applyState(data);
   } catch (error) {
+    if (session !== state.session) return;
     console.error(error);
     state.board = before;
     state.turn = state.humanColor;
-    statusEl.textContent = "出错：" + error.message + "（可刷新页面重试）";
+    state.lastError = "出错：" + error.message + "（可刷新页面重试）";
   } finally {
-    state.busy = false;
-    render();
+    if (session === state.session) {
+      state.busy = false;
+      render();
+    }
   }
 }
 
 async function newGame() {
+  state.session += 1;
+  const session = state.session;
+  const color = state.humanColor;
+
   state.gameId = newGameId();
   state.board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
   state.turn = 1;
   state.status = "playing";
   state.lastMove = null;
+  state.lastError = "";
   state.busy = true;
   render();
 
   try {
     const data = await post("/v1/games/open", {
       model_id: state.modelId,
-      human_color: state.humanColor,
+      human_color: color,
       game_id: state.gameId,
     });
+    if (session !== state.session) return;     // 已切到别的新局
     applyState(data);
-    if (data.human_color) state.humanColor = data.human_color;
+    state.humanColor = color;                   // 以当前选择为准
   } catch (error) {
+    if (session !== state.session) return;
     console.error(error);
-    statusEl.textContent = "开局失败：" + error.message;
+    if (error.message === "not_found") {
+      state.lastError = "服务器版本旧：请关掉旧窗口，重新运行 launch.cmd。";
+    } else {
+      state.lastError = "开局失败：" + error.message + "（可刷新页面重试）";
+    }
   } finally {
-    state.busy = false;
-    render();
+    if (session === state.session) {
+      state.busy = false;
+      render();
+    }
   }
 }
 
