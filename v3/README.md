@@ -43,6 +43,14 @@ $env:PYTHONPATH = "src"
 uv run pytest -q
 ```
 
+重新编译模型 PDF（会自动清理中间文件）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File docs\build.ps1
+```
+
+**入库规则：** `docs/` 只提交 `.tex` 与 `.pdf`；`*.aux/*.log/*.out` 和预览 `*.png` 不入库。
+
 ## 现在到哪了
 
 - [x] 目录骨架（只有说明，没有实现）
