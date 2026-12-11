@@ -207,7 +207,7 @@ model.to(device)</pre>
     <td>前向形状正确；参数量 = 60,610；保存后能加载</td>
   </tr>
   <tr>
-    <td><b>P2</b> MCTS</td>
+    <td><b>P2 ✅</b> MCTS</td>
     <td>节点、PUCT、扩展、回传、访问分布 π（全部合法点，不做候选裁剪）</td>
     <td><code>mcts/search.py</code></td>
     <td>用假网络也能跑；必胜/必堵局面能选对</td>
@@ -348,8 +348,8 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0/P1 已完成：</b>规则层 9 测试；编码 + 网络 16 测试，batch=1 前向约 0.31 ms。
-  下一步 P2（MCTS）。
+  <b>P0/P1/P2 已完成：</b>规则 9、网络 16、MCTS 22 测试。
+  下一步 P3（自博弈：MCTS 玩家 + (s,π,z)）。
 </div>
 
 <footer>
