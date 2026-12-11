@@ -1,0 +1,305 @@
+"""Ozean-v4 的 HTTP 接口：让网页能开局、落子、看棋盘。
+
+设计原则：
+  · 服务器保存对局状态（内存里），网页只发“我要下哪”；
+  · 接口是 JSON，网页不需要知道 MCTS/网络细节；
+  · 每次请求都返回完整局面，前端只负责渲染。
+
+P6 先支持两个“模型”：
+  · ozean-v4：MCTS + 当前 OzeanNet（未训练权重，可后续加载 checkpoint）；
+  · random  ：随机玩家，用于对照/测试。
+
+接口：
+  GET  /v1/models                 列出可用模型
+  POST /v1/games                 开一局 {model_id, human_color}
+  POST /v1/games/<id>/move       人落子 {move:[row,col]}
+  GET  /v1/games/<id>            查询局面
+  GET  /                          网页
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import uuid
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from ozean_v4.env.board import (
+    BLACK,
+    WHITE,
+    Position,
+    describe,
+    is_over,
+    new_game,
+    play,
+)
+from ozean_v4.net.evaluator import NetEvaluator
+from ozean_v4.net.model import OzeanNet
+from ozean_v4.players import MCTSPlayer, RandomPlayer
+
+# 网页静态文件目录：api/server.py → ozean_v4/web
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+
+MODEL_OZEAN = "ozean-v4"
+MODEL_RANDOM = "random"
+MODEL_IDS = (MODEL_OZEAN, MODEL_RANDOM)
+
+
+@dataclass
+class Game:
+    """服务器内存里的一局棋。
+
+    字段：
+      game_id     : 对局 id；
+      position    : 当前局面（不可变快照，每次落子替换）；
+      human_color : 人执黑还是白；
+      model_id    : 电脑用哪个模型；
+      player      : 电脑的玩家对象（MCTSPlayer / RandomPlayer）。
+    """
+
+    game_id: str
+    position: Position
+    human_color: int
+    model_id: str
+    player: object
+    engine_move: tuple | None = None
+
+
+class GameHTTPServer(ThreadingHTTPServer):
+    """带对局表和模型评估器的 HTTP 服务器。"""
+
+    def __init__(self, address, handler, *, simulations: int = 30) -> None:
+        super().__init__(address, handler)
+        self.simulations = simulations
+        # 所有对局共用一个 NetEvaluator（模型只读，可共享）。
+        self.evaluator = NetEvaluator(OzeanNet())
+        # game_id -> Game
+        self.games: dict[str, Game] = {}
+
+
+class Handler(BaseHTTPRequestHandler):
+    """每个请求的处理逻辑。"""
+
+    server: GameHTTPServer
+
+    # ── 工具方法 ────────────────────────────────────────────────
+    def _send_json(self, data, status: int = 200) -> None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, message: str, status: int = 400) -> None:
+        self._send_json({"error": message}, status=status)
+
+    def _read_json(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def _send_file(self, path: Path) -> None:
+        if not path.is_file():
+            self._error("文件不存在", 404)
+            return
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", _content_type(path))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    # ── GET ────────────────────────────────────────────────────
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path
+
+        if path == "/v1/models":
+            self._send_json({
+                "models": [
+                    {"id": MODEL_OZEAN, "simulations": self.server.simulations},
+                    {"id": MODEL_RANDOM},
+                ]
+            })
+            return
+
+        if path.startswith("/v1/games/"):
+            game_id = path.removeprefix("/v1/games/")
+            game = self.server.games.get(game_id)
+            if game is None:
+                self._error("对局不存在", 404)
+                return
+            self._send_json(self._state(game))
+            return
+
+        # 静态网页。
+        if path in ("/", "/index.html"):
+            self._send_file(WEB_DIR / "index.html")
+            return
+        if path == "/app.js":
+            self._send_file(WEB_DIR / "app.js")
+            return
+        if path == "/style.css":
+            self._send_file(WEB_DIR / "style.css")
+            return
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+
+        self._error("未知路径", 404)
+
+    # ── POST ───────────────────────────────────────────────────
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+
+        if path == "/v1/games":
+            self._create_game()
+            return
+
+        if path.startswith("/v1/games/") and path.endswith("/move"):
+            game_id = path.removeprefix("/v1/games/").removesuffix("/move")
+            self._human_move(game_id)
+            return
+
+        self._error("未知路径", 404)
+
+    def _create_game(self) -> None:
+        """开一局：校验参数，建 Game；如果人执白，电脑先落子。"""
+        try:
+            body = self._read_json()
+        except (ValueError, json.JSONDecodeError):
+            self._error("请求体不是合法 JSON")
+            return
+
+        model_id = body.get("model_id", MODEL_OZEAN)
+        human_color = body.get("human_color", BLACK)
+
+        if model_id not in MODEL_IDS:
+            self._error(f"未知模型: {model_id}")
+            return
+        if human_color not in (BLACK, WHITE):
+            self._error("human_color 只能是 1（黑）或 2（白）")
+            return
+
+        game_id = uuid.uuid4().hex
+        if model_id == MODEL_OZEAN:
+            player = MCTSPlayer(
+                self.server.evaluator,
+                simulations=self.server.simulations,
+                rng=random.Random(game_id),
+            )
+        else:
+            player = RandomPlayer(rng=random.Random(game_id))
+
+        position = new_game()
+        game = Game(
+            game_id=game_id,
+            position=position,
+            human_color=human_color,
+            model_id=model_id,
+            player=player,
+        )
+
+        # 人执白：电脑执黑，先下一手。
+        if human_color == WHITE:
+            engine_move = player.choose(position)
+            game.position = play(position, engine_move)
+            game.engine_move = tuple(engine_move)
+
+        self.server.games[game_id] = game
+        self._send_json(self._state(game), status=201)
+
+    def _human_move(self, game_id: str) -> None:
+        """处理人落子；落子后如果没结束，电脑应一手。"""
+        game = self.server.games.get(game_id)
+        if game is None:
+            self._error("对局不存在", 404)
+            return
+        if is_over(game.position):
+            self._error("对局已结束")
+            return
+        if game.position.turn != game.human_color:
+            self._error("还没轮到你")
+            return
+
+        try:
+            body = self._read_json()
+        except (ValueError, json.JSONDecodeError):
+            self._error("请求体不是合法 JSON")
+            return
+
+        move = body.get("move")
+        if not (isinstance(move, list) and len(move) == 2
+                and all(isinstance(v, int) for v in move)):
+            self._error("move 必须是 [row, col]")
+            return
+
+        try:
+            game.position = play(game.position, tuple(move))
+        except ValueError as exc:
+            self._error(str(exc))
+            return
+
+        engine_move = None
+        if not is_over(game.position):
+            engine_move = game.player.choose(game.position)
+            game.position = play(game.position, engine_move)
+            game.engine_move = tuple(engine_move)
+
+        self._send_json(self._state(game))
+
+    # ── 局面 JSON ───────────────────────────────────────────────
+    def _state(self, game: Game) -> dict:
+        """把 Game 转成前端需要的 JSON（棋盘 + 状态 + id）。"""
+        return {
+            "game_id": game.game_id,
+            "model_id": game.model_id,
+            "human_color": game.human_color,
+            "engine_move": list(game.engine_move) if game.engine_move else None,
+            "state": describe(game.position),
+        }
+
+    def log_message(self, format, *args) -> None:
+        """默认日志太吵；这里静默，避免测试输出刷屏。"""
+        return
+
+
+def _content_type(path: Path) -> str:
+    """根据后缀给静态文件一个 Content-Type。"""
+    suffix = path.suffix.lower()
+    if suffix == ".html":
+        return "text/html; charset=utf-8"
+    if suffix == ".js":
+        return "application/javascript; charset=utf-8"
+    if suffix == ".css":
+        return "text/css; charset=utf-8"
+    return "application/octet-stream"
+
+
+def make_server(host: str = "127.0.0.1", port: int = 8000, *, simulations: int = 30) -> GameHTTPServer:
+    """创建服务器（不启动 serve_forever）。测试用 port=0 拿随机端口。"""
+    return GameHTTPServer((host, port), Handler, simulations=simulations)
+
+
+def main() -> None:
+    """启动服务器。"""
+    server = make_server(port=8000, simulations=30)
+    host, port = server.server_address
+    print(f"Ozean-v4 网页：http://{host}:{port}/")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

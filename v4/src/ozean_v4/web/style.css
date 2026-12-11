@@ -1,0 +1,99 @@
+:root {
+  --bg: #020617;
+  --panel: #0f172a;
+  --border: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --cyan: #22d3ee;
+  --amber: #d97706;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Microsoft YaHei", monospace;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 28px 14px;
+}
+.wrap { width: min(100%, 760px); }
+header { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px; }
+h1 { margin: 0; font-size: 24px; color: var(--cyan); }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin: 14px 0;
+}
+label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
+select, button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--cyan); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+.status {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 14px;
+  margin-bottom: 12px;
+  min-height: 40px;
+}
+.status.error { border-color: #fb7185; color: #fb7185; }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  width: min(100%, 660px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  background: var(--amber);
+  border: 2px solid #92400e;
+  border-radius: 6px;
+  padding: 4px;
+  gap: 0;
+}
+.cell {
+  position: relative;
+  border: 1px solid rgba(0, 0, 0, .25);
+  cursor: pointer;
+}
+.cell.stone::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
+}
+.cell.black::after { background: #020617; }
+.cell.white::after { background: #f8fafc; }
+.cell.star::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 5px; height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: #78350f;
+}
+.cell.last { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 12px; }
+
+@media (max-width: 560px) {
+  body { padding: 16px 8px; }
+  h1 { font-size: 20px; }
+}

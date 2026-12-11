@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ozean-v4 五子棋</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ozean-v4</h1>
+    <p class="sub">小 CNN + MCTS · 未训练权重（P6 接口演示）</p>
+  </header>
+
+  <div class="controls">
+    <label>电脑
+      <select id="model">
+        <option value="ozean-v4">ozean-v4（MCTS）</option>
+        <option value="random">random（随机）</option>
+      </select>
+    </label>
+    <label>你执
+      <select id="color">
+        <option value="1">黑（先手）</option>
+        <option value="2">白（后手）</option>
+      </select>
+    </label>
+    <button id="new-game" type="button">新对局</button>
+  </div>
+
+  <div id="status" class="status">点“新对局”开始。</div>
+
+  <div id="board" class="board" aria-label="15 乘 15 棋盘"></div>
+
+  <p class="hint">点击空位落子；电脑会立刻应一手。</p>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
