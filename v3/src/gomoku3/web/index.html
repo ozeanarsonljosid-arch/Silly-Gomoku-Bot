@@ -22,19 +22,27 @@
     button:hover { background: #334155; }
     #board {
       display: grid; grid-template-columns: repeat(15, 30px);
-      background: #b45309; padding: 6px; border-radius: 8px;
+      grid-template-rows: repeat(15, 30px);
+      background: #b45309; border-radius: 8px;
       box-shadow: 0 8px 30px rgba(0,0,0,.4);
     }
     .cell {
       width: 30px; height: 30px; position: relative; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
     }
+    /* 线画在每格中心 → 棋子落在交叉点上 */
     .cell::before {
-      content: ""; position: absolute; width: 100%; height: 100%;
+      content: ""; position: absolute; inset: 0;
       background-image:
         linear-gradient(#78350f 1px, transparent 1px),
         linear-gradient(90deg, #78350f 1px, transparent 1px);
       background-size: 30px 30px;
+      background-position: 15px 15px;
+    }
+    /* 星位：天元 + 四角 */
+    .cell.star::after {
+      content: ""; position: absolute; width: 7px; height: 7px;
+      border-radius: 50%; background: #451a03; z-index: 0;
     }
     .stone {
       width: 24px; height: 24px; border-radius: 50%; position: absolute;

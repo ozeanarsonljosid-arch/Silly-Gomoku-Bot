@@ -1,6 +1,7 @@
 "use strict";
 
 const SIZE = 15;
+const STARS = new Set(["3,3", "3,11", "7,7", "11,3", "11,11"]);
 const state = {
   board: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)),
   turn: 1,
@@ -20,6 +21,7 @@ function render() {
     for (let col = 0; col < SIZE; col++) {
       const cell = document.createElement("div");
       cell.className = "cell";
+      if (STARS.has(row + "," + col)) cell.classList.add("star");
       const value = state.board[row][col];
       if (value) {
         const stone = document.createElement("div");
