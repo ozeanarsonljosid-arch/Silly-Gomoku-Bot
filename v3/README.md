@@ -78,6 +78,16 @@ uv run python scripts/train_linear.py --games 1200 --alpha 0.001 `
 powershell -ExecutionPolicy Bypass -File docs\build.ps1
 ```
 
+## 可选模型
+
+| id | 说明 | 评估 |
+|---|---|---|
+| **`linear-v3-default`** | 起点权重（v1 对称初值，未训练） | `eval: null` |
+| **`v3.1-train`** | α=0.001、1200 局训练后的权重 | 对起点 **55.3%**（664/1200） |
+| `random` | 随机玩家 | — |
+
+网页下拉框里可以直接切换；默认仍是 `linear-v3-default`。
+
 ## 人机对局记录
 
 网页上每一步都会写到：

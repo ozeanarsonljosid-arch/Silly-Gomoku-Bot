@@ -33,3 +33,10 @@ def test_random_player_is_not_a_model():
 
 def test_unknown_model_returns_none():
     assert registry.build_player("does-not-exist") is None
+
+def test_trained_model_is_registered_and_loads():
+    entry = next((item for item in registry.list_models() if item["id"] == "v3.1-train"), None)
+    assert entry is not None
+    player = registry.build_player("v3.1-train", strategy="greedy")
+    assert player is not None
+    assert len(player.model.weights) == 64

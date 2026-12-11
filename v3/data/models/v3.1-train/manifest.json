@@ -1,0 +1,17 @@
+{
+  "id": "v3.1-train",
+  "kind": "linear",
+  "feature": "dual-64",
+  "created_at": "2026-12-11",
+  "weights": "weights.json",
+  "strategy": "search",
+  "budget_ms": 2000,
+  "max_depth": 6,
+  "sample_search": true,
+  "note": "alpha=0.001, 1200 episodes, seed=42, run 2026-12-11-132044",
+  "eval": {
+    "vs_start_4seeds": "55.3% (664/1200)",
+    "vs_start_accept": "57.3% (172/300)",
+    "same_weights_control": "48.5% (291/600)"
+  }
+}
