@@ -297,8 +297,23 @@ value 头：GAP → FC 64 → 1 → tanh
       下一步该修搜索，而不是继续堆参数。
     </div>
   </div>
+
   <div class="entry">
-    <div class="when">阶段 15 · 现在</div>
+    <div class="when">阶段 16 · 800 模拟</div>
+    <h3>第一次从 v3 手里赢下一局</h3>
+    <p>
+      自博弈从 100 提到 800，网页 600；
+      val policy 3.195/3.236，裸战术仍是 8/8。
+      Head-to-head 对 v3 从 0/6 变成 1/6，对 v1 6/6。
+    </p>
+    <div class="note green">
+      <b>第九个教训：</b>模拟数不是没用，
+      100 → 800 终于把“完全打不过”变成“偶尔能赢一局”；
+      但战术题早已饱和，真正差距还在搜索深度和整体策略。
+    </div>
+  </div>
+  <div class="entry">
+    <div class="when">阶段 17 · 现在</div>
     <h3>能玩，但还不是“强”</h3>
     <p>
       当前网页默认加载最新实验权重，

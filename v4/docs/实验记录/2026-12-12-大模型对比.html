@@ -108,7 +108,27 @@ lr 1e-4，β=0.2，25% KataGo 回放</pre>
   <li><b>不是容量不够，是搜索不够深。</b></li>
 </ul>
 
-<h2>七、下一步</h2>
+<h2>九、800 模拟重训</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>自博弈模拟</td><td><b>800</b></td></tr>
+  <tr><td>网页模拟</td><td><b>600</b></td></tr>
+  <tr><td>轮数 / 每轮局数</td><td>2 / 5</td></tr>
+  <tr><td>用时</td><td>876.1 秒</td></tr>
+</table>
+<table>
+  <tr><th>轮</th><th>val policy</th><th>val value</th><th>KL</th><th>裸战术</th></tr>
+  <tr><td>1</td><td>3.195</td><td>0.591</td><td>0.076</td><td>8 / 8</td></tr>
+  <tr><td>2</td><td>3.236</td><td>0.593</td><td>0.123</td><td>8 / 8</td></tr>
+</table>
+<table>
+  <tr><th>对手</th><th>v4 胜</th></tr>
+  <tr><td>v3 default</td><td class="good"><b>1 / 6</b>（第一次赢）</td></tr>
+  <tr><td>v1 depth2</td><td class="good"><b>6 / 6</b></td></tr>
+</table>
+<p>800 模拟没有改变战术饱和，但终于从 v3 手里拿到一局。</p>
+
+<h2>十、下一步</h2>
 <ol>
   <li>VCF/战术求解器：补“算得深”；</li>
   <li>候选裁剪 / 树复用：让 100 模拟覆盖更有效；</li>
