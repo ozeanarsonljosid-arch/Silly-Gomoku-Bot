@@ -1,0 +1,12 @@
+[project]
+name = "Ozean-v4"
+version = "0.1.0"
+description = "Ozean-v4：原始棋盘 + 小 CNN + MCTS"
+requires-python = ">=3.12"
+dependencies = []
+# torch 在 P1（网络）再加入
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-p no:cacheprovider"
