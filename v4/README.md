@@ -18,6 +18,7 @@ P6：API / 网页（49 passed；HTTP + 静态页面）
 P7：完整实验（51 passed；首次 4-0 → 2-2，流程通但不显著）
 P8：战术护栏（58 passed；立刻成五/必须堵，网页已生效）
 P9：迭代训练（64 passed；Δw 0.39→0.56，未收敛；本地 90.8 秒）
+P10：运行时配置（67 passed；settings.py 统一改权重/模拟/护栏）
 下一步：固定验证/更硬基线，再判断学习
 ```
 
@@ -42,7 +43,8 @@ http://127.0.0.1:8000/
 · 想快速测试接口，网页里可选 random；
 · launch.cmd 会优先使用系统 Python（已有 torch），没有再用 uv；
 · 服务器会自动加载 runs/experiments/*/weights.pt 里最新的一份；
-· 也可用 OZEAN_WEIGHTS 指定权重文件。
+· 也可用 OZEAN_WEIGHTS 指定权重文件；
+· 想改搜索次数/护栏/默认权重：改 `src/ozean_v4/settings.py`。
 ```
 
 ## 已定框架

@@ -59,6 +59,8 @@ def test_models_endpoint(server):
     assert status == 200
     ids = {model["id"] for model in payload["models"]}
     assert ids == {"ozean-v4", "random"}
+    ozean = next(model for model in payload["models"] if model["id"] == "ozean-v4")
+    assert ozean["guard"] is True
 
 
 def test_static_pages_are_served(server):

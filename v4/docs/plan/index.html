@@ -254,6 +254,12 @@ model.to(device)</pre>
     <td><code>train/iterative.py</code>、<code>scripts/run_iterative.py</code></td>
     <td>参数变化只当诊断；评估不升才停</td>
   </tr>
+  <tr>
+    <td><b>P10 ✅</b> 运行时配置</td>
+    <td>权重路径、模拟次数、护栏集中到 settings.py</td>
+    <td><code>settings.py</code></td>
+    <td>改一处即可切换网页行为；环境变量仍可覆盖</td>
+  </tr>
 </table>
 
 <h2><span class="n">5</span>每一部分要理解什么</h2>
@@ -360,7 +366,7 @@ model.to(device)</pre>
 
 <h2><span class="n">8</span>下一步</h2>
 <div class="note green">
-  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、API 49、实验 51、护栏 58、迭代 64 测试。
+  <b>P0–P8 已完成：</b>规则 9、网络 16、MCTS 22、自博弈 28、训练 36、评估 42、API 49、实验 51、护栏 58、迭代 64、配置 67 测试。
   首次完整实验：5 局自博弈 → 388 样本 → 8 epoch；训练前 4-0、训练后 2-2（样本太小，不显著）。
   护栏已让网页不再漏掉“立刻成五/必须堵五”。
   迭代训练首次：Δw 0.39→0.56（未收敛），对随机评估 4-0/4-0 饱和；本地 4 轮约 91 秒。

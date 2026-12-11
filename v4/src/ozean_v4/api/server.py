@@ -42,6 +42,7 @@ from ozean_v4.env.board import (
 from ozean_v4.net.evaluator import NetEvaluator
 from ozean_v4.net.model import OzeanNet
 from ozean_v4.players import MCTSPlayer, RandomPlayer
+from ozean_v4 import settings
 
 # 网页静态文件目录：api/server.py → ozean_v4/web
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -74,9 +75,18 @@ class Game:
 class GameHTTPServer(ThreadingHTTPServer):
     """带对局表和模型评估器的 HTTP 服务器。"""
 
-    def __init__(self, address, handler, *, simulations: int = 30, weights_path=None) -> None:
+    def __init__(
+        self,
+        address,
+        handler,
+        *,
+        simulations: int = 30,
+        weights_path=None,
+        use_guard: bool = True,
+    ) -> None:
         super().__init__(address, handler)
         self.simulations = simulations
+        self.use_guard = use_guard
 
         # 建网络；如果给了权重文件，就加载训练权重。
         model = OzeanNet()
@@ -141,6 +151,7 @@ class Handler(BaseHTTPRequestHandler):
                         "simulations": self.server.simulations,
                         "trained": self.server.trained,
                         "weights": str(self.server.weights_path) if self.server.weights_path else None,
+                        "guard": self.server.use_guard,
                     },
                     {"id": MODEL_RANDOM},
                 ]
@@ -211,6 +222,7 @@ class Handler(BaseHTTPRequestHandler):
             player = MCTSPlayer(
                 self.server.evaluator,
                 simulations=self.server.simulations,
+                use_guard=self.server.use_guard,
                 rng=random.Random(game_id),
             )
         else:
@@ -318,28 +330,13 @@ def _load_model_weights(model: OzeanNet, path) -> None:
     model.load_state_dict(state)
 
 
-def _latest_weights() -> Path | None:
-    """在 runs/experiments 和 runs/iterative 里找最新的 weights.pt。
-
-    launch.cmd 不指定 OZEAN_WEIGHTS 时自动用它；
-    找不到就返回 None（随机权重）。
-    """
-    base = Path(__file__).resolve().parents[3] / "runs"
-    candidates = (
-        list((base / "experiments").glob("*/weights.pt"))
-        + list((base / "iterative").glob("*/weights.pt"))
-    )
-    if not candidates:
-        return None
-    return max(candidates, key=lambda path: path.stat().st_mtime)
-
-
 def make_server(
     host: str = "127.0.0.1",
     port: int = 8000,
     *,
     simulations: int = 30,
     weights_path=None,
+    use_guard: bool = True,
 ) -> GameHTTPServer:
     """创建服务器（不启动 serve_forever）。测试用 port=0 拿随机端口。"""
     return GameHTTPServer(
@@ -347,6 +344,7 @@ def make_server(
         Handler,
         simulations=simulations,
         weights_path=weights_path,
+        use_guard=use_guard,
     )
 
 
@@ -355,21 +353,26 @@ def main() -> None:
 
     端口默认 8000；launch.cmd 会通过环境变量 OZEAN_PORT 传入。
     """
-    port = int(os.environ.get("OZEAN_PORT", "8000"))
+    port = int(os.environ.get("OZEAN_PORT", str(settings.PORT)))
 
-    # 优先用环境变量指定的权重；否则自动找最新实验的 weights.pt。
-    weights = os.environ.get("OZEAN_WEIGHTS")
-    if not weights:
-        latest = _latest_weights()
-        weights = str(latest) if latest else None
+    # 权重解析集中在 settings.resolve_weights：
+    #   环境变量 OZEAN_WEIGHTS → settings.WEIGHTS_PATH → 自动最新。
+    weights = settings.resolve_weights()
 
-    server = make_server(port=port, simulations=30, weights_path=weights)
+    server = make_server(
+        host=settings.HOST,
+        port=port,
+        simulations=settings.SIMULATIONS,
+        weights_path=weights,
+        use_guard=settings.USE_GUARD,
+    )
     host, port = server.server_address
     print(f"Ozean-v4 网页：http://{host}:{port}/")
     if server.trained:
         print(f"已加载权重：{server.weights_path}")
     else:
         print("未加载训练权重（随机初始化）")
+    print(f"模拟次数：{server.simulations}   护栏：{server.use_guard}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
