@@ -56,7 +56,7 @@
 <h2>二、packages.json</h2>
 <p>只记录包 id 的顺序：</p>
 <pre>{
-  "packages": ["s800", "c100", "v3-teacher", "ref-large"]
+  "packages": ["s800", "c100", "good-student-80k", "c200", "v3-teacher", "ref-large"]
 }</pre>
 
 <h2>三、package.json</h2>
@@ -84,6 +84,7 @@
   <tr><th>id</th><th>权重</th><th>说明</th></tr>
   <tr><td><code>s800</code></td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>当前网页默认</td></tr>
   <tr><td><code>c100</code></td><td><code>runs/katago_rl/c-100x800/weights.pt</code></td><td>100 局实验；直接对 s800 10-10</td></tr>
+  <tr><td><code>good-student-80k</code></td><td><code>runs/katago/good-student-80k/weights.pt</code></td><td>80k 纯蒸馏；val policy 2.835；对 v3 9-11</td></tr>
   <tr><td><code>c200</code></td><td><code>runs/katago_rl/c-200x800/weights.pt</code></td><td>200 局实验；对 v3 8-12，对 c100 下风</td></tr>
   <tr><td><code>ref-large</code></td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td><td>KataGo 监督预训练，未 KL</td></tr>
   <tr><td><code>v3-teacher</code></td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td><td>v3-teacher · 早期蒸馏</td></tr>
