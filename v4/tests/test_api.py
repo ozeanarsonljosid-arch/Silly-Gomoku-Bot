@@ -297,3 +297,26 @@ def test_top_k_sampling_does_not_override_one_hot():
 
     assert _sample_top_k(pi, new_game(), 3, random.Random(0)) == (7, 7)
 
+def test_simulations_override_is_echoed(server):
+    status, data = request_json(
+        server,
+        "POST",
+        "/v1/games",
+        {"package_id": "random", "human_color": 1, "simulations": 800},
+    )
+
+    assert status == 201
+    assert data["simulations"] == 800
+
+
+def test_simulations_out_of_range_is_rejected(server):
+    status, data = request_json(
+        server,
+        "POST",
+        "/v1/games",
+        {"package_id": "random", "human_color": 1, "simulations": 10},
+    )
+
+    assert status == 400
+    assert "50~5000" in data["error"]
+

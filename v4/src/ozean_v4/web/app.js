@@ -4,6 +4,8 @@ const pointsEl = document.getElementById("points");
 const statusEl = document.getElementById("status");
 const modelEl = document.getElementById("model");
 const colorEl = document.getElementById("color");
+const simEl = document.getElementById("simulations");
+const simLabelEl = document.getElementById("sim-label");
 const newGameEl = document.getElementById("new-game");
 const engineInfoEl = document.getElementById("engine-info");
 
@@ -95,6 +97,7 @@ async function newGame() {
       body: JSON.stringify({
         package_id: modelEl.value,
         human_color: Number(colorEl.value),
+        simulations: Number(simEl.value),
       }),
     });
     const data = await response.json();
@@ -190,6 +193,12 @@ async function init() {
   await newGame();
 }
 
+function updateSimLabel() {
+  simLabelEl.textContent = simEl.value;
+}
+
 newGameEl.addEventListener("click", newGame);
 modelEl.addEventListener("change", updateEngineInfo);
+simEl.addEventListener("input", updateSimLabel);
+updateSimLabel();
 init();

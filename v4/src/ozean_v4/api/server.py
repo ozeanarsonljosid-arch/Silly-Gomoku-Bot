@@ -81,6 +81,7 @@ class Game:
     package_id: str = "legacy"
     weights_path: Path | None = None
     is_random: bool = False
+    simulations: int = 600
 
 
 class GameHTTPServer(ThreadingHTTPServer):
@@ -277,6 +278,17 @@ class Handler(BaseHTTPRequestHandler):
             self._error("human_color 只能是 1（黑）或 2（白）")
             return
 
+        simulations = body.get("simulations")
+        if simulations is not None:
+            try:
+                simulations = int(simulations)
+            except (TypeError, ValueError):
+                self._error("simulations 必须是整数")
+                return
+            if not 50 <= simulations <= 5000:
+                self._error("simulations 必须在 50~5000 之间")
+                return
+
         # 兼容旧的 model_id；新前端传 package_id。
         if package_id is None:
             if model_id == MODEL_RANDOM:
@@ -299,6 +311,7 @@ class Handler(BaseHTTPRequestHandler):
                 player=RandomPlayer(rng=random.Random(game_id)),
                 package_id=MODEL_RANDOM,
                 is_random=True,
+                simulations=simulations or 0,
             )
         elif package_id in self.server.packages:
             package, evaluator = self.server.package_runtime(package_id)
@@ -309,7 +322,7 @@ class Handler(BaseHTTPRequestHandler):
                 model_id=package_id,
                 player=MCTSPlayer(
                     evaluator,
-                    simulations=package.simulations,
+                    simulations=simulations or package.simulations,
                     use_guard=package.use_guard,
                     use_vcf=package.use_vcf,
                     vcf_time_ms=settings.VCF_TIME_MS,
@@ -319,6 +332,7 @@ class Handler(BaseHTTPRequestHandler):
                 ),
                 package_id=package_id,
                 weights_path=package.weights,
+                simulations=simulations or package.simulations,
             )
         elif package_id is None and self.server.weights_path is not None:
             # 没有 packages/ 时的旧行为。
@@ -329,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
                 model_id=MODEL_OZEAN,
                 player=MCTSPlayer(
                     self.server.evaluator,
-                    simulations=self.server.simulations,
+                    simulations=simulations or self.server.simulations,
                     use_guard=self.server.use_guard,
                     use_vcf=settings.USE_VCF,
                     vcf_time_ms=settings.VCF_TIME_MS,
@@ -339,6 +353,7 @@ class Handler(BaseHTTPRequestHandler):
                 ),
                 package_id="legacy",
                 weights_path=self.server.weights_path,
+                simulations=simulations or self.server.simulations,
             )
         else:
             self._error(f"未知模型包: {package_id}")
@@ -459,6 +474,7 @@ class Handler(BaseHTTPRequestHandler):
             "game_id": game.game_id,
             "model_id": game.model_id,
             "package_id": game.package_id,
+            "simulations": game.simulations,
             "human_color": game.human_color,
             "engine_move": list(game.engine_move) if game.engine_move else None,
             "moves": [list(move) for move in game.moves],
@@ -484,6 +500,7 @@ def _save_human_game(game: Game, directory, *, weights_path=None, enabled=True) 
         "game_id": game.game_id,
         "model_id": game.model_id,
         "package_id": game.package_id,
+        "simulations": game.simulations,
         "weights": str(weights_path) if weights_path else None,
         "human_color": game.human_color,
         "moves": [list(move) for move in game.moves],

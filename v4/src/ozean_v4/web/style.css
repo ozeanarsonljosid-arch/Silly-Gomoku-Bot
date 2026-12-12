@@ -45,6 +45,9 @@ select, button {
   font: inherit;
 }
 button { cursor: pointer; touch-action: manipulation; }
+.range-row { display: flex; align-items: center; gap: 8px; }
+.range-row input[type="range"] { width: 150px; accent-color: var(--cyan); }
+.range-row output { color: var(--cyan); font-size: 13px; min-width: 2.8em; text-align: right; }
 button:hover { border-color: var(--cyan); }
 .point { touch-action: manipulation; }
 button:disabled { opacity: .5; cursor: not-allowed; }
