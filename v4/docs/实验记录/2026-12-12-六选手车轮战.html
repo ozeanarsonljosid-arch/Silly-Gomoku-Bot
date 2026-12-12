@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>六选手车轮战排名</title>
+<style>
+  body { margin:0; background:#020617; color:#e2e8f0;
+         font-family:"Segoe UI","Microsoft YaHei",monospace; line-height:1.9;
+         padding:30px 18px 70px; }
+  .wrap { max-width:980px; margin:0 auto; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:#94a3b8; font-size:14px; margin-bottom:22px; }
+  h2 { font-size:18px; color:#22d3ee; margin:28px 0 8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin:12px 0; }
+  th,td { padding:8px 10px; border-bottom:1px solid #1e293b; text-align:left; }
+  th { color:#94a3b8; }
+  code { background:#111c31; border:1px solid #1e293b; border-radius:4px;
+         padding:1px 5px; color:#34d399; }
+  .good { color:#34d399; }
+  .bad { color:#fb7185; }
+  .note { border-left:3px solid #fbbf24; background:rgba(251,191,36,.06);
+          padding:8px 14px; border-radius:0 8px 8px 0; margin:12px 0; font-size:14px; }
+  .note.cyan { border-left-color:#22d3ee; background:rgba(34,211,238,.06); }
+  footer { margin-top:34px; color:#64748b; font-size:12px; }
+  a { color:#22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>六选手车轮战排名</h1>
+<div class="sub">4 个参数包 + v1 + v3 · 每组 20 局 · 随机前 2 手 · 600 模拟</div>
+
+<div class="note cyan">
+  共 15 组对阵、300 局；每组 10 黑 10 白；每局中心附近随机前 2 手。
+  每个参数包保持自己的 VCF 配置，v1/v3 使用各自引擎。
+</div>
+
+<h2>一、总排名</h2>
+<table>
+  <tr><th>名次</th><th>选手</th><th>胜</th><th>负</th><th>和</th><th>胜率</th></tr>
+  <tr><td>1</td><td><b>v3</b></td><td>73</td><td>27</td><td>0</td><td class="good">73%</td></tr>
+  <tr><td>2</td><td><b>c100</b></td><td>60</td><td>40</td><td>0</td><td>60%</td></tr>
+  <tr><td>3</td><td><b>v1</b></td><td>56</td><td>44</td><td>0</td><td>56%</td></tr>
+  <tr><td>4</td><td><b>ref-large</b></td><td>55</td><td>45</td><td>0</td><td>55%</td></tr>
+  <tr><td>5</td><td><b>s800</b></td><td>46</td><td>54</td><td>0</td><td class="bad">46%</td></tr>
+  <tr><td>6</td><td><b>v3-teacher</b></td><td>10</td><td>90</td><td>0</td><td class="bad">10%</td></tr>
+</table>
+
+<h2>二、两两战绩</h2>
+<table>
+  <tr><th>对阵</th><th>比分</th><th>胜者</th></tr>
+  <tr><td>s800 vs c100</td><td>6-14</td><td>c100</td></tr>
+  <tr><td>s800 vs ref-large</td><td>8-12</td><td>ref-large</td></tr>
+  <tr><td>s800 vs v3-teacher</td><td>20-0</td><td>s800</td></tr>
+  <tr><td>s800 vs v1</td><td>8-12</td><td>v1</td></tr>
+  <tr><td>s800 vs v3</td><td>4-16</td><td>v3</td></tr>
+  <tr><td>c100 vs ref-large</td><td>10-10</td><td>平</td></tr>
+  <tr><td>c100 vs v3-teacher</td><td>19-1</td><td>c100</td></tr>
+  <tr><td>c100 vs v1</td><td>11-9</td><td>c100</td></tr>
+  <tr><td>c100 vs v3</td><td>6-14</td><td>v3</td></tr>
+  <tr><td>ref-large vs v3-teacher</td><td>19-1</td><td>ref-large</td></tr>
+  <tr><td>ref-large vs v1</td><td>8-12</td><td>v1</td></tr>
+  <tr><td>ref-large vs v3</td><td>6-14</td><td>v3</td></tr>
+  <tr><td>v3-teacher vs v1</td><td>6-14</td><td>v1</td></tr>
+  <tr><td>v3-teacher vs v3</td><td>2-18</td><td>v3</td></tr>
+  <tr><td>v1 vs v3</td><td>9-11</td><td>v3</td></tr>
+</table>
+
+<h2>三、怎么解读</h2>
+
+<h3>1. v3 明显最强</h3>
+<p>
+  v3 对每个选手都赢：s800 16-4、c100 14-6、ref-large 14-6、v1 11-9、
+  v3-teacher 18-2。73% 胜率是这轮最稳的结论。
+</p>
+
+<h3>2. c100 / v1 / ref-large 很接近</h3>
+<p>
+  60%、56%、55%，差距只有 4~5 个百分点；
+  每组 20 局，这个差距在误差范围内。
+  只能算“同一档”，不能硬排 2/3/4。
+</p>
+
+<h3>3. s800 低于 c100</h3>
+<p>
+  这轮 c100 14-6 s800，和之前固定开局 10-10 不同。
+  随机开局后，100 局自博弈的 c100 反而更好。
+  但 20 局仍然不算大样本。
+</p>
+
+<h3>4. v3-teacher 明显最弱</h3>
+<p>
+  只赢 10/100，符合早期 60k、90 条蒸馏样本的定位。
+  它只适合作为历史对照。
+</p>
+
+<h2>四、注意事项</h2>
+<ul>
+  <li>样本是 20 局/组，不是 100 局/组；接近的名次不要当定论。</li>
+  <li>v1/v3 是确定性引擎；随机开局降低了重复，但不能完全消除。</li>
+  <li>每个参数包使用自己的 VCF 配置：v3-teacher 不带 VCF，其余三个带。</li>
+  <li>排名按胜场；平局很少，本轮没有和棋。</li>
+  <li>对局条件和网页实战不完全一样：网页是 600 模拟 + 前两手 top-3 采样。</li>
+</ul>
+
+<h2>五、结论</h2>
+<div class="note">
+  <b>可信：</b>v3 第一；v3-teacher 最后；s800 明显低于 c100。<br>
+  <b>不可信：</b>c100、v1、ref-large 的 2/3/4 名次；差距太小。
+</div>
+
+<footer>
+  2026-12-12 · 15 组 × 20 局 · 300 局 ·
+  <a href="训练思路演变.html">训练思路演变</a> ·
+  <a href="模型包.html">模型包</a>
+</footer>
+</div>
+</body>
+</html>
