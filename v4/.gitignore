@@ -10,3 +10,11 @@ runs/*
 uv.lock
 dataset/
 humanplay/
+Ozean-v4-win/
+Ozean-v4-macos.zip
+product-macos/
+dist/
+dist-slim/
+build/
+build-slim/
+*.spec
