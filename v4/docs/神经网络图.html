@@ -214,6 +214,30 @@
   </div>
 </div>
 
+
+<h2 style="font-size:19px;color:#22d3ee;margin:30px 0 8px;">残差块人话版</h2>
+<div class="note" style="margin-bottom:12px;">
+  <p><b>把 128 通道想成 128 张透明纸，每张纸记录一种局部棋形。</b>
+  残差块不是“重新画棋盘”，而是在这 128 张纸上做两次局部修正，再把原图加回来。</p>
+</div>
+<ol style="font-size:14px;color:#cbd5e1;line-height:2;">
+  <li><b>输入 x：</b>128 张 15×15 特征图，每个格子对应一个棋盘交叉点。</li>
+  <li><b>第一个 Conv 3×3：</b>每个格子只看自己周围 3×3 的小窗口，把 128 个通道重新组合成 128 个新通道。它在找“附近有没有连子、拐角、空位”。</li>
+  <li><b>BN：</b>把每个通道的数值拉回稳定范围，训练时不容易忽大忽小。</li>
+  <li><b>ReLU：</b>负数变 0，只保留“这里有某种棋形”的正证据。</li>
+  <li><b>第二个 Conv 3×3 + BN：</b>把刚才的局部证据再组合一次，得到更复杂的棋形（比如活三、冲四的雏形）。</li>
+  <li><b>+ x（黄色虚线）：</b>把最开始的 128 张原图直接加回来。这样这一块只需要学“修正量”，不用把原图重新学一遍。</li>
+  <li><b>最后 ReLU：</b>输出仍然是 128 张 15×15 图，形状完全不变。</li>
+</ol>
+<pre style="background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:12px;overflow-x:auto;color:#cbd5e1;font-size:13px;">y = ReLU( F(x) + x )
+
+F(x) = BN( Conv3x3( ReLU( BN( Conv3x3(x) ) ) ) )</pre>
+<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+  <div class="note"><h3>为什么不直接堆卷积？</h3><p>层数多了，原图信息容易丢；加回 x 后，最差也能“什么都不改”。</p></div>
+  <div class="note"><h3>为什么形状不变？</h3><p>padding=1、stride=1，3×3 卷积不缩小棋盘，所以每个格子的位置一直对得上。</p></div>
+  <div class="note"><h3>295,680 怎么来？</h3><p>两个 128×128×3×3 卷积 + 偏置 + 两个 BN，共 295,680。</p></div>
+</div>
+
 <footer>
   Ozean-v4 · OzeanNetLarge · 603,650 参数 ·
   <a href="模型架构.html">文字版架构</a> ·
