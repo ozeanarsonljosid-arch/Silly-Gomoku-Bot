@@ -44,7 +44,9 @@ class KatagoPretrainConfig:
     shards: int = 10
     val_shards: int = 2
     model_arch: str = "small"
+    offset_per_shard: int = 0
     limit_per_shard: int | None = 4000
+    init_weights: str | None = None
     epochs: int = 5
     batch_size: int = 16
     learning_rate: float = 1e-3
@@ -114,16 +116,22 @@ def run_katago_pretrain(
         model = OzeanNetLarge()
     else:
         model = OzeanNet()
+    if config.init_weights:
+        state = torch.load(config.init_weights, map_location="cpu")
+        if isinstance(state, dict) and "model" in state:
+            state = state["model"]
+        model.load_state_dict(state)
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
 
     started = time.perf_counter()
     train_samples = load_shards(
         train_paths,
+        offset_per_shard=config.offset_per_shard,
         limit_per_shard=config.limit_per_shard,
     )
     val_samples = load_shards(
         val_paths,
-        limit_per_shard=config.limit_per_shard,
+        limit_per_shard=None,
     )
     if log:
         log(f"train={len(train_samples)}  val={len(val_samples)}")

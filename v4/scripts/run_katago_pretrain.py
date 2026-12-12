@@ -24,6 +24,8 @@ def main() -> int:
     parser.add_argument("--val-shards", type=int, default=2)
     parser.add_argument("--arch", choices=("small", "large"), default="small")
     parser.add_argument("--limit-per-shard", type=int, default=4000)
+    parser.add_argument("--offset-per-shard", type=int, default=0)
+    parser.add_argument("--init-weights", default=None)
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=1e-3)
@@ -36,7 +38,9 @@ def main() -> int:
         shards=args.shards,
         val_shards=args.val_shards,
         model_arch=args.arch,
+        offset_per_shard=args.offset_per_shard,
         limit_per_shard=args.limit_per_shard,
+        init_weights=args.init_weights,
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,

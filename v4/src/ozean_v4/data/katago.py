@@ -125,16 +125,21 @@ def decode_arrays(
     return Sample(position=position, pi=tuple(pi), z=z)
 
 
-def load_shard(path: str | Path, *, limit: int | None = None) -> list[Sample]:
-    """读取一个 npz shard；limit 用于先小规模调试。"""
+def load_shard(
+    path: str | Path,
+    *,
+    start: int = 0,
+    limit: int | None = None,
+) -> list[Sample]:
+    """读取一个 npz shard；start/limit 用于不重叠切分。"""
     samples: list[Sample] = []
     with np.load(path, allow_pickle=False) as data:
         packed = data["binaryInputNCHWPacked"]
         policy = data["policyTargetsNCMove"][:, 0, :]
         targets = data["globalTargetsNC"]
 
-        count = len(packed) if limit is None else min(limit, len(packed))
-        for index in range(count):
+        end = len(packed) if limit is None else min(start + limit, len(packed))
+        for index in range(start, end):
             sample = decode_arrays(
                 packed[index],
                 policy[index],
@@ -145,9 +150,20 @@ def load_shard(path: str | Path, *, limit: int | None = None) -> list[Sample]:
     return samples
 
 
-def load_shards(paths, *, limit_per_shard: int | None = None) -> list[Sample]:
-    """读取多个 shard。"""
+def load_shards(
+    paths,
+    *,
+    offset_per_shard: int = 0,
+    limit_per_shard: int | None = None,
+) -> list[Sample]:
+    """读取多个 shard；offset/limit 用于切成互不重叠的几段。"""
     samples: list[Sample] = []
     for path in paths:
-        samples.extend(load_shard(path, limit=limit_per_shard))
+        samples.extend(
+            load_shard(
+                path,
+                start=offset_per_shard,
+                limit=limit_per_shard,
+            )
+        )
     return samples
