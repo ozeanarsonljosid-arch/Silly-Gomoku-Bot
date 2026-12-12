@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Ozean-v4 启动脚本（macOS / Linux）
 #
-# 默认监听 0.0.0.0，方便同一 Wi-Fi 下的 iPhone/iPad 用 Safari 打开：
-#   http://<电脑局域网 IP>:8000/
+# 默认只监听本机（安全）：
+#   http://127.0.0.1:8000/
 #
-# 只给本机用：
-#   OZEAN_HOST=127.0.0.1 ./launch.sh
+# 如果想让同一 Wi-Fi 下的 iPhone/iPad 访问：
+#   OZEAN_HOST=0.0.0.0 ./launch.sh
+#   然后访问 http://<Mac 局域网 IP>:8000/
 #
 # 自定义端口：
 #   OZEAN_PORT=8080 ./launch.sh
@@ -18,13 +19,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 export PYTHONPATH="$PWD/src"
-export OZEAN_HOST="${OZEAN_HOST:-0.0.0.0}"
+export OZEAN_HOST="${OZEAN_HOST:-127.0.0.1}"
 export OZEAN_PORT="${OZEAN_PORT:-8000}"
 
 echo "Ozean-v4"
 echo "  目录：$PWD"
 echo "  监听：${OZEAN_HOST}:${OZEAN_PORT}"
-echo "  手机：同一 Wi-Fi 下访问 http://<电脑局域网IP>:${OZEAN_PORT}/"
+echo "  手机：可选 OZEAN_HOST=0.0.0.0 ./launch.sh，再用同一 Wi-Fi 访问"
 echo
 
 # 优先使用系统 Python（已装 torch）；没有就退回 uv。
