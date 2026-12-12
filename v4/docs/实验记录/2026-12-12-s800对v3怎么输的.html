@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>s800 对 v3：一盘典型败局</title>
+<style>
+  body { margin:0; background:#020617; color:#e2e8f0;
+         font-family:"Segoe UI","Microsoft YaHei",monospace; line-height:1.85;
+         padding:30px 18px 70px; }
+  .wrap { max-width:980px; margin:0 auto; }
+  h1 { font-size:23px; margin:0 0 4px; }
+  .sub { color:#94a3b8; font-size:13px; margin-bottom:20px; }
+  h2 { font-size:17px; color:#22d3ee; margin:26px 0 8px; }
+  p,li { font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
+  th,td { padding:7px 9px; border-bottom:1px solid #1e293b; text-align:left; }
+  th { color:#94a3b8; }
+  code { background:#111c31; border:1px solid #1e293b; border-radius:4px;
+         padding:1px 5px; color:#34d399; }
+  .board { width:min(100%,460px); aspect-ratio:1; margin:14px auto;
+           display:grid; grid-template-columns:repeat(15,1fr);
+           grid-template-rows:repeat(15,1fr);
+           background:#b97836; border:3px solid #6b3f1d; border-radius:6px;
+           padding:3%; gap:0; }
+  .cell { position:relative; display:flex; align-items:center; justify-content:center; }
+  .cell::before { content:""; position:absolute; inset:49.4% 0 auto 0;
+                  border-top:1px solid rgba(74,42,18,.45); }
+  .cell::after { content:""; position:absolute; inset:0 auto 0 49.4%;
+                 border-left:1px solid rgba(74,42,18,.45); }
+  .stone { position:relative; z-index:2; width:78%; height:78%; border-radius:50%; }
+  .black { background:radial-gradient(circle at 32% 28%,#4b5563,#020617 70%);
+           box-shadow:0 1px 3px rgba(0,0,0,.35); }
+  .white { background:radial-gradient(circle at 32% 28%,#fff,#cbd5e1 75%);
+           box-shadow:0 1px 3px rgba(0,0,0,.35); }
+  .win { outline:2px solid #fbbf24; outline-offset:1px; }
+  .note { border-left:3px solid #fb7185; background:rgba(251,113,133,.06);
+          padding:8px 14px; border-radius:0 8px 8px 0; margin:12px 0; }
+  .note.cyan { border-left-color:#22d3ee; background:rgba(34,211,238,.06); }
+  footer { margin-top:34px; color:#64748b; font-size:12px; }
+  a { color:#22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>s800 对 v3：一盘典型败局</h1>
+<div class="sub">s800 执黑 · v3 执白 · 30 手 · 白胜 · 600 模拟 · 随机前 2 手</div>
+
+<div class="note cyan">
+  这不是某一手“忘了堵五”，而是 v3 做出了
+  <b>“四 + 活三”双威胁</b>：
+  s800 只能堵立即成五，下一手 v3 再从另一条线做活四。
+</div>
+
+<h2>一、最后的五连</h2>
+<p>v3 的白棋斜线：</p>
+<pre>(5,8) → (6,7) → (7,6) → (8,5) → (9,4)</pre>
+<p>最后一手是 <code>(9,4)</code>。</p>
+
+<div class="board" id="board"></div>
+
+<h2>二、关键 6 手</h2>
+<table>
+  <tr><th>手数</th><th>方</th><th>落点</th><th>发生了什么</th></tr>
+  <tr><td>25</td><td>黑 s800</td><td><code>(5,4)</code></td><td>没有提前处理白棋 (6,7) 的双威胁</td></tr>
+  <tr><td>26</td><td>白 v3</td><td><code>(6,7)</code></td><td>同时制造：四 (6,8) + 活三延伸点 (5,8)</td></tr>
+  <tr><td>27</td><td>黑 s800</td><td><code>(6,8)</code></td><td>护栏检测到白棋立即成五，必须堵</td></tr>
+  <tr><td>28</td><td>白 v3</td><td><code>(5,8)</code></td><td>白棋变活四：成五点 (4,9) 和 (9,4)</td></tr>
+  <tr><td>29</td><td>黑 s800</td><td><code>(4,9)</code></td><td>只能堵一端</td></tr>
+  <tr><td>30</td><td>白 v3</td><td><code>(9,4)</code></td><td>另一端成五，白胜</td></tr>
+</table>
+
+<h2>三、为什么护栏/VCF 没拦住</h2>
+<ul>
+  <li><b>护栏</b>只处理一步内的“立即成五 / 必须堵五 / 活四制造点”；</li>
+  <li>第 27 手白棋已经有立即成五点，护栏的优先级是“先堵五”，不能同时拆掉另一条活三；</li>
+  <li><b>VCF</b>只搜连续冲四，不处理“四 + 活三”的两步双威胁；</li>
+  <li>600 次 MCTS 也没有看到这条转换线。</li>
+</ul>
+
+<h2>四、这不是孤例</h2>
+<p>同批 4 盘 s800 对 v3 全部输，最后都是 v3 做出活四：</p>
+<table>
+  <tr><th>局</th><th>s800 颜色</th><th>v3 五连线</th><th>手数</th></tr>
+  <tr><td>1</td><td>黑</td><td>(5,8)-(9,4) 斜线</td><td>30</td></tr>
+  <tr><td>2</td><td>白</td><td>(5,9)-(9,9) 竖线</td><td>21</td></tr>
+  <tr><td>3</td><td>黑</td><td>(10,5)-(14,9) 斜线</td><td>68</td></tr>
+  <tr><td>4</td><td>白</td><td>(9,9)-(13,9) 竖线</td><td>43</td></tr>
+</table>
+
+<h2>五、结论</h2>
+<div class="note">
+  s800 输在<b>两步双威胁</b>，不是单步漏防；<br>
+  护栏能防“立刻死”，防不了“先逼你堵四、再从另一条线做活四”；<br>
+  要补这个洞，需要 VCT/双威胁检测，或显著提高搜索预算。
+</div>
+
+<h2>六、原始棋谱</h2>
+<p>
+  完整 moves 在
+  <code>runs/diagnose_s800_v3.json</code>；
+  这盘的全部 30 手可从该文件重放。
+</p>
+
+<footer>
+  2026-12-12 · s800 vs v3 · 600 模拟 + VCF ·
+  <a href="2026-12-12-六选手车轮战.html">六选手排名</a>
+</footer>
+</div>
+
+<script>
+const S = 15;
+const black = new Set(["9,8","8,10","9,7","7,7","6,9","8,6","10,9","7,5","7,4","8,4","8,3","6,3","5,4","6,8","4,9"]);
+const white = new Set(["7,9","8,8","9,9","8,9","8,7","11,9","9,5","6,4","7,6","6,6","6,5","8,5","6,7","5,8","9,4"]);
+const win = new Set(["5,8","6,7","7,6","8,5","9,4"]);
+const board = document.getElementById("board");
+for (let r=0;r<S;r++) for (let c=0;c<S;c++) {
+  const cell=document.createElement("div");
+  cell.className="cell";
+  const key=`${r},${c}`;
+  if (black.has(key) || white.has(key)) {
+    const s=document.createElement("span");
+    s.className="stone " + (black.has(key) ? "black" : "white");
+    if (win.has(key)) s.classList.add("win");
+    cell.appendChild(s);
+  }
+  board.appendChild(cell);
+}
+</script>
+</body>
+</html>
