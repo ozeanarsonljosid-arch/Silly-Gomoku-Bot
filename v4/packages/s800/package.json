@@ -1,7 +1,7 @@
 {
   "id": "s800",
-  "name": "KataGo + KL（800 自博弈）",
-  "description": "603k 大模型；800 自博弈；600 实战模拟；VCF",
+  "name": "s800 · 10 局自博弈",
+  "description": "603k；KataGo 预训练 → KL 自博弈 10 局 × 800 模拟；当前默认",
   "weights": "runs/katago_rl/large-kl02-s800/weights.pt",
   "simulations": 600,
   "use_guard": true,

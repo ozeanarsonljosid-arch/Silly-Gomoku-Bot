@@ -17,10 +17,10 @@ packages/
 
 | id | 名称 | 权重 | 模拟 | VCF |
 |---|---|---|---|---|
-| `s800` | KataGo + KL（800 自博弈） | `runs/katago_rl/large-kl02-s800/weights.pt` | 600 | ✅ |
-| `c100` | 100 局自博弈实验 | `runs/katago_rl/c-100x800/weights.pt` | 600 | ✅ |
-| `ref-large` | KataGo reference | `runs/katago/ref-large-20x1000/weights.pt` | 600 | ✅ |
-| `v3-teacher` | v3 蒸馏 warm-start | `runs/pretrain/v3-teacher/weights.pt` | 600 | ❌ |
+| `s800` | s800 · 10 局自博弈 | `runs/katago_rl/large-kl02-s800/weights.pt` | 600 | ✅ |
+| `c100` | c100 · 100 局自博弈 | `runs/katago_rl/c-100x800/weights.pt` | 600 | ✅ |
+| `ref-large` | ref-large · 仅 KataGo 预训练 | `runs/katago/ref-large-20x1000/weights.pt` | 600 | ✅ |
+| `v3-teacher` | v3-teacher · 早期蒸馏 | `runs/pretrain/v3-teacher/weights.pt` | 600 | ❌ |
 
 **网页默认选第一个包 `s800`。**
 
