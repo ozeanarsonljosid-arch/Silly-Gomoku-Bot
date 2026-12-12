@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OzeanNetLarge 神经网络结构图</title>
+<style>
+  :root { --bg:#020617; --panel:#0f172a; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --cyan:#22d3ee; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Cascadia Mono","JetBrains Mono","Microsoft YaHei",monospace;
+         line-height:1.8; padding:28px 16px 70px; }
+  .wrap { max-width:1240px; margin:0 auto; }
+  h1 { font-size:23px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px;
+          padding:12px; overflow-x:auto; }
+  svg { display:block; width:100%; min-width:980px; height:auto; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:16px; }
+  .note { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 16px; }
+  .note h3 { margin:0 0 4px; color:var(--cyan); font-size:13px; }
+  .note p { margin:0; color:#cbd5e1; font-size:12px; }
+  footer { margin-top:28px; color:#64748b; font-size:12px; }
+  a { color:var(--cyan); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>OzeanNetLarge 神经网络结构图</h1>
+<div class="sub">603,650 参数 · 输入 3×15×15 · 128 通道 · 2 个残差块 · policy + value 双头</div>
+
+<div class="card">
+<svg viewBox="0 0 1200 1470" xmlns="http://www.w3.org/2000/svg" role="img"
+     aria-label="OzeanNetLarge 神经网络结构图">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+    </pattern>
+    <pattern id="mini" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M 4 0 L 0 0 0 4" fill="none" stroke="#334155" stroke-width="0.4"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="1470" fill="#020617"/>
+  <rect width="1200" height="1470" fill="url(#grid)" opacity="0.55"/>
+
+  <text x="35" y="38" fill="#e2e8f0" font-size="19" font-weight="700">OzeanNetLarge · 层结构</text>
+  <text x="35" y="61" fill="#94a3b8" font-size="10">一个局面：3×15×15 → Stem → 2×ResidualBlock → Policy / Value</text>
+
+  <!-- ================= INPUT ================= -->
+  <rect x="30" y="82" width="255" height="200" rx="9" fill="#082f49" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="45" y="107" fill="#67e8f9" font-size="11" font-weight="700">输入 (3, 15, 15)</text>
+  <rect x="48" y="123" width="58" height="58" rx="3" fill="#0b1220" stroke="#0e7490"/>
+  <rect x="48" y="123" width="58" height="58" rx="3" fill="url(#mini)"/>
+  <text x="77" y="198" fill="#cbd5e1" font-size="8" text-anchor="middle">黑子</text>
+  <rect x="121" y="123" width="58" height="58" rx="3" fill="#0b1220" stroke="#0e7490"/>
+  <rect x="121" y="123" width="58" height="58" rx="3" fill="url(#mini)"/>
+  <text x="150" y="198" fill="#cbd5e1" font-size="8" text-anchor="middle">白子</text>
+  <rect x="194" y="123" width="58" height="58" rx="3" fill="#0b1220" stroke="#0e7490"/>
+  <rect x="194" y="123" width="58" height="58" rx="3" fill="url(#mini)"/>
+  <text x="223" y="198" fill="#cbd5e1" font-size="8" text-anchor="middle">轮次</text>
+  <text x="45" y="228" fill="#67e8f9" font-size="9">3 张 15×15 平面 = 675 个数</text>
+  <text x="45" y="250" fill="#94a3b8" font-size="8">每格 1 个 0/1 值</text>
+  <text x="45" y="270" fill="#94a3b8" font-size="8">(N, 3, 15, 15)</text>
+
+  <line x1="285" y1="182" x2="328" y2="182" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ================= STEM ================= -->
+  <rect x="330" y="82" width="320" height="200" rx="9" fill="#064e3b" stroke="#34d399" stroke-width="1.5"/>
+  <text x="345" y="108" fill="#6ee7b7" font-size="11" font-weight="700">Stem（入口卷积）</text>
+  <rect x="345" y="122" width="290" height="30" rx="4" fill="#0b1220" stroke="#34d399"/>
+  <text x="490" y="141" fill="#d1fae5" font-size="9" text-anchor="middle">Conv 3×3，3 → 128，padding=1</text>
+  <rect x="345" y="158" width="290" height="30" rx="4" fill="#1e1b4b" stroke="#a78bfa"/>
+  <text x="490" y="177" fill="#ddd6fe" font-size="9" text-anchor="middle">BatchNorm2d(128)</text>
+  <rect x="345" y="194" width="290" height="30" rx="4" fill="#0b1220" stroke="#34d399"/>
+  <text x="490" y="213" fill="#d1fae5" font-size="9" text-anchor="middle">ReLU</text>
+  <text x="345" y="242" fill="#6ee7b7" font-size="9">输出 (1, 128, 15, 15)</text>
+  <text x="345" y="260" fill="#a7f3d0" font-size="8">参数量 3,840</text>
+  <text x="345" y="276" fill="#94a3b8" font-size="8">128 张特征图 × 225 格</text>
+
+  <line x1="490" y1="282" x2="490" y2="318" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ================= RESBLOCK 1 ================= -->
+  <rect x="280" y="323" width="540" height="255" rx="9" fill="#1e1b4b" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="296" y="348" fill="#c4b5fd" font-size="11" font-weight="700">Residual Block 1</text>
+  <text x="296" y="365" fill="#94a3b8" font-size="8">两个 3×3 卷积 + BN + 跳连</text>
+
+  <rect x="300" y="382" width="120" height="36" rx="4" fill="#064e3b" stroke="#34d399"/>
+  <text x="360" y="404" fill="#d1fae5" font-size="8" text-anchor="middle">Conv 3×3 128→128</text>
+  <rect x="432" y="382" width="55" height="36" rx="4" fill="#1e1b4b" stroke="#a78bfa"/>
+  <text x="459" y="404" fill="#ddd6fe" font-size="8" text-anchor="middle">BN</text>
+  <text x="504" y="404" fill="#cbd5e1" font-size="8">ReLU</text>
+  <rect x="548" y="382" width="120" height="36" rx="4" fill="#064e3b" stroke="#34d399"/>
+  <text x="608" y="404" fill="#d1fae5" font-size="8" text-anchor="middle">Conv 3×3 128→128</text>
+  <rect x="680" y="382" width="55" height="36" rx="4" fill="#1e1b4b" stroke="#a78bfa"/>
+  <text x="707" y="404" fill="#ddd6fe" font-size="8" text-anchor="middle">BN</text>
+
+  <line x1="420" y1="400" x2="432" y2="400" stroke="#64748b" marker-end="url(#arrow)"/>
+  <line x1="487" y1="400" x2="500" y2="400" stroke="#64748b" marker-end="url(#arrow)"/>
+  <line x1="528" y1="400" x2="548" y2="400" stroke="#64748b" marker-end="url(#arrow)"/>
+  <line x1="668" y1="400" x2="680" y2="400" stroke="#64748b" marker-end="url(#arrow)"/>
+
+  <path d="M 295 400 L 278 400 L 278 462 L 760 462 L 760 420"
+        fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5,4"/>
+  <text x="280" y="480" fill="#fbbf24" font-size="8">shortcut：x 原样加回</text>
+  <circle cx="760" cy="400" r="12" fill="#0b1220" stroke="#fbbf24"/>
+  <text x="760" y="405" fill="#fbbf24" font-size="13" text-anchor="middle">+</text>
+  <text x="778" y="404" fill="#cbd5e1" font-size="8">ReLU</text>
+
+  <text x="300" y="515" fill="#c4b5fd" font-size="8">输出 (1, 128, 15, 15)</text>
+  <text x="300" y="535" fill="#a7f3d0" font-size="8">参数量 295,680</text>
+  <text x="300" y="555" fill="#94a3b8" font-size="8">残差块不改变形状，只改变特征</text>
+
+  <line x1="490" y1="578" x2="490" y2="614" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="503" y="600" fill="#94a3b8" font-size="8">×2（重复一次）</text>
+
+  <!-- ================= RESBLOCK 2 ================= -->
+  <rect x="280" y="619" width="540" height="150" rx="9" fill="#1e1b4b" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="296" y="644" fill="#c4b5fd" font-size="11" font-weight="700">Residual Block 2</text>
+  <text x="296" y="668" fill="#cbd5e1" font-size="9">结构完全相同：</text>
+  <text x="296" y="690" fill="#cbd5e1" font-size="9">Conv 3×3 → BN → ReLU → Conv 3×3 → BN → + x → ReLU</text>
+  <text x="296" y="716" fill="#94a3b8" font-size="8">输出仍为 (1, 128, 15, 15)</text>
+  <text x="296" y="738" fill="#a7f3d0" font-size="8">两个残差块合计 591,360 参数</text>
+  <text x="296" y="758" fill="#fbbf24" font-size="8">到这里：128 张“棋形特征图”</text>
+
+  <line x1="490" y1="769" x2="490" y2="808" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- split -->
+  <line x1="180" y1="820" x2="1020" y2="820" stroke="#64748b" stroke-width="1.2"/>
+  <line x1="490" y1="808" x2="490" y2="840" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="270" y1="820" x2="270" y2="850" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="930" y1="820" x2="930" y2="850" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- ================= POLICY ================= -->
+  <rect x="40" y="858" width="520" height="270" rx="9" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="56" y="884" fill="#fcd34d" font-size="11" font-weight="700">Policy Head：往哪里下？</text>
+
+  <rect x="56" y="898" width="488" height="30" rx="4" fill="#0b1220" stroke="#fbbf24"/>
+  <text x="300" y="917" fill="#fcd34d" font-size="9" text-anchor="middle">Conv 1×1，128 → 1（所有格子共享）</text>
+  <rect x="56" y="934" width="488" height="30" rx="4" fill="#0b1220" stroke="#fbbf24"/>
+  <text x="300" y="953" fill="#fcd34d" font-size="9" text-anchor="middle">输出 (1, 1, 15, 15) → flatten = 225 logits</text>
+  <rect x="56" y="970" width="488" height="30" rx="4" fill="#0b1220" stroke="#fbbf24"/>
+  <text x="300" y="989" fill="#fcd34d" font-size="9" text-anchor="middle">mask 已占格 → softmax（只在合法点）</text>
+
+  <text x="56" y="1023" fill="#fcd34d" font-size="10">输出 π：225 个落子概率，总和 = 1</text>
+  <text x="56" y="1046" fill="#94a3b8" font-size="8">参数量只有 129：128 个权重 + 1 个 bias</text>
+  <text x="56" y="1066" fill="#94a3b8" font-size="8">因为 1×1 卷积在所有格子上共享</text>
+  <text x="56" y="1090" fill="#fbbf24" font-size="9">例：π[(7,7)] = 0.42，其余 224 点分摊 0.58</text>
+
+  <!-- ================= VALUE ================= -->
+  <rect x="640" y="858" width="520" height="270" rx="9" fill="#881337" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="656" y="884" fill="#fda4af" font-size="11" font-weight="700">Value Head：现在谁好？</text>
+
+  <rect x="656" y="898" width="488" height="30" rx="4" fill="#0b1220" stroke="#fb7185"/>
+  <text x="900" y="917" fill="#fda4af" font-size="9" text-anchor="middle">Global Average Pooling：128×15×15 → 128</text>
+  <rect x="656" y="934" width="488" height="30" rx="4" fill="#0b1220" stroke="#fb7185"/>
+  <text x="900" y="953" fill="#fda4af" font-size="9" text-anchor="middle">FC 128 → 64，ReLU</text>
+  <rect x="656" y="970" width="488" height="30" rx="4" fill="#0b1220" stroke="#fb7185"/>
+  <text x="900" y="989" fill="#fda4af" font-size="9" text-anchor="middle">FC 64 → 1，tanh</text>
+
+  <text x="656" y="1023" fill="#fda4af" font-size="10">输出 v：1 个数，范围 -1 ~ +1</text>
+  <text x="656" y="1046" fill="#94a3b8" font-size="8">正数 = 当前行棋方好；负数 = 对手好</text>
+  <text x="656" y="1066" fill="#94a3b8" font-size="8">参数量 8,321</text>
+  <text x="656" y="1090" fill="#fb7185" font-size="9">例：v = +0.34（当前行棋方略优）</text>
+
+  <!-- ================= SUMMARY ================= -->
+  <rect x="40" y="1160" width="1120" height="220" rx="9" fill="#0f172a" stroke="#94a3b8" stroke-width="1.2"/>
+  <text x="56" y="1187" fill="#e2e8f0" font-size="11" font-weight="700">参数量拆解</text>
+  <text x="56" y="1215" fill="#cbd5e1" font-size="10">Stem：Conv 3,456 + bias 128 + BN 256 = 3,840</text>
+  <text x="56" y="1238" fill="#cbd5e1" font-size="10">Residual ×2：每个 295,680，合计 591,360</text>
+  <text x="56" y="1261" fill="#cbd5e1" font-size="10">Policy：128 + 1 = 129</text>
+  <text x="56" y="1284" fill="#cbd5e1" font-size="10">Value：128×64+64 + 64×1+1 = 8,321</text>
+  <text x="56" y="1315" fill="#34d399" font-size="11" font-weight="700">总计：603,650 参数</text>
+
+  <text x="620" y="1215" fill="#cbd5e1" font-size="10">输入：3×15×15 = 675</text>
+  <text x="620" y="1238" fill="#cbd5e1" font-size="10">Stem 后：128×15×15 = 28,800</text>
+  <text x="620" y="1261" fill="#cbd5e1" font-size="10">残差后：仍是 28,800</text>
+  <text x="620" y="1284" fill="#cbd5e1" font-size="10">Policy：225 logits</text>
+  <text x="620" y="1307" fill="#cbd5e1" font-size="10">Value：1 个数</text>
+
+  <text x="56" y="1350" fill="#fbbf24" font-size="9">注意：Policy 不是 225 路全连接；1×1 卷积在所有格子上共享参数。</text>
+
+  <!-- legend -->
+  <text x="40" y="1415" fill="#94a3b8" font-size="9" font-weight="700">图例</text>
+  <rect x="85" y="1402" width="15" height="11" rx="2" fill="#082f49" stroke="#22d3ee"/>
+  <text x="106" y="1411" fill="#cbd5e1" font-size="8">输入</text>
+  <rect x="170" y="1402" width="15" height="11" rx="2" fill="#064e3b" stroke="#34d399"/>
+  <text x="191" y="1411" fill="#cbd5e1" font-size="8">卷积</text>
+  <rect x="250" y="1402" width="15" height="11" rx="2" fill="#1e1b4b" stroke="#a78bfa"/>
+  <text x="271" y="1411" fill="#cbd5e1" font-size="8">BN / 残差</text>
+  <rect x="370" y="1402" width="15" height="11" rx="2" fill="#78350f" stroke="#fbbf24"/>
+  <text x="391" y="1411" fill="#cbd5e1" font-size="8">Policy</text>
+  <rect x="460" y="1402" width="15" height="11" rx="2" fill="#881337" stroke="#fb7185"/>
+  <text x="481" y="1411" fill="#cbd5e1" font-size="8">Value</text>
+  <text x="560" y="1411" fill="#94a3b8" font-size="8">箭头 = 张量流；黄色虚线 = shortcut</text>
+</svg>
+</div>
+
+<div class="grid">
+  <div class="note">
+    <h3>Stem</h3>
+    <p>3 张 15×15 输入 → 128 张特征图；通道数从 3 变 128。</p>
+  </div>
+  <div class="note">
+    <h3>Residual ×2</h3>
+    <p>每次两个 3×3 卷积；黄色虚线把输入加回，避免越学越差。</p>
+  </div>
+  <div class="note">
+    <h3>两个头</h3>
+    <p>Policy 输出 225 个概率；Value 输出 1 个当前行棋方胜率。</p>
+  </div>
+</div>
+
+<footer>
+  Ozean-v4 · OzeanNetLarge · 603,650 参数 ·
+  <a href="模型架构.html">文字版架构</a> ·
+  <a href="架构图.html">数据流图</a>
+</footer>
+</div>
+</body>
+</html>
