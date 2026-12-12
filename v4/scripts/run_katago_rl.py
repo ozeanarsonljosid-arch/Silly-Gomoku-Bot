@@ -23,6 +23,7 @@ def main() -> int:
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--games-per-round", type=int, default=5)
     parser.add_argument("--simulations", type=int, default=100)
+    parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--train-epochs", type=int, default=2)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
@@ -40,6 +41,7 @@ def main() -> int:
         rounds=args.rounds,
         games_per_round=args.games_per_round,
         selfplay_simulations=args.simulations,
+        selfplay_workers=args.workers,
         train_epochs=args.train_epochs,
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,

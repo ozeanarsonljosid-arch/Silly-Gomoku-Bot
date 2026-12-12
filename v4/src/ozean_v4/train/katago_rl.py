@@ -25,6 +25,7 @@ from ozean_v4.players import MCTSPlayer
 from ozean_v4.selfplay import Sample, play_game
 from ozean_v4.tactics import evaluate_tactics
 from ozean_v4.train.buffer import ReplayBuffer
+from ozean_v4.train.parallel_selfplay import run_parallel_selfplay
 from ozean_v4.train.loop import (
     make_batch,
     policy_loss,
@@ -42,6 +43,7 @@ class KatagoRLConfig:
     rounds: int = 2
     games_per_round: int = 5
     selfplay_simulations: int = 100
+    selfplay_workers: int = 1
     max_plies: int = 225
     train_epochs: int = 2
     batch_size: int = 16
@@ -194,7 +196,6 @@ def run_katago_rl(
         parameter.requires_grad_(False)
 
     optimizer = torch.optim.Adam(student.parameters(), lr=config.learning_rate)
-    evaluator = NetEvaluator(student)
 
     val_samples = load_shards(
         _paths(data_dir, "val", config.val_shards),
@@ -213,32 +214,24 @@ def run_katago_rl(
         # 自博弈阶段用 eval 模式（即使当前网络没有 dropout/batchnorm）。
         student.eval()
 
-        # 自博弈
-        round_samples = 0
-        for game_index in range(config.games_per_round):
-            black = MCTSPlayer(
-                evaluator,
-                simulations=config.selfplay_simulations,
-                add_noise=True,
-                temperature=1.0,
-                rng=random.Random(config.seed + round_index * 100 + game_index * 2),
-            )
-            white = MCTSPlayer(
-                evaluator,
-                simulations=config.selfplay_simulations,
-                add_noise=True,
-                temperature=1.0,
-                rng=random.Random(config.seed + round_index * 100 + game_index * 2 + 1),
-            )
-            record = play_game(
-                black,
-                white,
-                max_plies=config.max_plies,
-                add_noise=True,
-                temperature=1.0,
-            )
-            buffer.add(record.samples)
-            round_samples += len(record.samples)
+        # 把当前权重落盘，worker 进程从这里加载同一份模型。
+        selfplay_weights = run_dir / f"selfplay-round{round_index}.pt"
+        student.save(selfplay_weights)
+
+        # 自博弈：多个 worker 并行，父进程只负责合并样本。
+        new_samples = run_parallel_selfplay(
+            weights_path=selfplay_weights,
+            total_games=config.games_per_round,
+            workers=config.selfplay_workers,
+            simulations=config.selfplay_simulations,
+            max_plies=config.max_plies,
+            seed=config.seed + round_index * 1000,
+            use_guard=True,
+            add_noise=True,
+            temperature=1.0,
+        )
+        buffer.add(new_samples)
+        round_samples = len(new_samples)
 
         # 混合训练
         stats = {}
