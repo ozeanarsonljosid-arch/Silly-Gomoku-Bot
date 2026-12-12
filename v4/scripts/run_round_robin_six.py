@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -21,6 +22,11 @@ IDS = ["s800", "c100", "ref-large", "v3-teacher", "v1", "v3"]
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="六选手车轮战")
+    parser.add_argument("--games-per-pair", type=int, default=10)
+    parser.add_argument("--opening-plies", type=int, default=0)
+    args = parser.parse_args()
+
     registry = load_registry(ROOT)
     out_dir = ROOT / "runs" / "round_robin_six"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -44,7 +50,8 @@ def main() -> int:
             str(ROOT / "scripts" / "eval_any_match.py"),
             "--a", a,
             "--b", b,
-            "--games", "10",
+            "--games", str(args.games_per_pair),
+            "--opening-plies", str(args.opening_plies),
             "--out", str(out_path),
         ]
         processes.append((a, b, out_path, subprocess.Popen(

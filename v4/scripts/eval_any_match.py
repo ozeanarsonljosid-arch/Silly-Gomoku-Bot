@@ -88,6 +88,8 @@ def main() -> int:
     parser.add_argument("--b", required=True)
     parser.add_argument("--games", type=int, default=10)
     parser.add_argument("--max-plies", type=int, default=225)
+    parser.add_argument("--opening-plies", type=int, default=0)
+    parser.add_argument("--opening-radius", type=int, default=2)
     parser.add_argument("--seed", type=int, default=123)
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
@@ -96,6 +98,27 @@ def main() -> int:
     player_a, _ = build_player(args.a, registry, args.seed)
     player_b, _ = build_player(args.b, registry, args.seed + 1)
 
+    def make_opening(seed: int):
+        """在中心附近随机走 0~2 步，作为本局固定开局。"""
+        from ozean_v4.env.board import EMPTY, SIZE
+        rng = random.Random(seed)
+        position = new_game()
+        moves = []
+        centre = SIZE // 2
+        for _ in range(args.opening_plies):
+            candidates = [
+                (row, col)
+                for row in range(max(0, centre - args.opening_radius), min(SIZE, centre + args.opening_radius + 1))
+                for col in range(max(0, centre - args.opening_radius), min(SIZE, centre + args.opening_radius + 1))
+                if position.board[row][col] == EMPTY
+            ]
+            if not candidates:
+                break
+            move = rng.choice(candidates)
+            position = play(position, move)
+            moves.append(move)
+        return position, moves
+
     a_wins = b_wins = draws = 0
     results = []
     started = time.perf_counter()
@@ -103,8 +126,8 @@ def main() -> int:
     for index in range(args.games):
         a_black = index % 2 == 0
         black, white = (player_a, player_b) if a_black else (player_b, player_a)
-        position = new_game()
-        plies = 0
+        position, opening = make_opening(args.seed * 1000 + index)
+        plies = len(opening)
         while not is_over(position) and plies < args.max_plies:
             position = play(
                 position,
@@ -121,8 +144,9 @@ def main() -> int:
         else:
             b_wins += 1
             result = args.b
-        row = {"game": index + 1, "a_black": a_black, "plies": plies,
-               "winner": color, "result": result}
+        row = {"game": index + 1, "a_black": a_black,
+               "opening": [list(move) for move in opening],
+               "plies": plies, "winner": color, "result": result}
         results.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
 
