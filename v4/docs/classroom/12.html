@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第 12 课 · BN 和 batch</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <span class="badge">第 12 课</span>
+  <h1 style="font-size:20px;margin:0">BN 和 batch：一批数据到底做了什么</h1>
+</header>
+
+<div class="note cyan">
+  <b>本课目标：</b>分清“普通 batch 训练”和“BatchNorm”；
+  知道 BN 训练时看 batch、推理时看 running stats。
+</div>
+
+<h2><span class="n">1</span>先分清两件事</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h3>普通 batch 训练</h3>
+    <pre>16 个样本
+→ 16 个 loss
+→ 平均梯度
+→ 更新一次参数</pre>
+    <p>只影响参数更新的方向。</p>
+  </div>
+  <div class="card">
+    <h3>BatchNorm</h3>
+    <pre>16 个样本
+→ 每个通道算 μ、σ
+→ 归一化激活值
+→ 乘 γ、加 β</pre>
+    <p>改变中间层的数值分布。</p>
+  </div>
+</div>
+
+<div class="note">
+  <b>一句话：</b>普通 batch 平均的是“梯度”；
+  BN 平均的是“每一层激活的统计量”。
+</div>
+
+<h2><span class="n">2</span>BN 的公式</h2>
+
+<p>对某个通道，把当前 batch 里所有样本、所有位置的激活值放在一起：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>μ</mi><mo>=</mo>
+  <mfrac><mn>1</mn><mi>m</mi></mfrac>
+  <munder><mo>∑</mo><mi>i</mi></munder>
+  <msub><mi>x</mi><mi>i</mi></msub>
+  <mo>,</mo>
+  <mspace width="1em"></mspace>
+  <msup><mi>σ</mi><mn>2</mn></msup>
+  <mo>=</mo>
+  <mfrac><mn>1</mn><mi>m</mi></mfrac>
+  <munder><mo>∑</mo><mi>i</mi></munder>
+  <msup><mrow><mo>(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi><mo>)</mo></mrow><mn>2</mn></msup>
+</math>
+</div>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mover><mi>x</mi><mo>^</mo></mover>
+  <mo>=</mo>
+  <mfrac>
+    <mrow><mi>x</mi><mo>−</mo><mi>μ</mi></mrow>
+    <msqrt><msup><mi>σ</mi><mn>2</mn></msup><mo>+</mo><mi>ε</mi></msqrt>
+  </mfrac>
+  <mo>,</mo>
+  <mspace width="1em"></mspace>
+  <mi>y</mi><mo>=</mo><mi>γ</mi><mover><mi>x</mi><mo>^</mo></mover><mo>+</mo><mi>β</mi>
+</math>
+</div>
+
+<table>
+  <tr><th>符号</th><th>含义</th></tr>
+  <tr><td><code>μ</code></td><td>这个通道在当前 batch 上的均值</td></tr>
+  <tr><td><code>σ²</code></td><td>这个通道在当前 batch 上的方差</td></tr>
+  <tr><td><code>γ / β</code></td><td>可学习的缩放 / 偏移</td></tr>
+  <tr><td><code>ε</code></td><td>防止除零</td></tr>
+</table>
+
+<h2><span class="n">3</span>训练和推理不一样</h2>
+
+<table>
+  <tr><th>阶段</th><th>用什么统计量</th><th>会不会更新 running stats</th></tr>
+  <tr>
+    <td><code>model.train()</code></td>
+    <td>当前 batch 的 μ、σ</td>
+    <td>会</td>
+  </tr>
+  <tr>
+    <td><code>model.eval()</code></td>
+    <td>训练时累计的 running μ、σ</td>
+    <td>不会</td>
+  </tr>
+</table>
+
+<div class="note green">
+  <b>MCTS / 网页：</b>每次只评估一个局面，batch=1；
+  但 <code>NetEvaluator</code> 会调用 <code>model.eval()</code>，
+  所以 BN 用 running stats，不会被单个局面带偏。
+</div>
+
+<h2><span class="n">4</span>类比：班级调分</h2>
+
+<div class="card">
+  <p>
+    一个班考完试，老师按<b>全班平均分和标准差</b>给每个人调分；
+    你不是只看自己的分数。
+  </p>
+  <p>
+    BN 也是这样：每个样本的激活值，
+    会被同 batch 的其他样本影响。
+  </p>
+</div>
+
+<h2><span class="n">5</span>和普通 batch 训练的区别</h2>
+
+<table>
+  <tr><th></th><th>普通 batch 训练</th><th>BatchNorm</th></tr>
+  <tr><td>用 batch 做什么</td><td>平均梯度</td><td>统计每层激活的均值/方差</td></tr>
+  <tr><td>改变什么</td><td>参数更新方向</td><td>中间层数值分布</td></tr>
+  <tr><td>推理时受 batch 影响</td><td>不受</td><td>不受（用 running stats）</td></tr>
+  <tr><td>额外参数</td><td>无</td><td>γ、β</td></tr>
+  <tr><td>batch 太小</td><td>梯度噪声大</td><td>统计不准，更明显</td></tr>
+</table>
+
+<h2><span class="n">6</span>为什么大模型加 BN</h2>
+
+<pre>输入
+→ Stem Conv → BN → ReLU
+→ ResBlock：Conv → BN → ReLU
+             Conv → BN
+             + shortcut
+             ReLU
+→ ResBlock
+→ policy / value</pre>
+
+<ul>
+  <li>128 通道 + 残差，比原来深；</li>
+  <li>BN 让每层输入分布稳定；</li>
+  <li>可以用更大的学习率；</li>
+  <li>残差连接让“什么都不做”更容易。</li>
+</ul>
+
+<h2><span class="n">7</span>三个坑</h2>
+
+<ol>
+  <li><b>忘记 eval()：</b>推理时 BN 还在用单条数据统计，输出会乱。</li>
+  <li><b>训练 batch 太小：</b>μ、σ 噪声大，BN 不稳定。</li>
+  <li><b>训练/推理分布差太多：</b>running stats 可能不代表线上局面。</li>
+</ol>
+
+<h2><span class="n">8</span>检查题</h2>
+
+<div class="quiz" data-answer="B" data-why="eval 模式使用训练时累计的 running mean / running variance。">
+  <div class="q">1. BN 在推理（eval）时用哪个统计量？</div>
+  <div class="options">
+    <button data-choice="A">A. 当前 batch 的均值/方差</button>
+    <button data-choice="B">B. 训练时累计的 running 均值/方差</button>
+    <button data-choice="C">C. 固定为 0 和 1</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="A" data-why="eval 模式用 running stats，batch=1 也可以正常推理。">
+  <div class="q">2. 推理时 batch=1，BN 还能正常工作吗？</div>
+  <div class="options">
+    <button data-choice="A">A. 能，只要模型在 eval 模式</button>
+    <button data-choice="B">B. 不能，BN 必须 batch≥2</button>
+    <button data-choice="C">C. 只能训练时用</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="quiz" data-answer="C" data-why="BN 归一化的是中间层激活值，不只是梯度。">
+  <div class="q">3. BN 主要改变了什么？</div>
+  <div class="options">
+    <button data-choice="A">A. 只改变梯度大小</button>
+    <button data-choice="B">B. 只改变学习率</button>
+    <button data-choice="C">C. 改变中间层激活值的分布</button>
+  </div>
+  <div class="feedback"></div>
+</div>
+
+<div class="nav">
+  <a href="11.html">← 上一课</a>
+  <a href="index.html">课程表</a>
+  <span class="disabled">下一课：待定</span>
+</div>
+
+<footer>v4 Classroom · 第 12 课</footer>
+</div>
+<script src="quiz.js"></script>
+</body>
+</html>
