@@ -175,11 +175,11 @@ lr 1e-4，β=0.2，25% KataGo 回放</pre>
   但“更多数据自动变强”同样没有被证明。
 </p>
 
-<h2>十一、下一步</h2>
+<h2>十一、后续</h2>
 <ol>
-  <li>VCF/战术求解器：补“算得深”；</li>
-  <li>候选裁剪 / 树复用：让 100 模拟覆盖更有效；</li>
-  <li>继续扩到 1.2M/4 blocks：只有在搜索修好后才有意义。</li>
+  <li>VCF 已接入；但“四 + 活三”双威胁仍需要 VCT；</li>
+  <li>纯蒸馏 good-student 明显好于弱标签自博弈；</li>
+  <li>继续扩模型之前，先解决 v3 这一关。</li>
 </ol>
 
 <h2>八、产物</h2>
@@ -187,6 +187,24 @@ lr 1e-4，β=0.2，25% KataGo 回放</pre>
 v4/runs/katago/ref-large-20x1000/weights.pt  603k reference
 v4/runs/katago_rl/large-kl02/weights.pt      603k + KL
 </pre>
+
+
+<h2>十二、最新补充：good-student</h2>
+<table>
+  <tr><th>模型</th><th>训练</th><th>val policy</th><th>val value</th><th>对 v3</th></tr>
+  <tr><td>gs80</td><td>80k 纯蒸馏，2 epoch</td><td><b>2.835</b></td><td>0.604</td><td>9-11</td></tr>
+  <tr><td>gs200k</td><td>累计 200k，2 epoch</td><td><b>2.738</b></td><td><b>0.572</b></td><td>8-12</td></tr>
+  <tr><td>gs80-c100</td><td>gs80 + 100 局自博弈</td><td>3.057</td><td>0.670</td><td>7-13</td></tr>
+</table>
+<p>
+  gs80 对 s800 15-5、对 c100 17-3；
+  但纯蒸馏的“val 更好”没有转化为对 v3 的胜率。
+</p>
+<div class="note">
+  <b>最新结论：</b>老师数据 + 监督学习是目前最有效的路线；
+  弱标签自博弈会退化；v3 仍未跨过。
+  完整数据见 <a href="../实验数据.csv">实验数据.csv</a>。
+</div>
 
 <footer>
   参数量对比 · Ozean-v4 · 2026-12-12 ·

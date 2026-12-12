@@ -252,6 +252,70 @@
     </div>
   </div>
 
+
+  <div class="entry">
+    <div class="when">阶段 11 · good-student 80k</div>
+    <h3>不再自博弈，直接学老师</h3>
+    <p>
+      从 ref-large 初始化，80k 纯蒸馏，2 epoch。
+      val policy <b>2.835</b>，比 c100 的 3.190 好一大截。
+    </p>
+    <p>
+      对局：15-5 s800、17-3 c100、9-11 v3。
+    </p>
+    <div class="note green">
+      <b>新认识：</b>高质量老师数据的监督学习，
+      比“更多弱标签自博弈”有效得多。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 12 · good-student 200k</div>
+    <h3>验证更好，但不等于更会赢 v3</h3>
+    <p>
+      80k + 120k 不重叠数据，累计 200k。
+      val policy 2.738，val value 0.572，
+      指标全面更好；
+      对 gs80 12-7-1 赢。
+    </p>
+    <p>
+      但对 v3 反而 8-12，比 gs80 的 9-11 少赢一局。
+    </p>
+    <div class="note rose">
+      <b>新认识：</b>val loss 不是实战强度；
+      纯蒸馏到 200k 开始遇到 v3 这个搜索/战术瓶颈。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 13 · gs80 + c100 自博弈</div>
+    <h3>再把弱标签加回来，又退化了</h3>
+    <p>
+      从 gs80 初始化，100 局 × 800 模拟，
+      KL 0.2 + 25% 回放。
+      val policy 3.057、value 0.670，明显变差；
+      对 v3 7-13。
+    </p>
+    <div class="note rose">
+      <b>新认识：</b>“纯蒸馏后加自博弈”不是免费提升；
+      弱标签会覆盖老师先验。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 14 · 现在</div>
+    <h3>纯蒸馏是当前最优，v3 仍是最后一关</h3>
+    <p>
+      目前对 v3 最好的是 gs80 的 9-11；
+      gs500 全量训练在进行中。
+    </p>
+    <p>
+      如果 gs500 仍然 8~10 胜，
+      就不该继续盲目加数据；
+      应该转 VCT/搜索深度，或接受“小系统打不过强引擎”。
+    </p>
+  </div>
+
 </div>
 
 <h2>我们的想法变了什么</h2>
@@ -277,6 +341,14 @@
   <tr>
     <td>每轮 5 局也能训</td>
     <td>那是冒烟测试；标准是每轮 100+ 局</td>
+  </tr>
+  <tr>
+    <td>数据越多越强</td>
+    <td>弱标签自博弈会退化；老师数据更值钱</td>
+  </tr>
+  <tr>
+    <td>val loss 好 = 实战强</td>
+    <td>gs200k val 更好，但对 v3 不如 gs80</td>
   </tr>
   <tr>
     <td>对随机 4-0 就说明强</td>
@@ -320,7 +392,9 @@
   <li><a href="架构图.html">架构数据流图</a></li>
   <li><a href="训练超参数.html">训练超参数表</a></li>
   <li><a href="训练日志.html">训练日志</a></li>
+  <li><a href="实验数据.csv">实验数据 CSV</a></li>
   <li><a href="实验记录/2026-12-12-大模型对比.html">大模型对比实验</a></li>
+  <li><a href="实验记录/2026-12-12-六选手车轮战.html">六选手车轮战</a></li>
 </ul>
 
 <footer>

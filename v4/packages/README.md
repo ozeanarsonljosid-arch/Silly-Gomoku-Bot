@@ -20,6 +20,8 @@ packages/
 | `s800` | s800 · 10 局自博弈 | `runs/katago_rl/large-kl02-s800/weights.pt` | 600 | ✅ |
 | `c100` | c100 · 100 局自博弈 | `runs/katago_rl/c-100x800/weights.pt` | 600 | ✅ |
 | `good-student-80k` | good-student · 80k 纯蒸馏 | `runs/katago/good-student-80k/weights.pt` | 600 | ✅ |
+| `good-student-200k` | good-student · 200k 纯蒸馏 | `runs/katago/good-student-200k/weights.pt` | 600 | ✅ |
+| `gs80-c100` | gs80 + c100 自博弈 | `runs/katago_rl/gs80-c100/weights.pt` | 600 | ✅ |
 | `c200` | c200 · 200 局自博弈（实验） | `runs/katago_rl/c-200x800/weights.pt` | 600 | ✅ |
 | `ref-large` | ref-large · 仅 KataGo 预训练 | `runs/katago/ref-large-20x1000/weights.pt` | 600 | ✅ |
 | `v3-teacher` | v3-teacher · 早期蒸馏 | `runs/pretrain/v3-teacher/weights.pt` | 600 | ❌ |

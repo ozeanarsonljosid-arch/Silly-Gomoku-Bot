@@ -44,13 +44,13 @@
   <tr><td>模型</td><td><b>OzeanNetLarge</b></td><td>128 通道 × 2 残差块</td></tr>
   <tr><td>参数量</td><td>603,650</td><td>旧模型 60,610</td></tr>
   <tr><td>权重</td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>800 自博弈 + reference KL</td></tr>
-  <tr><td>每步 MCTS 模拟</td><td><b>600</b></td><td><code>settings.SIMULATIONS</code></td></tr>
+  <tr><td>每步 MCTS 模拟</td><td><b>600 默认</b></td><td>网页滑块 100~3000；默认 <code>settings.SIMULATIONS</code></td></tr>
   <tr><td>PUCT 系数</td><td>1.5</td><td><code>c_puct</code></td></tr>
   <tr><td>护栏</td><td>开</td><td>成五/堵五/活四制造点</td></tr>
   <tr><td>VCF</td><td>开</td><td>200 ms / 深度 8</td></tr>
   <tr><td>前两步噪声</td><td>ε = 0.3</td><td>只对电脑前两次落子</td></tr>
   <tr><td>中心随机开局</td><td>关</td><td><code>WEB_RANDOM_OPENING=False</code></td></tr>
-  <tr><td>人机棋谱</td><td>写文件</td><td>结束后写 <code>runs/human_games/*.json</code></td></tr>
+  <tr><td>人机棋谱</td><td>写文件</td><td>结束后写 <code>humanplay/&lt;package_id&gt;/*.json</code></td></tr>
 </table>
 
 <h2>二、模型结构</h2>
@@ -83,6 +83,18 @@
 <div class="note">
   <b>注意：</b>这是当前大模型的 reference 预训练。
   更早的 60k 模型使用 20 shard × 4,000 = 79,872 条，3 epoch。
+</div>
+
+<h2>三·补充、good-student 纯蒸馏</h2>
+<table>
+  <tr><th>阶段</th><th>数据</th><th>epoch</th><th>初始化</th><th>val policy</th><th>val value</th><th>对 v3</th></tr>
+  <tr><td>gs80</td><td>20 × 4,000 = 79,872</td><td>2</td><td>ref-large</td><td><b>2.835</b></td><td>0.604</td><td>9-11</td></tr>
+  <tr><td>gs200k</td><td>新增 120k，累计 200k</td><td>2</td><td>gs80</td><td><b>2.738</b></td><td><b>0.572</b></td><td>8-12</td></tr>
+  <tr><td>gs500k</td><td>新增 300k，累计 500k</td><td>2</td><td>gs200k</td><td>训练中</td><td>训练中</td><td>待测</td></tr>
+</table>
+<div class="note">
+  <b>协议：</b>纯监督 CE + MSE；不做自博弈、不做 KL。
+  三段数据互不重叠：0~4k、4k~10k、10k~25k。
 </div>
 
 <h2>四、Reference KL 自博弈（s800）</h2>
@@ -127,11 +139,12 @@
   <tr><th>项</th><th>值</th></tr>
   <tr><td>固定战术题</td><td>8 道</td></tr>
   <tr><td>战术题模拟</td><td>10</td></tr>
-  <tr><td>head-to-head 局数</td><td>每对手 6 局（当前小样本）</td></tr>
+  <tr><td>head-to-head 局数</td><td>常规 20 局；关键结果再确认</td></tr>
+  <tr><td>开局</td><td>中心附近随机前 2 手</td></tr>
   <tr><td>v4 实战模拟</td><td>600</td></tr>
   <tr><td>v3 default</td><td>2,000 ms / 深度 6 / 带采样</td></tr>
   <tr><td>v1</td><td>depth 2，αβ，endgame_limit=10</td></tr>
-  <tr><td>颜色</td><td>交替黑白</td></tr>
+  <tr><td>颜色</td><td>交替黑白；每组 10 黑 10 白</td></tr>
   <tr><td>随机种子</td><td>42 / 123</td></tr>
 </table>
 
@@ -144,14 +157,19 @@
   <tr><td>大模型 800</td><td>800</td><td>2</td><td>100</td><td>1 / 6</td></tr>
   <tr><td>大模型 800 + 600 实战</td><td>800</td><td>2</td><td>600</td><td>2 / 6</td></tr>
   <tr><td>再加 VCF</td><td>800</td><td>2</td><td>600</td><td><b>3 / 6</b></td></tr>
-  <tr><td>C：100 局/轮</td><td>800</td><td>2</td><td>600 + VCF</td><td>1 / 6（直接对 s800 10-10）</td></tr>
+  <tr><td>C：100 局/轮</td><td>800</td><td>2</td><td>600 + VCF</td><td>6 / 14</td></tr>
+  <tr><td>c200：200 局</td><td>800</td><td>2</td><td>600 + VCF</td><td>8 / 12</td></tr>
+  <tr><td>gs80：纯蒸馏 80k</td><td>—</td><td>2</td><td>600 + VCF</td><td><b>9 / 11</b></td></tr>
+  <tr><td>gs200k：纯蒸馏 200k</td><td>—</td><td>2</td><td>600 + VCF</td><td>8 / 12</td></tr>
+  <tr><td>gs80-c100：自博弈</td><td>800</td><td>2</td><td>600 + VCF</td><td>7 / 13</td></tr>
 </table>
 
 <h2>八、一句话</h2>
-<pre>线上：603k 大模型 + 600 MCTS + 护栏 + VCF + 前两步 ε=0.3
-预训练：20 shard × 1k，2 epoch，lr 1e-3
-KL：800 自博弈，lr 1e-4，β=0.2，25% KataGo 回放
-评估：8 道战术 + 6 局 head-to-head（样本仍小）</pre>
+<pre>线上：603k + 滑块 100~3000 MCTS + 护栏 + VCF + 前两步 ε=0.3
+预训练：ref-large 20×1k，2 epoch，lr 1e-3
+good-student：80k → 200k → 500k，2 epoch，lr 1e-4
+KL：800 自博弈，lr 1e-4，β=0.2，25% KataGo-Gomoku 回放
+评估：8 道战术 + 20 局 head-to-head + 随机开局</pre>
 
 <footer>
   Ozean-v4 训练超参数表 · 2026-12-12 ·

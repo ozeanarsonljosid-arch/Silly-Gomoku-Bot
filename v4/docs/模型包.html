@@ -56,7 +56,7 @@
 <h2>二、packages.json</h2>
 <p>只记录包 id 的顺序：</p>
 <pre>{
-  "packages": ["s800", "c100", "good-student-80k", "c200", "v3-teacher", "ref-large"]
+  "packages": ["s800", "c100", "good-student-80k", "good-student-200k", "gs80-c100", "c200", "v3-teacher", "ref-large"]
 }</pre>
 
 <h2>三、package.json</h2>
@@ -82,12 +82,14 @@
 <h2>四、当前包</h2>
 <table>
   <tr><th>id</th><th>权重</th><th>说明</th></tr>
-  <tr><td><code>s800</code></td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>当前网页默认</td></tr>
-  <tr><td><code>c100</code></td><td><code>runs/katago_rl/c-100x800/weights.pt</code></td><td>100 局实验；直接对 s800 10-10</td></tr>
-  <tr><td><code>good-student-80k</code></td><td><code>runs/katago/good-student-80k/weights.pt</code></td><td>80k 纯蒸馏；val policy 2.835；对 v3 9-11</td></tr>
-  <tr><td><code>c200</code></td><td><code>runs/katago_rl/c-200x800/weights.pt</code></td><td>200 局实验；对 v3 8-12，对 c100 下风</td></tr>
-  <tr><td><code>ref-large</code></td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td><td>KataGo 监督预训练，未 KL</td></tr>
-  <tr><td><code>v3-teacher</code></td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td><td>v3-teacher · 早期蒸馏</td></tr>
+  <tr><td><code>s800</code></td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>当前网页默认；10 局自博弈</td></tr>
+  <tr><td><code>c100</code></td><td><code>runs/katago_rl/c-100x800/weights.pt</code></td><td>100 局自博弈；对 v3 6-14</td></tr>
+  <tr><td><code>good-student-80k</code></td><td><code>runs/katago/good-student-80k/weights.pt</code></td><td>80k 纯蒸馏；val 2.835；对 v3 9-11</td></tr>
+  <tr><td><code>good-student-200k</code></td><td><code>runs/katago/good-student-200k/weights.pt</code></td><td>累计 200k；val 2.738；对 v3 8-12</td></tr>
+  <tr><td><code>gs80-c100</code></td><td><code>runs/katago_rl/gs80-c100/weights.pt</code></td><td>gs80 + 100 局自博弈；对 v3 7-13</td></tr>
+  <tr><td><code>c200</code></td><td><code>runs/katago_rl/c-200x800/weights.pt</code></td><td>200 局自博弈；对 v3 8-12</td></tr>
+  <tr><td><code>ref-large</code></td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td><td>KataGo-Gomoku 监督预训练，未 KL</td></tr>
+  <tr><td><code>v3-teacher</code></td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td><td>v3 早期蒸馏，弱</td></tr>
 </table>
 
 <h2>五、API</h2>
@@ -95,22 +97,28 @@
   <tr><th>接口</th><th>作用</th></tr>
   <tr><td><code>GET /v1/packages</code></td><td>列出模型包、模拟数、人机局数</td></tr>
   <tr><td><code>GET /v1/packages/&lt;id&gt;/games</code></td><td>该包的人机棋谱</td></tr>
-  <tr><td><code>POST /v1/games {package_id, human_color}</code></td><td>用指定包开局</td></tr>
+  <tr><td><code>POST /v1/games {package_id, human_color, simulations}</code></td><td>用指定包开局；simulations 可覆盖包默认值</td></tr>
 </table>
 
 <p>旧接口仍兼容：</p>
 <pre>POST /v1/games {model_id: "random", human_color: 1}</pre>
 
 <h2>六、网页</h2>
-<p>下拉框现在由 <code>/v1/packages</code> 动态填充：</p>
-<pre>s800 · 10 局自博弈（600 模拟）
-c100 · 100 局自博弈（600 模拟）
-ref-large · 仅 KataGo 预训练（600 模拟）
-v3-teacher · 早期蒸馏（600 模拟）
+<p>下拉框由 <code>/v1/packages</code> 动态填充：</p>
+<pre>s800 · 10 局自博弈
+c100 · 100 局自博弈
+good-student · 80k 纯蒸馏
+good-student · 200k 纯蒸馏
+gs80 + c100 自博弈
+c200 · 200 局自博弈
+v3-teacher · 早期蒸馏
+ref-large · 仅 KataGo-Gomoku 预训练
 random（随机）</pre>
 
-<p>页面副标题显示当前包的：</p>
-<pre>名称 · 模拟数 · VCF/无 VCF · 权重文件名</pre>
+<p>网页还有“思考强度”滑块：</p>
+<pre>100 ~ 3000，步长 100，默认 600
+实际每步 MCTS 以滑块为准；
+参数包里的 simulations 只是默认值。</pre>
 
 <h2>七、人机棋谱</h2>
 <p>每局结束写：</p>
@@ -120,6 +128,7 @@ random（随机）</pre>
   "game_id": "...",
   "package_id": "s800",
   "model_id": "s800",
+  "simulations": 600,
   "weights": ".../large-kl02-s800/weights.pt",
   "human_color": 1,
   "moves": [[7,7], ...],

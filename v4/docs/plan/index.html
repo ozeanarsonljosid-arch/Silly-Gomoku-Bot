@@ -318,13 +318,48 @@ model.to(device)</pre>
     <td><b>P20 ✅</b> 600 实战 + 棋谱</td>
     <td>600 模拟对 v3；人机局内存/JSON</td>
     <td><code>server.py</code>、<code>settings.py</code></td>
-    <td>v3 2/6；结束后写 <code>runs/human_games</code></td>
+    <td>v3 2/6；结束后写 <code>humanplay/&lt;package_id&gt;</code></td>
   </tr>
   <tr>
     <td><b>P21 ✅</b> VCF 战术求解</td>
     <td>连续冲四，MCTS 前先算杀</td>
     <td><code>vcf.py</code></td>
     <td>v3 2/6→3/6；每步 200ms</td>
+  <tr>
+    <td><b>P22 ✅</b> 数据量 scaling</td>
+    <td>c100 / c200 各 800 模拟</td>
+    <td><code>train/katago_rl.py</code></td>
+    <td>c100 6-14、c200 8-12 v3；数据翻倍未质变</td>
+  </tr>
+  <tr>
+    <td><b>P23 ✅</b> good-student</td>
+    <td>80k 纯蒸馏，warm-start ref-large</td>
+    <td><code>train/katago_pretrain.py</code></td>
+    <td>val 2.835；15-5 s800、17-3 c100、9-11 v3</td>
+  </tr>
+  <tr>
+    <td><b>P24 ✅</b> 200k 纯蒸馏</td>
+    <td>80k + 120k 不重叠切片</td>
+    <td><code>--offset-per-shard</code></td>
+    <td>val 2.738；对 v3 8-12，未超过 gs80</td>
+  </tr>
+  <tr>
+    <td><b>P25 ✅</b> 组合自博弈</td>
+    <td>gs80 + 100 局 × 800</td>
+    <td><code>train/katago_rl.py</code></td>
+    <td>val 3.057；对 v3 7-13，弱标签再次伤害</td>
+  </tr>
+  <tr>
+    <td><b>P26 ✅</b> 六选手车轮战</td>
+    <td>300 局，随机前 2 手</td>
+    <td><code>eval_round_robin.py</code></td>
+    <td>v3 73%、c100 60%、v1 56%、ref-large 55%、s800 46%、teacher 10%</td>
+  </tr>
+  <tr>
+    <td><b>P27 ✅</b> 网页体验</td>
+    <td>参数包下拉、思考强度滑块、humanplay</td>
+    <td><code>web/</code>、<code>api/server.py</code></td>
+    <td>100~3000 模拟可调；每个包独立棋谱目录</td>
   </tr>
 </table>
 

@@ -31,10 +31,12 @@ P19：800 模拟重训（876 秒；v3 1/6，v1 6/6；网页 600）
 P20：600 实战 + 人机棋谱（89 passed；v3 2/6；人机对局写 JSON）
 P21：VCF 战术求解（94 passed；600 模拟下 v3 2/6→3/6；每步 200ms）
 P22：100 局/轮 C 实验（3,090 样本；直接对 s800 10-10；对 v1/v3 差异疑似颜色/噪声）
-P23：多模型包（102 passed；网页可选 s800/c100/good-student-80k/c200/ref-large/v3-teacher；humanplay/<id>）
+P23：多模型包（104 passed；网页可选 s800/c100/gs80/gs200k/gs80-c100/c200/ref-large/v3-teacher；humanplay/<id>）
 P24：c200 上线（200 局实验；对 v3 8-12，对 c100 下风；保留供对照）
 P25：good-student-80k 上线（80k 纯蒸馏；val policy 2.835；对 v3 9-11）
-下一步：gs80-c100 / gs200k 对照
+P26：六选手车轮战（300 局；v3 73%、c100 60%、v1 56%、ref 55%、s800 46%）
+P27：网页参数包 + 思考强度滑块；humanplay/<id>
+下一步：gs500 全量训练 / 收尾
 ```
 
 ## 运行网页
