@@ -23,7 +23,7 @@ from pathlib import Path
 V4_ROOT = Path(__file__).resolve().parents[2]
 
 # ── 服务器 ────────────────────────────────────────────────
-HOST = "127.0.0.1"
+HOST = os.environ.get("OZEAN_HOST", "127.0.0.1")
 PORT = 8000
 
 # ── 搜索 ──────────────────────────────────────────────────

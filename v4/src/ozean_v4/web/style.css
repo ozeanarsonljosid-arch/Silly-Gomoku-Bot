@@ -10,13 +10,15 @@
   --wood-light: #d9a05b;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font-family: "Segoe UI", "Microsoft YaHei", monospace;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
   padding: 28px 14px;
@@ -42,8 +44,9 @@ select, button {
   padding: 8px 10px;
   font: inherit;
 }
-button { cursor: pointer; }
+button { cursor: pointer; touch-action: manipulation; }
 button:hover { border-color: var(--cyan); }
+.point { touch-action: manipulation; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 
 .status {
@@ -157,7 +160,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 12px; }
 
 @media (max-width: 560px) {
-  body { padding: 16px 8px; }
+  body {
+    padding: max(16px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+             max(16px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
   h1 { font-size: 20px; }
   .board { padding: 4%; }
+  select, button { font-size: 16px; }
+  .controls { gap: 8px; }
 }
