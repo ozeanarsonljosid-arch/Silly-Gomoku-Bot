@@ -157,7 +157,7 @@ function updateEngineInfo() {
   }
   const file = pkg.weights ? pkg.weights.split(/[\\/]/).pop() : "weights";
   engineInfoEl.textContent =
-    `${pkg.name} · ${pkg.simulations} 模拟 · ${pkg.use_vcf ? "VCF" : "无 VCF"} · ${file}`;
+    `${pkg.name} · 默认 ${pkg.simulations} 模拟 · 实际以滑块为准 · ${pkg.use_vcf ? "VCF" : "无 VCF"} · ${file}`;
 }
 
 async function loadPackages() {
@@ -169,7 +169,7 @@ async function loadPackages() {
   for (const pkg of packages) {
     const option = document.createElement("option");
     option.value = pkg.id;
-    option.textContent = `${pkg.name}（${pkg.simulations} 模拟）`;
+    option.textContent = pkg.name;
     modelEl.appendChild(option);
   }
   const randomOption = document.createElement("option");
