@@ -35,6 +35,7 @@ USE_GUARD = True
 
 # VCF：连续冲四战术求解；在 MCTS 之前运行。
 USE_VCF = True
+USE_VCT = False
 VCF_TIME_MS = 200
 VCF_DEPTH = 8
 
