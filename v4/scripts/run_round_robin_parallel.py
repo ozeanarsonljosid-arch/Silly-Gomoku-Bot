@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -29,6 +30,11 @@ PAIRS = [
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="六组并行车轮战")
+    parser.add_argument("--games-per-pair", type=int, default=10)
+    parser.add_argument("--simulations", type=int, default=600)
+    args = parser.parse_args()
+
     registry = load_registry(ROOT)
     out_dir = ROOT / "runs" / "round_robin_parallel"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -47,8 +53,8 @@ def main() -> int:
             str(ROOT / "scripts" / "eval_model_match.py"),
             "--a", str(registry[a].weights),
             "--b", str(registry[b].weights),
-            "--games", "10",
-            "--simulations", "600",
+            "--games", str(args.games_per_pair),
+            "--simulations", str(args.simulations),
             "--out", str(out_path),
         ]
         if registry[a].use_vcf:
