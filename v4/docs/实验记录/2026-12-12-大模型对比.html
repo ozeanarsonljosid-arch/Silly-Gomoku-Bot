@@ -153,7 +153,20 @@ lr 1e-4，β=0.2，25% KataGo 回放</pre>
 
 
 
-<h2>十、下一步</h2>
+<h3>100 局一轮：结果反而退化</h3>
+<table>
+  <tr><th>配置</th><th>样本</th><th>val policy</th><th>val value</th><th>对 v3</th><th>对 v1</th></tr>
+  <tr><td>s800（10 局）</td><td>274</td><td>3.195 / 3.236</td><td>0.591 / 0.593</td><td>2/6（无 VCF）</td><td>6/6</td></tr>
+  <tr><td>s800 + VCF</td><td>274</td><td>3.195 / 3.236</td><td>0.591 / 0.593</td><td>3/6</td><td>6/6</td></tr>
+  <tr><td><b>C：100 局 + VCF</b></td><td><b>3,090</b></td><td>3.190</td><td class="bad">0.670</td><td class="bad">1/6</td><td class="bad">3/6</td></tr>
+</table>
+<p>
+  数据量约 11 倍，但 head-to-head 反而下降。
+  这说明“只增加自博弈局数”不等于变强；
+  弱标签会被放大，KL/回放不足以完全约束。
+</p>
+
+<h2>十一、下一步</h2>
 <ol>
   <li>VCF/战术求解器：补“算得深”；</li>
   <li>候选裁剪 / 树复用：让 100 模拟覆盖更有效；</li>

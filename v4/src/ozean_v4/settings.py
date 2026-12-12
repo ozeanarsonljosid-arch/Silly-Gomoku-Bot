@@ -57,7 +57,8 @@ WEB_OPENING_RADIUS = 2      # 以天元为中心，半径 2 的 5×5 区域
 # 手动指定：填绝对路径，例如：
 # WEIGHTS_PATH = r"D:\...\v4\runs\iterative\b-smoke\weights.pt"
 # 留 None：自动找 runs/experiments 和 runs/iterative 里最新的 weights.pt。
-WEIGHTS_PATH: str | None = None
+# 100 局 C 结果退化，先固定回 s800；要试 C 可临时改这里或 OZEAN_WEIGHTS。
+WEIGHTS_PATH: str | None = "runs\katago_rl\large-kl02-s800\weights.pt"
 
 
 def latest_weights() -> Path | None:
