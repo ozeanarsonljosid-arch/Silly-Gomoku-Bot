@@ -1,0 +1,8 @@
+{
+  "packages": [
+    "s800",
+    "c100",
+    "v3-teacher",
+    "ref-large"
+  ]
+}

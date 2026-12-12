@@ -8,3 +8,4 @@ pytest-cache-files-*/
 runs/
 uv.lock
 dataset/
+humanplay/

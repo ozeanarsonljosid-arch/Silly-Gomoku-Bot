@@ -1,0 +1,9 @@
+{
+  "id": "s800",
+  "name": "KataGo + KL（800 自博弈）",
+  "description": "603k 大模型；800 自博弈；600 实战模拟；VCF",
+  "weights": "runs/katago_rl/large-kl02-s800/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}

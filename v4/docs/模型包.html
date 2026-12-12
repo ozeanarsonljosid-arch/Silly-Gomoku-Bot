@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v4 模型包与人机棋谱</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.9; padding: 30px 18px 70px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .note.cyan { border-left-color: #22d3ee; background: rgba(34,211,238,.06); }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>v4 模型包与人机棋谱</h1>
+<div class="sub">一个包 = 一份权重 + 一组运行参数 + 独立的人机棋谱目录</div>
+
+<div class="note cyan">
+  <b>原则：</b>权重不复制；`packages/` 只放元数据，
+  通过路径指向 `runs/.../weights.pt`。
+</div>
+
+<h2>一、目录结构</h2>
+<pre>v4/
+├── packages/
+│   ├── packages.json
+│   ├── s800/package.json
+│   ├── c100/package.json
+│   ├── ref-large/package.json
+│   └── v3-teacher/package.json
+├── humanplay/
+│   ├── s800/
+│   │   └── 20261212-031654-15604865.json
+│   ├── c100/
+│   └── v3-teacher/
+└── runs/
+    └── .../weights.pt</pre>
+
+<h2>二、packages.json</h2>
+<p>只记录包 id 的顺序：</p>
+<pre>{
+  "packages": ["s800", "c100", "v3-teacher", "ref-large"]
+}</pre>
+
+<h2>三、package.json</h2>
+<p>每个包自己的元数据：</p>
+<pre>{
+  "id": "s800",
+  "name": "KataGo + KL（800 自博弈）",
+  "description": "603k 大模型；800 自博弈；600 实战模拟；VCF",
+  "weights": "runs/katago_rl/large-kl02-s800/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}</pre>
+
+<table>
+  <tr><th>字段</th><th>含义</th></tr>
+  <tr><td><code>weights</code></td><td>相对 v4/ 的权重路径，不复制文件</td></tr>
+  <tr><td><code>simulations</code></td><td>这个包每步 MCTS 模拟数</td></tr>
+  <tr><td><code>use_guard</code></td><td>是否启用战术护栏</td></tr>
+  <tr><td><code>use_vcf</code></td><td>是否启用连续冲四</td></tr>
+</table>
+
+<h2>四、当前包</h2>
+<table>
+  <tr><th>id</th><th>权重</th><th>说明</th></tr>
+  <tr><td><code>s800</code></td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>当前网页默认</td></tr>
+  <tr><td><code>c100</code></td><td><code>runs/katago_rl/c-100x800/weights.pt</code></td><td>100 局实验；直接对 s800 10-10</td></tr>
+  <tr><td><code>ref-large</code></td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td><td>KataGo 监督预训练，未 KL</td></tr>
+  <tr><td><code>v3-teacher</code></td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td><td>v3 蒸馏 warm-start</td></tr>
+</table>
+
+<h2>五、API</h2>
+<table>
+  <tr><th>接口</th><th>作用</th></tr>
+  <tr><td><code>GET /v1/packages</code></td><td>列出模型包、模拟数、人机局数</td></tr>
+  <tr><td><code>GET /v1/packages/&lt;id&gt;/games</code></td><td>该包的人机棋谱</td></tr>
+  <tr><td><code>POST /v1/games {package_id, human_color}</code></td><td>用指定包开局</td></tr>
+</table>
+
+<p>旧接口仍兼容：</p>
+<pre>POST /v1/games {model_id: "random", human_color: 1}</pre>
+
+<h2>六、网页</h2>
+<p>下拉框现在由 <code>/v1/packages</code> 动态填充：</p>
+<pre>KataGo + KL（800 自博弈）（600 模拟）
+100 局自博弈实验（600 模拟）
+KataGo reference（600 模拟）
+v3 蒸馏 warm-start（600 模拟）
+random（随机）</pre>
+
+<p>页面副标题显示当前包的：</p>
+<pre>名称 · 模拟数 · VCF/无 VCF · 权重文件名</pre>
+
+<h2>七、人机棋谱</h2>
+<p>每局结束写：</p>
+<pre>humanplay/&lt;package_id&gt;/&lt;时间&gt;-&lt;game_id前8位&gt;.json</pre>
+
+<pre>{
+  "game_id": "...",
+  "package_id": "s800",
+  "model_id": "s800",
+  "weights": ".../large-kl02-s800/weights.pt",
+  "human_color": 1,
+  "moves": [[7,7], ...],
+  "plies": 21,
+  "winner": 1,
+  "finished": true
+}</pre>
+
+<h2>八、安全</h2>
+<div class="note">
+  前端只能传 <code>package_id</code>；
+  不能传任意 <code>weights</code> 路径。
+  包必须在 <code>packages/packages.json</code> 里注册。
+</div>
+
+<h2>九、新增一个包</h2>
+<ol>
+  <li>把权重放进 <code>runs/...</code>；</li>
+  <li>建 <code>packages/&lt;id&gt;/package.json</code>；</li>
+  <li>把 id 加进 <code>packages/packages.json</code>；</li>
+  <li>重启 <code>launch.cmd</code>。</li>
+</ol>
+
+<footer>
+  v4 模型包 · 2026-12-12 ·
+  <a href="训练超参数.html">训练超参数</a> ·
+  <a href="模型架构.html">模型架构</a>
+</footer>
+</div>
+</body>
+</html>

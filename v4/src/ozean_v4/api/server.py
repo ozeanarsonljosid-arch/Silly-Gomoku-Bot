@@ -45,6 +45,7 @@ from ozean_v4.env.board import (
 )
 from ozean_v4.net.evaluator import NetEvaluator
 from ozean_v4.net.model import OzeanNet, load_model
+from ozean_v4.model_packages import ModelPackage, load_registry
 from ozean_v4.players import MCTSPlayer, RandomPlayer
 from ozean_v4 import settings
 
@@ -76,6 +77,9 @@ class Game:
     engine_move: tuple | None = None
     engine_moves: int = 0
     moves: list[tuple] = field(default_factory=list)
+    package_id: str = "legacy"
+    weights_path: Path | None = None
+    is_random: bool = False
 
 
 class GameHTTPServer(ThreadingHTTPServer):
@@ -96,6 +100,7 @@ class GameHTTPServer(ThreadingHTTPServer):
         opening_radius: int = 2,
         save_human_games: bool = False,
         human_games_dir=None,
+        packages_dir=None,
     ) -> None:
         super().__init__(address, handler)
         self.simulations = simulations
@@ -107,6 +112,11 @@ class GameHTTPServer(ThreadingHTTPServer):
         self.opening_radius = opening_radius
         self.save_human_games = save_human_games
         self.human_games_dir = Path(human_games_dir) if human_games_dir else None
+
+        # 模型包注册表；默认用 settings.PACKAGES_DIR 的父目录（v4/）。
+        package_root = Path(packages_dir) if packages_dir else settings.PACKAGES_DIR.parent
+        self.packages = load_registry(package_root)
+        self._package_cache: dict[str, tuple[ModelPackage, NetEvaluator]] = {}
 
         # 建网络；如果给了权重文件，就按 state_dict 形状选择架构。
         self.weights_path = Path(weights_path) if weights_path else None
@@ -121,6 +131,16 @@ class GameHTTPServer(ThreadingHTTPServer):
         self.evaluator = NetEvaluator(model)
         # game_id -> Game
         self.games: dict[str, Game] = {}
+
+    def package_runtime(self, package_id: str):
+        """懒加载一个模型包；返回 (package, evaluator)。"""
+        if package_id in self._package_cache:
+            return self._package_cache[package_id]
+        package = self.packages[package_id]
+        model = load_model(package.weights)
+        evaluator = NetEvaluator(model)
+        self._package_cache[package_id] = (package, evaluator)
+        return package, evaluator
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -179,6 +199,26 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/v1/packages":
+            items = []
+            for package in self.server.packages.values():
+                item = package.public()
+                item["games"] = len(_package_games(
+                    self.server.human_games_dir, package.id
+                ))
+                items.append(item)
+            self._send_json({"packages": items})
+            return
+
+        if path.startswith("/v1/packages/") and path.endswith("/games"):
+            package_id = path.removeprefix("/v1/packages/").removesuffix("/games")
+            if package_id not in self.server.packages:
+                self._error("未知模型包", 404)
+                return
+            games = _package_games(self.server.human_games_dir, package_id)
+            self._send_json({"package_id": package_id, "games": games})
+            return
+
         if path.startswith("/v1/games/"):
             game_id = path.removeprefix("/v1/games/")
             game = self.server.games.get(game_id)
@@ -228,39 +268,82 @@ class Handler(BaseHTTPRequestHandler):
             self._error("请求体不是合法 JSON")
             return
 
-        model_id = body.get("model_id", MODEL_OZEAN)
+        package_id = body.get("package_id")
+        model_id = body.get("model_id")
         human_color = body.get("human_color", BLACK)
 
-        if model_id not in MODEL_IDS:
-            self._error(f"未知模型: {model_id}")
-            return
         if human_color not in (BLACK, WHITE):
             self._error("human_color 只能是 1（黑）或 2（白）")
             return
 
+        # 兼容旧的 model_id；新前端传 package_id。
+        if package_id is None:
+            if model_id == MODEL_RANDOM:
+                package_id = MODEL_RANDOM
+            elif model_id in self.server.packages:
+                package_id = model_id
+            elif model_id in (None, MODEL_OZEAN):
+                package_id = "s800" if "s800" in self.server.packages else None
+            else:
+                package_id = model_id
+
         game_id = uuid.uuid4().hex
-        if model_id == MODEL_OZEAN:
-            player = MCTSPlayer(
-                self.server.evaluator,
-                simulations=self.server.simulations,
-                use_guard=self.server.use_guard,
-                use_vcf=settings.USE_VCF,
-                vcf_time_ms=settings.VCF_TIME_MS,
-                vcf_depth=settings.VCF_DEPTH,
-                dirichlet_epsilon=self.server.noise_epsilon,
-                rng=random.Random(game_id),
+
+        if package_id == MODEL_RANDOM:
+            game = Game(
+                game_id=game_id,
+                position=new_game(),
+                human_color=human_color,
+                model_id=MODEL_RANDOM,
+                player=RandomPlayer(rng=random.Random(game_id)),
+                package_id=MODEL_RANDOM,
+                is_random=True,
+            )
+        elif package_id in self.server.packages:
+            package, evaluator = self.server.package_runtime(package_id)
+            game = Game(
+                game_id=game_id,
+                position=new_game(),
+                human_color=human_color,
+                model_id=package_id,
+                player=MCTSPlayer(
+                    evaluator,
+                    simulations=package.simulations,
+                    use_guard=package.use_guard,
+                    use_vcf=package.use_vcf,
+                    vcf_time_ms=settings.VCF_TIME_MS,
+                    vcf_depth=settings.VCF_DEPTH,
+                    dirichlet_epsilon=self.server.noise_epsilon,
+                    rng=random.Random(game_id),
+                ),
+                package_id=package_id,
+                weights_path=package.weights,
+            )
+        elif package_id is None and self.server.weights_path is not None:
+            # 没有 packages/ 时的旧行为。
+            game = Game(
+                game_id=game_id,
+                position=new_game(),
+                human_color=human_color,
+                model_id=MODEL_OZEAN,
+                player=MCTSPlayer(
+                    self.server.evaluator,
+                    simulations=self.server.simulations,
+                    use_guard=self.server.use_guard,
+                    use_vcf=settings.USE_VCF,
+                    vcf_time_ms=settings.VCF_TIME_MS,
+                    vcf_depth=settings.VCF_DEPTH,
+                    dirichlet_epsilon=self.server.noise_epsilon,
+                    rng=random.Random(game_id),
+                ),
+                package_id="legacy",
+                weights_path=self.server.weights_path,
             )
         else:
-            player = RandomPlayer(rng=random.Random(game_id))
+            self._error(f"未知模型包: {package_id}")
+            return
 
-        position = new_game()
-        game = Game(
-            game_id=game_id,
-            position=position,
-            human_color=human_color,
-            model_id=model_id,
-            player=player,
-        )
+        position = game.position
 
         # 人执白：电脑执黑，先下一手。
         if human_color == WHITE:
@@ -277,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
         use_noise = (
             self.server.noise
             and game.engine_moves < self.server.noise_plies
-            and game.model_id == MODEL_OZEAN
+            and not game.is_random
         )
 
         move = None
@@ -285,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
         # 电脑第一手：中心附近随机，避免每局完全相同。
         if (
             self.server.random_opening
-            and game.model_id == MODEL_OZEAN
+            and not game.is_random
             and game.engine_moves == 0
         ):
             candidates = _opening_candidates(
@@ -297,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
                 move = rng.choice(candidates)
 
         if move is None:
-            if game.model_id == MODEL_OZEAN:
+            if not game.is_random:
                 move, _ = game.player.choose_with_pi(
                     game.position,
                     add_noise=use_noise,
@@ -351,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
             _save_human_game(
                 game,
                 self.server.human_games_dir,
-                weights_path=self.server.weights_path,
+                weights_path=game.weights_path,
                 enabled=self.server.save_human_games,
             )
 
@@ -363,6 +446,7 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "game_id": game.game_id,
             "model_id": game.model_id,
+            "package_id": game.package_id,
             "human_color": game.human_color,
             "engine_move": list(game.engine_move) if game.engine_move else None,
             "moves": [list(move) for move in game.moves],
@@ -379,7 +463,7 @@ def _save_human_game(game: Game, directory, *, weights_path=None, enabled=True) 
     if not enabled or directory is None:
         return
 
-    directory = Path(directory)
+    directory = Path(directory) / game.package_id
     directory.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     path = directory / f"{stamp}-{game.game_id[:8]}.json"
@@ -387,6 +471,7 @@ def _save_human_game(game: Game, directory, *, weights_path=None, enabled=True) 
     payload = {
         "game_id": game.game_id,
         "model_id": game.model_id,
+        "package_id": game.package_id,
         "weights": str(weights_path) if weights_path else None,
         "human_color": game.human_color,
         "moves": [list(move) for move in game.moves],
@@ -399,6 +484,28 @@ def _save_human_game(game: Game, directory, *, weights_path=None, enabled=True) 
         json.dumps(payload, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+
+
+
+def _package_games(base_dir, package_id: str) -> list[dict]:
+    """读取 humanplay/<package_id>/ 下的 JSON，最新的在前。"""
+    if base_dir is None:
+        return []
+    directory = Path(base_dir) / package_id
+    if not directory.is_dir():
+        return []
+    files = sorted(
+        directory.glob("*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    games = []
+    for path in files[:100]:
+        try:
+            games.append(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return games
 
 
 
@@ -467,6 +574,7 @@ def make_server(
     opening_radius: int = 2,
     save_human_games: bool = False,
     human_games_dir=None,
+    packages_dir=None,
 ) -> GameHTTPServer:
     """创建服务器（不启动 serve_forever）。测试用 port=0 拿随机端口。"""
     return GameHTTPServer(
@@ -482,6 +590,7 @@ def make_server(
         opening_radius=opening_radius,
         save_human_games=save_human_games,
         human_games_dir=human_games_dir,
+        packages_dir=packages_dir,
     )
 
 
@@ -509,6 +618,7 @@ def main() -> None:
         opening_radius=settings.WEB_OPENING_RADIUS,
         save_human_games=settings.SAVE_HUMAN_GAMES,
         human_games_dir=settings.HUMAN_GAMES_DIR,
+        packages_dir=settings.PACKAGES_DIR.parent,
     )
     host, port = server.server_address
     print(f"Ozean-v4 网页：http://{host}:{port}/")
@@ -516,6 +626,7 @@ def main() -> None:
         print(f"已加载权重：{server.weights_path}")
     else:
         print("未加载训练权重（随机初始化）")
+    print("模型包：" + ", ".join(server.packages) if server.packages else "模型包：无（legacy）")
     print(
         f"模拟次数：{server.simulations}   护栏：{server.use_guard}   "
         f"开局噪声：{server.noise}（前 {server.noise_plies} 手，ε={server.noise_epsilon}）   "

@@ -93,7 +93,7 @@ async function newGame() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model_id: modelEl.value,
+        package_id: modelEl.value,
         human_color: Number(colorEl.value),
       }),
     });
@@ -140,24 +140,56 @@ async function playMove(row, col) {
   }
 }
 
-async function loadEngineInfo() {
-  try {
-    const response = await fetch("/v1/models");
-    const data = await response.json();
-    const model = data.models.find((item) => item.id === "ozean-v4");
-    if (!model) return;
-    if (model.trained) {
-      const name = model.weights ? model.weights.split(/[\\/]/).pop() : "weights";
-      engineInfoEl.textContent = `小 CNN + MCTS · 已加载训练权重（${name}）`;
-    } else {
-      engineInfoEl.textContent = "小 CNN + MCTS · 随机权重（未训练）";
-    }
-  } catch (_) {
-    // 服务器不可用时保持默认文案。
+let packages = [];
+
+function selectedPackage() {
+  return packages.find((item) => item.id === modelEl.value) || null;
+}
+
+function updateEngineInfo() {
+  const pkg = selectedPackage();
+  if (!pkg) {
+    engineInfoEl.textContent = "随机玩家";
+    return;
   }
+  const file = pkg.weights ? pkg.weights.split(/[\\/]/).pop() : "weights";
+  engineInfoEl.textContent =
+    `${pkg.name} · ${pkg.simulations} 模拟 · ${pkg.use_vcf ? "VCF" : "无 VCF"} · ${file}`;
+}
+
+async function loadPackages() {
+  const response = await fetch("/v1/packages");
+  const data = await response.json();
+  packages = Array.isArray(data.packages) ? data.packages : [];
+
+  modelEl.innerHTML = "";
+  for (const pkg of packages) {
+    const option = document.createElement("option");
+    option.value = pkg.id;
+    option.textContent = `${pkg.name}（${pkg.simulations} 模拟）`;
+    modelEl.appendChild(option);
+  }
+  const randomOption = document.createElement("option");
+  randomOption.value = "random";
+  randomOption.textContent = "random（随机）";
+  modelEl.appendChild(randomOption);
+
+  if (!modelEl.value && packages.length > 0) {
+    modelEl.value = packages[0].id;
+  }
+  updateEngineInfo();
+}
+
+async function init() {
+  try {
+    await loadPackages();
+  } catch (error) {
+    engineInfoEl.textContent = `参数包加载失败：${error.message}`;
+  }
+  render();
+  await newGame();
 }
 
 newGameEl.addEventListener("click", newGame);
-loadEngineInfo();
-render();
-newGame();
+modelEl.addEventListener("change", updateEngineInfo);
+init();

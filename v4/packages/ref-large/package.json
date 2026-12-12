@@ -1,0 +1,9 @@
+{
+  "id": "ref-large",
+  "name": "KataGo reference",
+  "description": "603k；KataGo 监督预训练；未做 KL 自博弈",
+  "weights": "runs/katago/ref-large-20x1000/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}

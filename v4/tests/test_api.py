@@ -226,7 +226,7 @@ def test_finished_human_game_is_written():
             enabled=True,
         )
 
-        files = list(run_dir.glob("*.json"))
+        files = list(run_dir.rglob("*.json"))
         assert len(files) == 1
         payload = json.loads(files[0].read_text(encoding="utf-8"))
         assert payload["moves"][0] == [7, 3]
@@ -238,4 +238,35 @@ def test_finished_human_game_is_written():
             root.rmdir()
         except OSError:
             pass
+
+def test_packages_endpoint_lists_registered_models(server):
+    status, data = request_json(server, "GET", "/v1/packages")
+
+    assert status == 200
+    ids = {item["id"] for item in data["packages"]}
+    assert {"s800", "c100", "v3-teacher", "ref-large"} <= ids
+    for item in data["packages"]:
+        assert item["simulations"] > 0
+        assert item["games"] >= 0
+
+
+def test_create_game_with_package_id(server):
+    status, data = request_json(
+        server,
+        "POST",
+        "/v1/games",
+        {"package_id": "random", "human_color": 1},
+    )
+
+    assert status == 201
+    assert data["package_id"] == "random"
+    assert data["moves"] == []
+
+
+def test_package_games_endpoint_is_empty_or_list(server):
+    status, data = request_json(server, "GET", "/v1/packages/s800/games")
+
+    assert status == 200
+    assert data["package_id"] == "s800"
+    assert isinstance(data["games"], list)
 

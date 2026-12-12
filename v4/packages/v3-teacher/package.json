@@ -1,0 +1,9 @@
+{
+  "id": "v3-teacher",
+  "name": "v3 蒸馏 warm-start",
+  "description": "60k；90 条 v3 搜索标签；早期实验版本",
+  "weights": "runs/pretrain/v3-teacher/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": false
+}
