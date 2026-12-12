@@ -350,7 +350,7 @@ value 头：GAP → FC 64 → 1 → tanh
     <h3>能玩，但还不是“强”</h3>
     <p>
       当前网页默认加载最新实验权重，
-      MCTS 30 次模拟，二级护栏开启。
+      MCTS 600 次模拟，二级护栏和 VCF 开启。
       它不会再漏一步胜负，也能防活三；
       但复杂双威胁、中盘大局观仍然弱。
     </p>
@@ -362,7 +362,105 @@ value 头：GAP → FC 64 → 1 → tanh
 
 </div>
 
-<h2>二、失败清单（比成功更有用）</h2>
+
+<h2>二、2026-12-12：数据 scaling 与 good-student</h2>
+
+<div class="entry">
+  <div class="when">阶段 22 · 100 局与 200 局自博弈</div>
+  <h3>自博弈数据翻倍，但没有质变</h3>
+  <p>
+    <code>c100</code>：100 局 × 800 模拟，3,090 条样本；
+    val policy 3.190，val value 0.670。</p>
+  <p>
+    <code>c200</code>：200 局 × 800 模拟，6,215 条样本；
+    val policy 3.182，val value 0.699。
+    对 v3 8-12，对 c100 7-13。</p>
+  <div class="note rose">
+    <b>第十二个教训：</b>局数翻倍，val policy 只改善 0.008，
+    val value 反而变差；自博弈数据量不是充分的。
+  </div>
+</div>
+
+<div class="entry">
+  <div class="when">阶段 23 · good-student 80k</div>
+  <h3>高质量老师数据，终于明显超过自博弈</h3>
+  <p>
+    从 <code>ref-large</code> 初始化，80k 纯蒸馏样本（20×4000），
+    2 epoch，batch 64，lr 1e-4。
+  </p>
+  <table>
+    <tr><th>指标</th><th>ref-large</th><th>gs80</th></tr>
+    <tr><td>val policy</td><td>3.098</td><td class="good">2.835</td></tr>
+    <tr><td>val value</td><td>0.601</td><td>0.604</td></tr>
+    <tr><td>裸战术</td><td>8/8</td><td>8/8</td></tr>
+  </table>
+  <p>
+    对局：<b>15-5 s800</b>，<b>17-3 c100</b>，<b>9-11 v3</b>。
+  </p>
+  <div class="note green">
+    <b>第十三个教训：</b>80k 纯蒸馏比 100/200 局弱标签自博弈更有效；
+    但 9-11 说明还差 v3 一层。
+  </div>
+</div>
+
+<div class="entry">
+  <div class="when">阶段 24 · good-student 200k</div>
+  <h3>继续加老师数据，验证指标更好，v3 没变好</h3>
+  <p>
+    80k + 120k 不重叠切片，累计 200k；
+    从 gs80 续训 2 epoch。
+    val policy <b>2.738</b>，val value <b>0.572</b>。
+  </p>
+  <p>
+    对 gs80：<b>12-7-1</b>；
+    对 v3：<b>8-12</b>，比 gs80 的 9-11 还少赢一局。
+  </p>
+  <div class="note rose">
+    <b>第十四个教训：</b>val 拟合更好 ≠ 对 v3 更强；
+    纯蒸馏到 200k 开始遇到 v3 这个搜索/战术瓶颈。
+  </div>
+</div>
+
+<div class="entry">
+  <div class="when">阶段 25 · gs80 + c100 自博弈</div>
+  <h3>把自博弈加回 good-student，验证指标又退化</h3>
+  <p>
+    从 gs80 初始化，100 局 × 800 模拟，
+    KL 0.2 + 25% KataGo 回放。
+    2,696 条样本，52.5 分钟。
+  </p>
+  <p>
+    val policy 3.057，val value 0.670，
+    比 gs80 的 2.835 / 0.604 明显变差。
+    对 gs80 / v3 的 20 局正在跑。
+  </p>
+  <div class="note">
+    <b>第十五个教训：</b>弱标签自博弈仍会把纯蒸馏模型拉回去；
+    自博弈不能无脑叠加。
+  </div>
+</div>
+
+<div class="entry">
+  <div class="when">阶段 26 · 六选手车轮战</div>
+  <h3>300 局排名：v3 第一，good-student 接近第一</h3>
+  <table>
+    <tr><th>选手</th><th>胜/负</th><th>胜率</th></tr>
+    <tr><td>v3</td><td>73-27</td><td class="good">73%</td></tr>
+    <tr><td>c100</td><td>60-40</td><td>60%</td></tr>
+    <tr><td>v1</td><td>56-44</td><td>56%</td></tr>
+    <tr><td>ref-large</td><td>55-45</td><td>55%</td></tr>
+    <tr><td>s800</td><td>46-54</td><td class="bad">46%</td></tr>
+    <tr><td>v3-teacher</td><td>10-90</td><td class="bad">10%</td></tr>
+  </table>
+  <p>完整表在 <a href="实验记录/2026-12-12-六选手车轮战.html">六选手车轮战</a>。</p>
+</div>
+
+<div class="note cyan">
+  <b>数据表：</b>所有训练/评估参数已整理为
+  <a href="实验数据.csv">实验数据.csv</a>，可用 Excel 直接打开。
+</div>
+
+<h2>三、失败清单（比成功更有用）</h2>
 <table>
   <tr><th>失败</th><th>原因</th><th>后来怎么处理</th></tr>
   <tr>
@@ -397,7 +495,7 @@ value 头：GAP → FC 64 → 1 → tanh
   </tr>
 </table>
 
-<h2>三、如果重来，我会先做这五件事</h2>
+<h2>四、如果重来，我会先做这五件事</h2>
 <ol>
   <li><b>先建战术测试集，再训练。</b>否则你不知道“变强”是什么。</li>
   <li><b>先做护栏，再做 scaling。</b>一步胜负不该用 2000 次模拟去学。</li>
@@ -406,7 +504,7 @@ value 头：GAP → FC 64 → 1 → tanh
   <li><b>蒸馏之后加 teacher KL。</b>否则自博弈会把老师冲掉。</li>
 </ol>
 
-<h2>四、留给未来自己的话</h2>
+<h2>五、留给未来自己的话</h2>
 <div class="card">
   <p class="big">
     “模型变强”不是一条曲线，是一串很具体的决定：
@@ -427,7 +525,7 @@ value 头：GAP → FC 64 → 1 → tanh
   </p>
 </div>
 
-<h2>五、相关记录</h2>
+<h2>六、相关记录</h2>
 <ul>
   <li><a href="实验记录/2026-12-11-P7-第一次实验.html">P7 第一次完整实验</a></li>
   <li><a href="实验记录/2026-12-11-B-迭代训练.html">B 迭代训练与收敛诊断</a></li>
