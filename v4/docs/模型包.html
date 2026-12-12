@@ -63,7 +63,7 @@
 <p>每个包自己的元数据：</p>
 <pre>{
   "id": "s800",
-  "name": "KataGo + KL（800 自博弈）",
+  "name": "s800 · 10 局自博弈",
   "description": "603k 大模型；800 自博弈；600 实战模拟；VCF",
   "weights": "runs/katago_rl/large-kl02-s800/weights.pt",
   "simulations": 600,
@@ -84,8 +84,9 @@
   <tr><th>id</th><th>权重</th><th>说明</th></tr>
   <tr><td><code>s800</code></td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>当前网页默认</td></tr>
   <tr><td><code>c100</code></td><td><code>runs/katago_rl/c-100x800/weights.pt</code></td><td>100 局实验；直接对 s800 10-10</td></tr>
+  <tr><td><code>c200</code></td><td><code>runs/katago_rl/c-200x800/weights.pt</code></td><td>200 局实验；对 v3 8-12，对 c100 下风</td></tr>
   <tr><td><code>ref-large</code></td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td><td>KataGo 监督预训练，未 KL</td></tr>
-  <tr><td><code>v3-teacher</code></td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td><td>v3 蒸馏 warm-start</td></tr>
+  <tr><td><code>v3-teacher</code></td><td><code>runs/pretrain/v3-teacher/weights.pt</code></td><td>v3-teacher · 早期蒸馏</td></tr>
 </table>
 
 <h2>五、API</h2>
@@ -101,10 +102,10 @@
 
 <h2>六、网页</h2>
 <p>下拉框现在由 <code>/v1/packages</code> 动态填充：</p>
-<pre>KataGo + KL（800 自博弈）（600 模拟）
-100 局自博弈实验（600 模拟）
-KataGo reference（600 模拟）
-v3 蒸馏 warm-start（600 模拟）
+<pre>s800 · 10 局自博弈（600 模拟）
+c100 · 100 局自博弈（600 模拟）
+ref-large · 仅 KataGo 预训练（600 模拟）
+v3-teacher · 早期蒸馏（600 模拟）
 random（随机）</pre>
 
 <p>页面副标题显示当前包的：</p>
