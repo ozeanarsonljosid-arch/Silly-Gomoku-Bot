@@ -39,6 +39,7 @@ from ozean_v4.env.board import (
     Position,
     describe,
     is_over,
+    legal_moves,
     new_game,
     play,
     winner,
@@ -381,10 +382,21 @@ class Handler(BaseHTTPRequestHandler):
 
         if move is None:
             if not game.is_random:
-                move, _ = game.player.choose_with_pi(
+                move, pi = game.player.choose_with_pi(
                     game.position,
                     add_noise=use_noise,
                 )
+                if (
+                    settings.WEB_OPENING_SAMPLE
+                    and game.engine_moves < settings.WEB_OPENING_SAMPLE_PLIES
+                ):
+                    rng = random.Random(f"{game.game_id}:sample:{game.engine_moves}")
+                    move = _sample_top_k(
+                        pi,
+                        game.position,
+                        settings.WEB_OPENING_TOP_K,
+                        rng,
+                    )
             else:
                 move = game.player.choose(game.position)
 
@@ -506,6 +518,20 @@ def _package_games(base_dir, package_id: str) -> list[dict]:
         except (OSError, json.JSONDecodeError):
             continue
     return games
+
+
+
+def _sample_top_k(pi, position, k: int, rng: random.Random):
+    """从 pi 的前 k 个合法点里随机选一个；战术 one-hot 不会被改。"""
+    legal = legal_moves(position)
+    ranked = sorted(legal, key=lambda move: pi[move[0] * SIZE + move[1]], reverse=True)
+    candidates = [
+        move for move in ranked[:k]
+        if pi[move[0] * SIZE + move[1]] > 0
+    ]
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else ranked[0]
+    return rng.choice(candidates)
 
 
 

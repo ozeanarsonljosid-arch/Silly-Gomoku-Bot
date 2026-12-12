@@ -270,3 +270,30 @@ def test_package_games_endpoint_is_empty_or_list(server):
     assert data["package_id"] == "s800"
     assert isinstance(data["games"], list)
 
+def test_top_k_sampling_keeps_choice_in_top_k():
+    import random
+    from ozean_v4.api.server import _sample_top_k
+    from ozean_v4.env.board import new_game
+
+    pi = [0.0] * 225
+    pi[7 * 15 + 7] = 0.5
+    pi[7 * 15 + 8] = 0.3
+    pi[6 * 15 + 6] = 0.2
+    position = new_game()
+    allowed = {(7, 7), (7, 8), (6, 6)}
+
+    for seed in range(20):
+        move = _sample_top_k(pi, position, 3, random.Random(seed))
+        assert move in allowed
+
+
+def test_top_k_sampling_does_not_override_one_hot():
+    import random
+    from ozean_v4.api.server import _sample_top_k
+    from ozean_v4.env.board import new_game
+
+    pi = [0.0] * 225
+    pi[7 * 15 + 7] = 1.0
+
+    assert _sample_top_k(pi, new_game(), 3, random.Random(0)) == (7, 7)
+

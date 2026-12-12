@@ -57,6 +57,11 @@ WEB_NOISE_PLIES = 2         # 只给前两步加噪声
 WEB_RANDOM_OPENING = False
 WEB_OPENING_RADIUS = 2      # 以天元为中心，半径 2 的 5×5 区域
 
+# 前两步从 MCTS 访问分布的前 K 名里随机选，保证开局有变化。
+WEB_OPENING_SAMPLE = True
+WEB_OPENING_SAMPLE_PLIES = 2
+WEB_OPENING_TOP_K = 3
+
 # ── 权重 ──────────────────────────────────────────────────
 # 手动指定：填绝对路径，例如：
 # WEIGHTS_PATH = r"D:\...\v4\runs\iterative\b-smoke\weights.pt"
