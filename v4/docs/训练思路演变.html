@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ozean-v4 训练思路演变</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.9; padding: 30px 18px 70px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 25px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 19px; margin: 30px 0 8px; color: #22d3ee; }
+  h3 { font-size: 15px; margin: 16px 0 4px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 24px; }
+  li { margin: 5px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .timeline { border-left: 2px solid #1e293b; margin: 12px 0 12px 8px; padding-left: 24px; }
+  .entry { position: relative; margin: 26px 0; }
+  .entry::before { content: ""; position: absolute; left: -31px; top: 8px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #22d3ee; box-shadow: 0 0 0 4px rgba(34,211,238,.12); }
+  .when { color: #22d3ee; font-size: 12px; letter-spacing: .04em; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .note.green { border-left-color: #34d399; background: rgba(52,211,153,.06); }
+  .note.rose { border-left-color: #fb7185; background: rgba(251,113,133,.06); }
+  .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px;
+          padding: 14px 18px; margin: 12px 0; }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 38px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Ozean-v4 训练思路演变</h1>
+<div class="sub">不是“一份最终方案”，而是“我们怎么一步步改想法”</div>
+
+<div class="note">
+  <b>一句话总览：</b>一开始以为“网络够大 + 训练够久 = 变强”；
+  后来发现：评估、战术、数据量、搜索，每一层都比单纯堆参数更重要。
+</div>
+
+<div class="timeline">
+
+  <div class="entry">
+    <div class="when">阶段 1 · 从 v3 到 v4</div>
+    <h3>当时的想法：手工特征限制了上限</h3>
+    <p>
+      v3 是 64 维窗口特征 + 线性权重 + αβ。
+      我们想验证：原始棋盘 + 小 CNN + MCTS 能不能自己学。
+    </p>
+    <pre>输入：3×15×15
+网络：3 层卷积，60,610 参数
+搜索：MCTS</pre>
+    <p><b>结果：</b>能跑通，但棋力很弱。</p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 2 · 第一次完整实验</div>
+    <h3>当时的想法：loss 降了，应该就变强了</h3>
+    <p>
+      5 局自博弈、388 条样本、8 epoch。
+    </p>
+    <table>
+      <tr><th>指标</th><th>训练前</th><th>训练后</th></tr>
+      <tr><td>policy loss</td><td>5.206</td><td>5.101</td></tr>
+      <tr><td>对随机</td><td>4-0</td><td>2-2</td></tr>
+    </table>
+    <div class="note rose">
+      <b>打脸：</b>loss 降了，对随机反而变差；
+      4 局评估根本不可信。
+    </div>
+    <p><b>改变：</b>开始怀疑“训练 loss”和“棋力”不是一回事。</p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 3 · 网页上的“蠢”</div>
+    <h3>当时的想法：网络应该能学会堵五</h3>
+    <p>
+      网页上最明显的问题：对方四连不堵、自己有五不赢。
+    </p>
+    <p>
+      先加一级护栏：<b>立刻成五 / 必须堵五</b>。
+    </p>
+    <p>
+      然后发现还不够：活三、活四制造点也漏。
+      再加二级护栏：<b>对手下一步能活四 → 提前占</b>。
+    </p>
+    <div class="note green">
+      <b>改变：</b>不是所有“蠢”都要靠训练；
+      有些是规则层没兜底。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 4 · 加模拟数</div>
+    <h3>当时的想法：10 次模拟太少，加到 2000</h3>
+    <p>做 8 道战术题，扫描 10 / 50 / 100 / 300 / 1000 / 2000。</p>
+    <table>
+      <tr><th>模拟数</th><th>战术通过</th><th>每步耗时</th></tr>
+      <tr><td>10</td><td>2 / 8</td><td>17 ms</td></tr>
+      <tr><td>300</td><td>3 / 8</td><td>469 ms</td></tr>
+      <tr><td>2000</td><td>4 / 8</td><td>3168 ms</td></tr>
+    </table>
+    <div class="note rose">
+      <b>打脸：</b>2000 模拟、3.2 秒/步，仍然不堵五。
+      225 个根分支 × 225 个回应，覆盖成本太高。
+    </div>
+    <p>
+      <b>改变：</b>模拟数不是万能钥匙；
+      开始加二级护栏、做战术题、看“有效覆盖”。
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 5 · 蒸馏 v3</div>
+    <h3>当时的想法：先有一个好老师，再自博弈</h3>
+    <p>
+      用 v3 的 64 维线性 + 搜索生成 teacher π，
+      监督预训练 v4。
+    </p>
+    <table>
+      <tr><th>指标</th><th>结果</th></tr>
+      <tr><td>policy loss</td><td>5.18 → 3.37</td></tr>
+      <tr><td>裸战术</td><td>0/8 → 2/8</td></tr>
+    </table>
+    <p>然后从蒸馏权重继续 10 模拟自博弈：</p>
+    <div class="note rose">
+      <b>打脸：</b>验证 policy 2.74 → 3.15；
+      自博弈把老师教的东西冲掉了。
+    </div>
+    <p>
+      <b>改变：</b>蒸馏只能当 warm-start；
+      自博弈需要 reference KL 或更高质量标签。
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 6 · KataGo 蒸馏数据</div>
+    <h3>当时的想法：老师更大，先验会更好</h3>
+    <p>
+      fs15x、20 个 shard、79,872 条，
+      73M 老师标注 policy/value。
+    </p>
+    <table>
+      <tr><th>指标</th><th>训练前</th><th>训练后</th></tr>
+      <tr><td>val policy</td><td>5.276</td><td class="good">3.271</td></tr>
+      <tr><td>裸战术</td><td>1/8</td><td class="good">8/8</td></tr>
+    </table>
+    <p>
+      再跑 reference KL + 25% KataGo 回放：
+      战术保持 8/8，但对 v3 仍然 0/6。
+    </p>
+    <div class="note">
+      <b>改变：</b>“先验强”≠“完整对局强”；
+      搜索/评估是另一条瓶颈。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 7 · 扩大模型</div>
+    <h3>当时的想法：参数 ×10，应该能明显变强</h3>
+    <p>
+      128 通道 × 2 残差块，603,650 参数。
+      同一批 19,968 条数据：
+    </p>
+    <table>
+      <tr><th>模型</th><th>val policy</th><th>对 v1</th><th>对 v3</th></tr>
+      <tr><td>60k</td><td>3.433</td><td>3/6</td><td>0/6</td></tr>
+      <tr><td>603k</td><td class="good">3.098</td><td class="good">6/6</td><td class="bad">0/6</td></tr>
+    </table>
+    <div class="note green">
+      <b>有效：</b>参数 scaling 真的改善先验和对 v1。
+    </div>
+    <div class="note rose">
+      <b>但：</b>对 v3 还是 0/6。
+      说明差距不只在容量，还在搜索深度。
+    </div>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 8 · 加模拟 + VCF</div>
+    <h3>当时的想法：800 模拟 + 连续冲四，能不能补“算得深”</h3>
+    <p>
+      自博弈 800 模拟，实战 600 模拟；
+      再加 VCF（200ms / 深度 8）。
+    </p>
+    <table>
+      <tr><th>配置</th><th>对 v3</th></tr>
+      <tr><td>10 局训练 + 100 实战</td><td>1/6</td></tr>
+      <tr><td>800 训练 + 600 实战</td><td>2/6</td></tr>
+      <tr><td>再加 VCF</td><td class="good">3/6</td></tr>
+    </table>
+    <p>第一次从 v3 手里拿到 3 局，但仍然不是稳定优势。</p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 9 · 发现数据量问题</div>
+    <h3>当时的想法：原来每轮只有 5 局</h3>
+    <p>
+      对比标准配置：
+    </p>
+    <table>
+      <tr><th></th><th>我们</th><th>标准</th></tr>
+      <tr><td>每轮局数</td><td>5</td><td>100~500</td></tr>
+      <tr><td>总自博弈</td><td>10</td><td>几千~几万</td></tr>
+      <tr><td>参数更新次数</td><td>约 42 次</td><td>多几个数量级</td></tr>
+    </table>
+    <div class="note rose">
+      603k 网络，只更新 42 次；
+      基本还停在预训练附近。
+    </div>
+    <p>
+      <b>改变：</b>不再只调模拟数；
+      做 8 进程并行自博弈，准备 100 局/轮。
+    </p>
+  </div>
+
+  <div class="entry">
+    <div class="when">阶段 10 · 现在</div>
+    <h3>正在验证“数据量 scaling”</h3>
+    <p>
+      1 轮 × 100 局 × 800 模拟，
+      8 个 worker 并行，约 1 小时。
+    </p>
+    <p>
+      看四件事：val policy/value、战术 8/8、
+      对 v1、对 v3。
+    </p>
+    <p><b>结果还没出来。</b></p>
+  </div>
+
+</div>
+
+<h2>我们的想法变了什么</h2>
+
+<table>
+  <tr><th>以前以为</th><th>现在认为</th></tr>
+  <tr>
+    <td>loss 降 = 棋力涨</td>
+    <td>评估饱和时，loss 降不代表变强</td>
+  </tr>
+  <tr>
+    <td>模拟数越多越强</td>
+    <td>225 分支下，覆盖成本是指数级；护栏/战术搜索更划算</td>
+  </tr>
+  <tr>
+    <td>参数越大越强</td>
+    <td>参数改善先验，但不自动补搜索深度</td>
+  </tr>
+  <tr>
+    <td>蒸馏完直接自博弈</td>
+    <td>自博弈会用弱标签冲掉老师，需要 KL/回放</td>
+  </tr>
+  <tr>
+    <td>每轮 5 局也能训</td>
+    <td>那是冒烟测试；标准是每轮 100+ 局</td>
+  </tr>
+  <tr>
+    <td>对随机 4-0 就说明强</td>
+    <td>随机基线饱和，必须对 v1/v3/旧 checkpoint</td>
+  </tr>
+</table>
+
+<h2>现在的判断顺序</h2>
+
+<div class="card">
+  <pre>① 评估是否有效？
+   ↓ 否 → 先修评估（战术题/head-to-head）
+
+② 战术是否兜住？
+   ↓ 否 → 护栏 / VCF / 战术数据
+
+③ 数据量是否够？
+   ↓ 否 → 并行自博弈，增加每轮局数
+
+④ 标签质量是否够？
+   ↓ 否 → 提高模拟 / teacher KL / KataGo 回放
+
+⑤ 模型容量是否够？
+   ↓ 否 → 扩大通道/残差
+
+⑥ 才考虑云端/GPU/batched MCTS</pre>
+</div>
+
+<h2>如果重来一次</h2>
+<ol>
+  <li>先建评估：战术题 + 对旧 checkpoint，而不是对随机；</li>
+  <li>先做护栏：一步胜负不该靠 2000 次模拟；</li>
+  <li>先确保每轮 100 局左右，再谈模型大小；</li>
+  <li>蒸馏后加 reference KL，不要直接野蛮自博弈；</li>
+  <li>参数 scaling 和搜索 scaling 分开测，不要混在一起。</li>
+</ol>
+
+<h2>相关文档</h2>
+<ul>
+  <li><a href="模型架构.html">模型架构详解</a></li>
+  <li><a href="架构图.html">架构数据流图</a></li>
+  <li><a href="训练超参数.html">训练超参数表</a></li>
+  <li><a href="训练日志.html">训练日志</a></li>
+  <li><a href="实验记录/2026-12-12-大模型对比.html">大模型对比实验</a></li>
+</ul>
+
+<footer>
+  Ozean-v4 训练思路演变 · 2026-12-12 ·
+  <a href="plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>
