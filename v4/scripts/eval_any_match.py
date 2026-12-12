@@ -127,12 +127,12 @@ def main() -> int:
         a_black = index % 2 == 0
         black, white = (player_a, player_b) if a_black else (player_b, player_a)
         position, opening = make_opening(args.seed * 1000 + index)
+        played = []
         plies = len(opening)
         while not is_over(position) and plies < args.max_plies:
-            position = play(
-                position,
-                (black if position.turn == BLACK else white).choose(position),
-            )
+            move = (black if position.turn == BLACK else white).choose(position)
+            played.append(tuple(move))
+            position = play(position, move)
             plies += 1
         color = winner(position)
         if color is None:
@@ -146,6 +146,8 @@ def main() -> int:
             result = args.b
         row = {"game": index + 1, "a_black": a_black,
                "opening": [list(move) for move in opening],
+               "moves": [list(move) for move in played],
+               "all_moves": [list(move) for move in opening + played],
                "plies": plies, "winner": color, "result": result}
         results.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
