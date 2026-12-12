@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ozean-v4 训练超参数表</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.8; padding: 30px 18px 70px; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #22d3ee; }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .note.cyan { border-left-color: #22d3ee; background: rgba(34,211,238,.06); }
+  footer { margin-top: 36px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Ozean-v4 训练超参数表</h1>
+<div class="sub">以当前实际实验为准，不是“推荐值” · 2026-12-12</div>
+
+<div class="note cyan">
+  <b>说明：</b>下面分成“线上网页”“预训练”“KL 自博弈”“评估”四块。
+  所有数字都对应 <code>v4/runs/</code> 下的实际产物。
+</div>
+
+<h2>一、当前线上网页</h2>
+<table>
+  <tr><th>参数</th><th>当前值</th><th>说明</th></tr>
+  <tr><td>模型</td><td><b>OzeanNetLarge</b></td><td>128 通道 × 2 残差块</td></tr>
+  <tr><td>参数量</td><td>603,650</td><td>旧模型 60,610</td></tr>
+  <tr><td>权重</td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td><td>800 自博弈 + reference KL</td></tr>
+  <tr><td>每步 MCTS 模拟</td><td><b>600</b></td><td><code>settings.SIMULATIONS</code></td></tr>
+  <tr><td>PUCT 系数</td><td>1.5</td><td><code>c_puct</code></td></tr>
+  <tr><td>护栏</td><td>开</td><td>成五/堵五/活四制造点</td></tr>
+  <tr><td>VCF</td><td>开</td><td>200 ms / 深度 8</td></tr>
+  <tr><td>前两步噪声</td><td>ε = 0.3</td><td>只对电脑前两次落子</td></tr>
+  <tr><td>中心随机开局</td><td>关</td><td><code>WEB_RANDOM_OPENING=False</code></td></tr>
+  <tr><td>人机棋谱</td><td>写文件</td><td>结束后写 <code>runs/human_games/*.json</code></td></tr>
+</table>
+
+<h2>二、模型结构</h2>
+<table>
+  <tr><th>项</th><th>小模型</th><th>大模型（当前）</th></tr>
+  <tr><td>输入</td><td>3 × 15 × 15</td><td>3 × 15 × 15</td></tr>
+  <tr><td>主干</td><td>3 层 3×3 卷积</td><td>stem + 2 个残差块</td></tr>
+  <tr><td>通道</td><td>32 / 64 / 64</td><td>128</td></tr>
+  <tr><td>policy 头</td><td>1×1 conv → 225 logits</td><td>1×1 conv → 225 logits</td></tr>
+  <tr><td>value 头</td><td>GAP → 64 → 1 → tanh</td><td>GAP → 64 → 1 → tanh</td></tr>
+  <tr><td>参数量</td><td>60,610</td><td><b>603,650</b></td></tr>
+</table>
+
+<h2>三、KataGo 预训练（reference）</h2>
+<table>
+  <tr><th>参数</th><th>值</th></tr>
+  <tr><td>数据</td><td><code>fs15x_label28b</code>，无禁手 15×15</td></tr>
+  <tr><td>train shard</td><td>20 个</td></tr>
+  <tr><td>每 shard 条数</td><td>1,000</td></tr>
+  <tr><td>train 样本</td><td>19,968</td></tr>
+  <tr><td>val shard / 样本</td><td>4 / 511</td></tr>
+  <tr><td>epoch</td><td>2</td></tr>
+  <tr><td>batch size</td><td>16</td></tr>
+  <tr><td>学习率</td><td>1e-3</td></tr>
+  <tr><td>优化器</td><td>Adam</td></tr>
+  <tr><td>损失</td><td>policy CE + value MSE</td></tr>
+  <tr><td>输出</td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td></tr>
+</table>
+
+<div class="note">
+  <b>注意：</b>这是当前大模型的 reference 预训练。
+  更早的 60k 模型使用 20 shard × 4,000 = 79,872 条，3 epoch。
+</div>
+
+<h2>四、Reference KL 自博弈（s800）</h2>
+<table>
+  <tr><th>参数</th><th>值</th></tr>
+  <tr><td>起始权重</td><td><code>runs/katago/ref-large-20x1000/weights.pt</code></td></tr>
+  <tr><td>轮数</td><td>2</td></tr>
+  <tr><td>每轮自博弈局数</td><td>5</td></tr>
+  <tr><td>每步自博弈模拟</td><td><b>800</b></td></tr>
+  <tr><td>每局最多手数</td><td>225</td></tr>
+  <tr><td>每轮训练 epoch</td><td>2</td></tr>
+  <tr><td>batch size</td><td>16</td></tr>
+  <tr><td>学习率</td><td><b>1e-4</b></td></tr>
+  <tr><td>KL β</td><td><b>0.2</b></td></tr>
+  <tr><td>KataGo 回放比例</td><td><b>25%</b></td></tr>
+  <tr><td>回放 shard</td><td>2 个 × 2,000 条</td></tr>
+  <tr><td>验证 shard</td><td>2 个</td></tr>
+  <tr><td>随机种子</td><td>42</td></tr>
+  <tr><td>输出</td><td><code>runs/katago_rl/large-kl02-s800/weights.pt</code></td></tr>
+</table>
+
+<h3>训练损失</h3>
+<pre>L = CE(自博弈 π, 学生 policy)
+  + MSE(z, 学生 value)
+  + β · KL(冻结 reference || 学生 policy)</pre>
+
+<h2>五、MCTS / 自博弈细节</h2>
+<table>
+  <tr><th>参数</th><th>值</th></tr>
+  <tr><td>选择公式</td><td>PUCT，c = 1.5</td></tr>
+  <tr><td>自博弈落子温度</td><td>1.0</td></tr>
+  <tr><td>自博弈根噪声</td><td>Dirichlet α = 0.3，ε = 0.25</td></tr>
+  <tr><td>验证/评估落子温度</td><td>0</td></tr>
+  <tr><td>验证/评估根噪声</td><td>关闭</td></tr>
+  <tr><td>设备</td><td>CPU</td></tr>
+  <tr><td>网络评估 batch</td><td>1（MCTS 单叶）</td></tr>
+  <tr><td>树复用</td><td>关闭</td></tr>
+</table>
+
+<h2>六、评估协议</h2>
+<table>
+  <tr><th>项</th><th>值</th></tr>
+  <tr><td>固定战术题</td><td>8 道</td></tr>
+  <tr><td>战术题模拟</td><td>10</td></tr>
+  <tr><td>head-to-head 局数</td><td>每对手 6 局（当前小样本）</td></tr>
+  <tr><td>v4 实战模拟</td><td>600</td></tr>
+  <tr><td>v3 default</td><td>2,000 ms / 深度 6 / 带采样</td></tr>
+  <tr><td>v1</td><td>depth 2，αβ，endgame_limit=10</td></tr>
+  <tr><td>颜色</td><td>交替黑白</td></tr>
+  <tr><td>随机种子</td><td>42 / 123</td></tr>
+</table>
+
+<h2>七、历史实验对照</h2>
+<table>
+  <tr><th>实验</th><th>自博弈模拟</th><th>训练 epoch</th><th>评估模拟</th><th>对 v3</th></tr>
+  <tr><td>最早 B</td><td>10</td><td>3</td><td>10 / 4 局</td><td>—</td></tr>
+  <tr><td>300 模拟实验</td><td>300</td><td>3</td><td>10 / 50 局</td><td>—</td></tr>
+  <tr><td>大模型 100</td><td>100</td><td>2</td><td>100</td><td>0 / 6</td></tr>
+  <tr><td>大模型 800</td><td>800</td><td>2</td><td>100</td><td>1 / 6</td></tr>
+  <tr><td>大模型 800 + 600 实战</td><td>800</td><td>2</td><td>600</td><td>2 / 6</td></tr>
+  <tr><td>再加 VCF</td><td>800</td><td>2</td><td>600</td><td><b>3 / 6</b></td></tr>
+</table>
+
+<h2>八、一句话</h2>
+<pre>线上：603k 大模型 + 600 MCTS + 护栏 + VCF + 前两步 ε=0.3
+预训练：20 shard × 1k，2 epoch，lr 1e-3
+KL：800 自博弈，lr 1e-4，β=0.2，25% KataGo 回放
+评估：8 道战术 + 6 局 head-to-head（样本仍小）</pre>
+
+<footer>
+  Ozean-v4 训练超参数表 · 2026-12-12 ·
+  <a href="plan/index.html">实施计划</a>
+</footer>
+</div>
+</body>
+</html>

@@ -76,6 +76,7 @@ http://127.0.0.1:8000/
 
 ## 文档
 
+- [**训练超参数表**](docs/训练超参数.html)：线上/预训练/KL/评估的全部实际参数
 - [**训练日志**](docs/训练日志.html)：从随机到能玩、scaling 撞墙、蒸馏失败的过程记录
 - [**实施计划（HTML）**](docs/plan/index.html)：先做什么、怎么验收、算力与云端判断
 - [**Classroom（HTML，从这里开始）**](docs/classroom/index.html)：一课一个概念，带交互检查题
