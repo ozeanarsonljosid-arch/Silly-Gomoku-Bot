@@ -1,0 +1,9 @@
+{
+  "id": "c200",
+  "name": "c200 · 200 局自博弈",
+  "description": "603k；KataGo-Gomoku 预训练 → KL 自博弈 200 局 × 800 模拟",
+  "weights": "runs/katago_rl/c-200x800/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}

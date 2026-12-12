@@ -1,0 +1,9 @@
+{
+  "id": "good-student-80k",
+  "name": "good-student · 80k 纯蒸馏",
+  "description": "603k；80k KataGo-Gomoku 样本；2 epoch；纯监督 CE+MSE",
+  "weights": "runs/katago/good-student-80k/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}

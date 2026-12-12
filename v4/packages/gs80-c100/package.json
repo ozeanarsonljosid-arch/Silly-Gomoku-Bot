@@ -1,0 +1,9 @@
+{
+  "id": "gs80-c100",
+  "name": "gs80 + c100 自博弈",
+  "description": "从 good-student-80k 初始化；100 局 ×800 模拟；KL+25% KataGo 回放",
+  "weights": "runs/katago_rl/gs80-c100/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}

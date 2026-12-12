@@ -1,0 +1,9 @@
+{
+  "id": "good-student-200k",
+  "name": "good-student · 200k 纯蒸馏",
+  "description": "603k；80k+120k 累计 200k；从 gs80 续训 2 epoch",
+  "weights": "runs/katago/good-student-200k/weights.pt",
+  "simulations": 600,
+  "use_guard": true,
+  "use_vcf": true
+}
