@@ -17,4 +17,4 @@ gs80-c100,2026-12-12,OzeanNetLarge,KL selfplay,gs80,2696,100,800,2,16,0.0001,0.2
 v1,2026-12-12,v1 baseline,engine,,,,,,,,,,,,,,,,,,56,100,6-player round robin,v1/,alpha-beta baseline; no neural training
 v3,2026-12-12,v3 baseline,engine,,,,,,,,,,,,,,,,,,73,100,6-player round robin,v3/,strongest in this round robin
 v3-teacher-eval,2026-12-12,OzeanNet-small,evaluation only,v3-teacher,,,,,,,,,,,8,8,,,,,10,100,6-player round robin,runs/pretrain/v3-teacher/weights.pt,weakest in round robin
-good-student-500k,2026-12-12,OzeanNetLarge,"pure distill (warm start, cumulative)",gs200k,299520,,,2,64,0.0001,,,,,,,,,,,,,training in progress; remaining 300k disjoint slices,runs/katago/good-student-500k/weights.pt,full 500k experiment
+good-student-500k,2026-12-12,OzeanNetLarge,"pure distill (warm start, cumulative)",gs200k,299520,,,2,64,0.0001,,,2.662,0.436,,,122,77,,,,,"vs v3 122-77-1 (61.0%, 95% CI 54.2-67.8); vs gs200k/gs80 pending",runs/katago/good-student-500k/weights.pt,full 500k; first statistically positive result vs v3
