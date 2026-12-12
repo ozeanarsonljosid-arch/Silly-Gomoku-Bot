@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ozean-v4 模型架构详解</title>
+<style>
+  body { margin: 0; background: #020617; color: #e2e8f0;
+         font-family: "Segoe UI", "Microsoft YaHei", monospace;
+         line-height: 1.9; padding: 30px 18px 70px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 25px; margin: 0 0 4px; }
+  .sub { color: #94a3b8; font-size: 14px; margin-bottom: 22px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; color: #22d3ee; }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 24px; }
+  li { margin: 5px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; }
+  code { background: #111c31; border: 1px solid #1e293b; border-radius: 4px;
+         padding: 1px 5px; color: #34d399; }
+  pre { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+        padding: 12px 14px; overflow-x: auto; font-size: 13px; color: #cbd5e1; }
+  .math { background: #0b1220; border: 1px solid #1e293b; border-radius: 10px;
+          padding: 10px 14px; margin: 12px 0; overflow-x: auto; text-align: center; }
+  .note { border-left: 3px solid #fbbf24; background: rgba(251,191,36,.06);
+          padding: 8px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 14px; }
+  .note.cyan { border-left-color: #22d3ee; background: rgba(34,211,238,.06); }
+  .good { color: #34d399; }
+  .bad { color: #fb7185; }
+  footer { margin-top: 40px; color: #64748b; font-size: 12px; }
+  a { color: #22d3ee; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Ozean-v4 模型架构详解</h1>
+<div class="sub">603,650 参数 · 128 通道 · 2 个残差块 · 15×15 原始棋盘</div>
+
+<div class="note cyan">
+  <b>这份文档回答：</b>输入怎么变成 policy/value，
+  每一层张量形状是什么，参数怎么算，
+  训练时 BN/KL 怎么工作，推理时 MCTS 怎么用它。
+</div>
+
+<h2>一、设计约束</h2>
+<table>
+  <tr><th>约束</th><th>选择</th></tr>
+  <tr><td>输入</td><td>原始 15×15 棋盘，不用手工特征</td></tr>
+  <tr><td>输出</td><td>225 个 policy logits + 1 个 value</td></tr>
+  <tr><td>设备</td><td>CPU 推理，网页 600 模拟约 2.5~3 秒/步</td></tr>
+  <tr><td>规模</td><td>约 60 万参数，本地可训练</td></tr>
+  <tr><td>规则</td><td>无禁手，≥5 连获胜</td></tr>
+</table>
+
+<h2>二、整体数据流</h2>
+
+<pre>输入 x: (N, 3, 15, 15)
+   │
+   ├─ Stem: Conv 3×3, 3→128 + BN + ReLU
+   │        → (N, 128, 15, 15)
+   │
+   ├─ Residual Block × 2
+   │        → (N, 128, 15, 15)
+   │
+   ├─ policy 头: Conv 1×1, 128→1 → flatten
+   │        → (N, 225) logits
+   │
+   └─ value 头: GAP → FC 128→64 → FC 64→1 → tanh
+            → (N,) value</pre>
+
+<h3>张量形状</h3>
+<table>
+  <tr><th>阶段</th><th>形状</th></tr>
+  <tr><td>输入</td><td>(N, 3, 15, 15)</td></tr>
+  <tr><td>Stem 后</td><td>(N, 128, 15, 15)</td></tr>
+  <tr><td>每个残差块后</td><td>(N, 128, 15, 15)</td></tr>
+  <tr><td>policy 卷积后</td><td>(N, 1, 15, 15)</td></tr>
+  <tr><td>policy 拉平</td><td>(N, 225)</td></tr>
+  <tr><td>value 全局平均</td><td>(N, 128)</td></tr>
+  <tr><td>value 输出</td><td>(N,)</td></tr>
+</table>
+
+<h2>三、输入编码</h2>
+
+<p>三个 15×15 平面：</p>
+
+<table>
+  <tr><th>通道</th><th>含义</th></tr>
+  <tr><td>0</td><td>黑子位置 = 1，否则 0</td></tr>
+  <tr><td>1</td><td>白子位置 = 1，否则 0</td></tr>
+  <tr><td>2</td><td>如果轮到黑棋，全 1；否则全 0</td></tr>
+</table>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mi>x</mi><mrow><mn>0</mn><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+  <mo>=</mo>
+  <mi>𝕀</mi><mo>(</mo><msub><mi>b</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><mtext>黑</mtext><mo>)</mo>
+  <mo>,</mo><mspace width="1em"></mspace>
+  <msub><mi>x</mi><mrow><mn>1</mn><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+  <mo>=</mo>
+  <mi>𝕀</mi><mo>(</mo><msub><mi>b</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>=</mo><mtext>白</mtext><mo>)</mo>
+</math>
+</div>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mi>x</mi><mrow><mn>2</mn><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+  <mo>=</mo>
+  <mi>𝕀</mi><mo>(</mo><mtext>轮到黑棋</mtext><mo>)</mo>
+  <mspace width="1em"></mspace>
+  <mtext>对所有</mtext><mspace width="0.3em"></mspace><mi>i</mi><mo>,</mo><mi>j</mi>
+</math>
+</div>
+
+<div class="note">
+  <b>绝对颜色编码：</b>网络看到的是“黑/白”，
+  轮次平面告诉它“现在谁走”。
+  这样不需要在输入里显式翻转棋盘。
+</div>
+
+<h2>四、Stem 卷积</h2>
+
+<p>第一层把 3 个平面变成 128 个特征通道：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mi>y</mi><mrow><msup><mi>c</mi><mo>′</mo></msup><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+  <mo>=</mo>
+  <mi>ReLU</mi>
+  <mo>(</mo>
+  <msub><mi>b</mi><msup><mi>c</mi><mo>′</mo></msup></msub>
+  <mo>+</mo>
+  <munder><mo>∑</mo><mi>c</mi></munder>
+  <munder><mo>∑</mo><mrow><mi>u</mi><mo>,</mo><mi>v</mi></mrow></munder>
+  <msub><mi>W</mi><mrow><msup><mi>c</mi><mo>′</mo></msup><mo>,</mo><mi>c</mi><mo>,</mo><mi>u</mi><mo>,</mo><mi>v</mi></mrow></msub>
+  <msub><mi>x</mi><mrow><mi>c</mi><mo>,</mo><mi>i</mi><mo>+</mo><mi>u</mi><mo>−</mo><mn>1</mn><mo>,</mo><mi>j</mi><mo>+</mo><mi>v</mi><mo>−</mo><mn>1</mn></mrow></msub>
+  <mo>)</mo>
+</math>
+</div>
+
+<table>
+  <tr><th>符号</th><th>含义</th></tr>
+  <tr><td><code>x</code></td><td>输入特征，3×15×15</td></tr>
+  <tr><td><code>W</code></td><td>3×3 卷积核，形状 (128,3,3,3)</td></tr>
+  <tr><td><code>b</code></td><td>128 个偏置</td></tr>
+  <tr><td><code>y</code></td><td>输出特征，128×15×15</td></tr>
+  <tr><td><code>u,v</code></td><td>卷积核在 3×3 邻域内的偏移</td></tr>
+</table>
+
+<p>Stem 参数：</p>
+
+<pre>权重：128 × 3 × 3 × 3 = 3,456
+偏置：128
+BN：γ 128 + β 128 = 256
+合计：3,840</pre>
+
+<h2>五、残差块</h2>
+
+<p>每个块包含两个 3×3 卷积、两个 BN，以及一条跳连：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>F</mi><mo>(</mo><mi>x</mi><mo>)</mo>
+  <mo>=</mo>
+  <msub><mi>BN</mi><mn>2</mn></msub>
+  <mo>(</mo>
+  <msub><mi>Conv</mi><mn>2</mn></msub>
+  <mo>(</mo>
+  <mi>ReLU</mi>
+  <mo>(</mo>
+  <msub><mi>BN</mi><mn>1</mn></msub>
+  <mo>(</mo>
+  <msub><mi>Conv</mi><mn>1</mn></msub>
+  <mo>(</mo><mi>x</mi><mo>)</mo>
+  <mo>)</mo>
+  <mo>)</mo>
+  <mo>)</mo>
+  <mo>)</mo>
+</math>
+</div>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>H</mi><mo>(</mo><mi>x</mi><mo>)</mo>
+  <mo>=</mo>
+  <mi>ReLU</mi><mo>(</mo><mi>F</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>+</mo><mi>x</mi><mo>)</mo>
+</math>
+</div>
+
+<div class="note green">
+  <b>残差连接：</b>卷积只需要学“修正量” F(x)；
+  如果不需要改变，F(x)≈0，输出≈x，
+  深层网络更容易训练。
+</div>
+
+<h3>BatchNorm 公式</h3>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>μ</mi><mo>=</mo>
+  <mfrac><mn>1</mn><mi>m</mi></mfrac>
+  <munder><mo>∑</mo><mi>i</mi></munder>
+  <msub><mi>z</mi><mi>i</mi></msub>
+  <mo>,</mo><mspace width="1em"></mspace>
+  <msup><mi>σ</mi><mn>2</mn></msup>
+  <mo>=</mo>
+  <mfrac><mn>1</mn><mi>m</mi></mfrac>
+  <munder><mo>∑</mo><mi>i</mi></munder>
+  <msup><mrow><mo>(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>−</mo><mi>μ</mi><mo>)</mo></mrow><mn>2</mn></msup>
+</math>
+</div>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mover><mi>z</mi><mo>^</mo></mover>
+  <mo>=</mo>
+  <mfrac>
+    <mrow><mi>z</mi><mo>−</mo><mi>μ</mi></mrow>
+    <msqrt><msup><mi>σ</mi><mn>2</mn></msup><mo>+</mo><mi>ε</mi></msqrt>
+  </mfrac>
+  <mo>,</mo><mspace width="1em"></mspace>
+  <mi>y</mi><mo>=</mo><mi>γ</mi><mover><mi>z</mi><mo>^</mo></mover><mo>+</mo><mi>β</mi>
+</math>
+</div>
+
+<table>
+  <tr><th>阶段</th><th>μ / σ 来源</th></tr>
+  <tr><td><code>model.train()</code></td><td>当前 batch</td></tr>
+  <tr><td><code>model.eval()</code></td><td>训练累计的 running stats</td></tr>
+</table>
+
+<p><code>NetEvaluator</code> 构造时会调用 <code>model.eval()</code>，
+所以 MCTS 单局面推理使用 running stats。</p>
+
+<p>每个残差块参数：</p>
+
+<pre>Conv1：128×128×3×3 + 128 = 147,584
+BN1：256
+Conv2：147,584
+BN2：256
+合计：295,680
+两个块：591,360</pre>
+
+<h2>六、Policy 头</h2>
+
+<p>不是 225 路全连接，而是在每个格子上做一次 1×1 卷积，输出 1 个 logit：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mi>ℓ</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+  <mo>=</mo>
+  <mi>b</mi><mo>+</mo>
+  <munder><mo>∑</mo><mi>c</mi></munder>
+  <msub><mi>w</mi><mi>c</mi></msub>
+  <msub><mi>h</mi><mrow><mi>c</mi><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+</math>
+</div>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mi>p</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+  <mo>=</mo>
+  <mfrac>
+    <mrow><mi>exp</mi><mo>(</mo><msub><mi>ℓ</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>)</mo></mrow>
+    <mrow><munder><mo>∑</mo><mrow><mo>(</mo><mi>r</mi><mo>,</mo><mi>c</mi><mo>)</mo><mo>∈</mo><mtext>合法点</mtext></mrow></munder>
+    <mi>exp</mi><mo>(</mo><msub><mi>ℓ</mi><mrow><mi>r</mi><mo>,</mo><mi>c</mi></mrow></msub><mo>)</mo></mrow>
+  </mfrac>
+</math>
+</div>
+
+<table>
+  <tr><th>符号</th><th>含义</th></tr>
+  <tr><td><code>ℓ</code></td><td>未 mask、未 softmax 的 logit</td></tr>
+  <tr><td><code>h</code></td><td>128 通道特征</td></tr>
+  <tr><td><code>w,b</code></td><td>1×1 卷积参数，共 129 个</td></tr>
+  <tr><td><code>p</code></td><td>只在合法点上归一化的策略概率</td></tr>
+</table>
+
+<div class="note">
+  <b>为什么参数这么少：</b>1×1 卷积在所有格子上共享权重；
+  225 个输出不是 225 组独立权重。
+</div>
+
+<h2>七、Value 头</h2>
+
+<p>先对每个通道做全局平均：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mover><mi>h</mi><mo>¯</mo></mover><mi>c</mi></msub>
+  <mo>=</mo>
+  <mfrac><mn>1</mn><mrow><mn>15</mn><mo>×</mo><mn>15</mn></mrow></mfrac>
+  <munder><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow></munder>
+  <munder><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>0</mn></mrow></munder>
+  <msub><mi>h</mi><mrow><mi>c</mi><mo>,</mo><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub>
+</math>
+</div>
+
+<p>再经过两层全连接和 tanh：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>v</mi>
+  <mo>=</mo>
+  <mi>tanh</mi>
+  <mo>(</mo>
+  <msub><mi>W</mi><mn>2</mn></msub>
+  <mi>ReLU</mi>
+  <mo>(</mo>
+  <msub><mi>W</mi><mn>1</mn></msub>
+  <mover><mi>h</mi><mo>¯</mo></mover>
+  <mo>+</mo>
+  <msub><mi>b</mi><mn>1</mn></msub>
+  <mo>)</mo>
+  <mo>+</mo>
+  <msub><mi>b</mi><mn>2</mn></msub>
+  <mo>)</mo>
+</math>
+</div>
+
+<table>
+  <tr><th>符号</th><th>含义</th></tr>
+  <tr><td><code>h̄</code></td><td>128 维全局平均特征</td></tr>
+  <tr><td><code>W1</code></td><td>128→64</td></tr>
+  <tr><td><code>W2</code></td><td>64→1</td></tr>
+  <tr><td><code>v</code></td><td>当前行棋方视角，范围 -1~+1</td></tr>
+</table>
+
+<p>Value 参数：</p>
+
+<pre>FC1：128×64 + 64 = 8,256
+FC2：64×1 + 1 = 65
+合计：8,321</pre>
+
+<h2>八、参数总量</h2>
+
+<table>
+  <tr><th>部分</th><th>参数</th></tr>
+  <tr><td>Stem 卷积</td><td>3,584</td></tr>
+  <tr><td>Stem BN</td><td>256</td></tr>
+  <tr><td>2 个残差块</td><td>591,360</td></tr>
+  <tr><td>Policy 1×1</td><td>129</td></tr>
+  <tr><td>Value FC</td><td>8,321</td></tr>
+  <tr><td><b>合计</b></td><td><b>603,650</b></td></tr>
+</table>
+
+<p>旧模型 OzeanNet 为 60,610，大模型约 <b>10 倍</b>。</p>
+
+<h2>九、训练损失</h2>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>L</mi>
+  <mo>=</mo>
+  <msub><mi>L</mi><mtext>policy</mtext></msub>
+  <mo>+</mo>
+  <msub><mi>L</mi><mtext>value</mtext></msub>
+  <mo>+</mo>
+  <mi>β</mi><mspace width="0.2em"></mspace>
+  <mi>KL</mi><mo>(</mo>
+  <msub><mi>p</mi><mtext>ref</mtext></msub>
+  <mo>∥</mo>
+  <mi>p</mi>
+  <mo>)</mo>
+</math>
+</div>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <msub><mi>L</mi><mtext>policy</mtext></msub>
+  <mo>=</mo>
+  <mo>−</mo>
+  <munder><mo>∑</mo><mrow><mi>a</mi><mo>∈</mo><mtext>合法点</mtext></mrow></munder>
+  <msub><mi>π</mi><mi>a</mi></msub>
+  <mi>log</mi>
+  <msub><mi>p</mi><mi>a</mi></msub>
+  <mo>,</mo><mspace width="1em"></mspace>
+  <msub><mi>L</mi><mtext>value</mtext></msub>
+  <mo>=</mo>
+  <msup><mrow><mo>(</mo><mi>z</mi><mo>−</mo><mi>v</mi><mo>)</mo></mrow><mn>2</mn></msup>
+</math>
+</div>
+
+<table>
+  <tr><th>符号</th><th>含义</th></tr>
+  <tr><td><code>π</code></td><td>训练目标：MCTS 访问分布 / KataGo teacher</td></tr>
+  <tr><td><code>p</code></td><td>学生 policy</td></tr>
+  <tr><td><code>z</code></td><td>终局结果或 teacher value</td></tr>
+  <tr><td><code>v</code></td><td>学生 value</td></tr>
+  <tr><td><code>p_ref</code></td><td>冻结的 reference 模型 policy</td></tr>
+  <tr><td><code>β</code></td><td>KL 强度，当前 0.2</td></tr>
+</table>
+
+<h2>十、推理时和 MCTS 的关系</h2>
+
+<p>网络只负责“评估一个叶子”：</p>
+
+<pre>position
+→ encode 3×15×15
+→ OzeanNetLarge
+→ 225 logits + value
+→ MCTS 用 policy 先验和 value 回传</pre>
+
+<p>MCTS 的选择公式：</p>
+
+<div class="math">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mi>PUCT</mi>
+  <mo>=</mo>
+  <mi>Q</mi>
+  <mo>+</mo>
+  <mi>c</mi>
+  <mi>P</mi>
+  <mfrac>
+    <msqrt><msub><mi>N</mi><mtext>parent</mtext></msub></msqrt>
+    <mrow><mn>1</mn><mo>+</mo><msub><mi>N</mi><mtext>child</mtext></msub></mrow>
+  </mfrac>
+</math>
+</div>
+
+<table>
+  <tr><th>符号</th><th>含义</th></tr>
+  <tr><td><code>Q</code></td><td>子节点平均价值</td></tr>
+  <tr><td><code>P</code></td><td>网络 policy 先验</td></tr>
+  <tr><td><code>N</code></td><td>访问次数</td></tr>
+  <tr><td><code>c</code></td><td>探索系数，1.5</td></tr>
+</table>
+
+<div class="note">
+  <b>注意：</b>护栏和 VCF 在 MCTS 之前；
+  policy/value 网络不直接处理“必须堵五”，
+  那是规则/战术层的工作。
+</div>
+
+<h2>十一、为什么这样设计</h2>
+
+<table>
+  <tr><th>选择</th><th>原因</th></tr>
+  <tr><td>原始棋盘输入</td><td>不依赖手工特征，能学形状</td></tr>
+  <tr><td>3×3 卷积</td><td>五子棋是局部连子，3×3 足够看邻域</td></tr>
+  <tr><td>128 通道</td><td>比 64 宽，能表达更多棋形组合</td></tr>
+  <tr><td>残差块</td><td>深层更容易训练</td></tr>
+  <tr><td>BN</td><td>稳定训练，允许更大学习率</td></tr>
+  <tr><td>1×1 policy</td><td>参数少，所有格子共享权重</td></tr>
+  <tr><td>GAP + FC value</td><td>整盘胜负是全局量，不需要保留空间</td></tr>
+  <tr><td>tanh</td><td>value 限制在 -1~+1，和 z 对齐</td></tr>
+</table>
+
+<h2>十二、能力的边界</h2>
+
+<div class="note">
+  <b>它仍然打不过 v3 的 αβ 深度 6：</b>
+  参数 scaling 改善先验（v1 3/6→6/6），
+  但完整对局还需要更深的战术搜索（VCF/VCT/候选裁剪）。
+</div>
+
+<h2>十三、代码位置</h2>
+
+<table>
+  <tr><th>功能</th><th>文件</th></tr>
+  <tr><td>大模型定义</td><td><code>src/ozean_v4/net/model.py</code></td></tr>
+  <tr><td>加载/自动识别架构</td><td><code>load_model()</code></td></tr>
+  <tr><td>输入编码</td><td><code>src/ozean_v4/net/encoding.py</code></td></tr>
+  <tr><td>MCTS 评估</td><td><code>src/ozean_v4/net/evaluator.py</code></td></tr>
+  <tr><td>MCTS</td><td><code>src/ozean_v4/mcts/search.py</code></td></tr>
+  <tr><td>训练损失</td><td><code>src/ozean_v4/train/loop.py</code></td></tr>
+  <tr><td>KL + 回放</td><td><code>src/ozean_v4/train/katago_rl.py</code></td></tr>
+</table>
+
+<footer>
+  Ozean-v4 模型架构详解 · 2026-12-12 ·
+  <a href="训练超参数.html">训练超参数表</a> ·
+  <a href="训练日志.html">训练日志</a>
+</footer>
+</div>
+</body>
+</html>
